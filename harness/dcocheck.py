@@ -11,6 +11,8 @@ current dco68 is compared with a reference built from a git revision
   bankwin1  -DBANKWIN -DNWIN=1: one window, emulated by copying a block in
             and out, as strict as the 6809 with one window
   bankwin3  -DBANKWIN -DNWIN=3: three windows, as the 6809 build has (D61)
+  short3    bankwin3 with blocks filled only to 7,424 bytes, as when a
+            window is at $E000 (D69, -DSHORTWIN)
 
 Inputs: dcc68's output for every C source in CoCoC (through the devsys
 dcpp and dcc68) and the cross-build's native/obj/*/*.raw.a (run make in
@@ -107,7 +109,8 @@ def main():
                                  os.path.join(WORK, "ref")),
               "plain": build(cur, os.path.join(WORK, "plain")),
               "bankwin1": build(cur, os.path.join(WORK, "bw1"), "-DBANKWIN -DNWIN=1"),
-              "bankwin3": build(cur, os.path.join(WORK, "bw3"), "-DBANKWIN -DNWIN=3")}
+              "bankwin3": build(cur, os.path.join(WORK, "bw3"), "-DBANKWIN -DNWIN=3"),
+              "short3": build(cur, os.path.join(WORK, "sw3"), "-DBANKWIN -DNWIN=3 -DSHORTWIN")}
 
     files = inputs()
     bad = {k: 0 for k in builds if k != "reference"}

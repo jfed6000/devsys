@@ -73,7 +73,7 @@ dcc68_MEM	:= 10
 dcc68_CC	:= -s
 
 dco68_DIR	:= $(DEVSYS)/dcc/COpt
-dco68_OBJS	:= main parse labels inst optim match misc ctype bank topslot
+dco68_OBJS	:= main parse labels inst optim match misc ctype bank
 dco68_DEFS	:=
 # no stack checks in the bank accessor (called for every record access)
 dco68_NOCHECK	:= bank

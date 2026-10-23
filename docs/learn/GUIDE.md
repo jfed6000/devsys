@@ -206,3 +206,5 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-10-15 — Step 28: ch 07 "Step 28: dcc68, and a faster putc for everyone" (putc's eight tests and one combined test; fixing it in the library for every program; multiplying a multi-byte number by 10 with mul, byte by byte with a carry; the reading and copying loops; why the window changes stay); ch 12 summary.
 - 2026-10-16 — ch 07 "One C library, not two: why a disassembly isn't a source" (NitrOS9's lib/kreiderclib is Os9disasm output: sleep as `equ *-2`, lost strings, cldiv's sign bug run on os9run; D68); glossary: disassembler.
 - 2026-10-21 — ch 07 step 28 results: card 8 on the K2 (te 49 s, dev 71 s, identical to Linux; MAME agrees within a second).
+- 2026-10-21 — ch 11 "The top slot, corrected": slot 7 is RAM only to $FCFF (the F256 holds $FD00–$FFFF constant); the MAME test; why F$FreeHB was the wrong fix; ch 07 dco68 line corrected.
+- 2026-10-21 — ch 11 "Fix 1: a short window (step 31)": BlkLim/BbLim at 7,424 bytes once the first window is at $E000, why the first window, llink's division, padmod.py and the topwin suite, os9run's model.

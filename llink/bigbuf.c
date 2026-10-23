@@ -15,6 +15,14 @@
  *      bb_read (fp, n)         n bytes from fp, from byte 0            *
  *      bb_write (o, n, fp, c)  n bytes from byte o to fp; c: and CRC   *
  *      bb_free ()              give the blocks back (lw_cleanup)       *
+ *                                                                      *
+ * The top slot (D69): on the F256 $FD00-$FFFF stay the same whatever   *
+ * block is in slot 7 (the kernel's constant page, I/O, vectors), so a  *
+ * window at $E000 holds only $E000-$FCFF. F$MapBlk gives the highest   *
+ * free slot, so the window's place is known once the first block is   *
+ * mapped: bb_alloc maps it before taking the rest, and with the window *
+ * at $E000 each block holds 7,424 bytes of the psect (BbLim), not 8K.  *
+ * SHORTWIN (Linux) does the same, for testing.                         *
  * ******************************************************************** */
 
 #include "rlink.h"
@@ -22,7 +30,15 @@
 extern char _Crc[];             /* rl_03.c: the module CRC so far */
 
 #define BLKSIZE 8192
-#define MAXBB   8
+#define MAXBB   9               /* under 64K in 7,424-byte pieces */
+#define TOPWIN  0xE000          /* a window in the top slot... */
+#define TOPLIM  (0xFD00 - TOPWIN)       /* ...holds 7,424 bytes */
+
+#ifdef SHORTWIN
+static unsigned BbLim = TOPLIM; /* bytes of the psect in each block */
+#else
+static unsigned BbLim = BLKSIZE;
+#endif
 
 static int NBb;                 /* blocks allocated */
 
@@ -53,20 +69,30 @@ unsigned n;
         if (NBb == MAXBB || ! (Bb[NBb] = (char *) malloc (BLKSIZE)))
 #endif
         {
-            fatal ("out of memory (a psect of %u bytes)", n + NBb * BLKSIZE);
+            fatal ("out of memory (a psect of %u bytes)", n + NBb * BbLim);
         }
 
-        ++NBb;
-        n = n > BLKSIZE ? n - BLKSIZE : 0;
+        if (++NBb == 1)
+        {
+            bb_ptr (0);         /* where the window is: BbLim */
+        }
+
+        n = n > BbLim ? n - BbLim : 0;
     }
 }
+
+/* byte o: its block, and o becomes the offset in it */
+#define SPLIT(b, o) \
+    if (BbLim == BLKSIZE) { b = o / BLKSIZE; o &= BLKSIZE - 1; } \
+    else { b = o / TOPLIM; o %= TOPLIM; }
 
 char *
 bb_ptr (o)
 unsigned o;
 {
-    register int b = o / BLKSIZE;
+    register int b;
 
+    SPLIT (b, o);
 #ifdef COCO
     if (b != BbCur)
     {
@@ -80,12 +106,22 @@ unsigned o;
             fatal ("can't map a block");
         }
 
+        if (((unsigned) BbWin == TOPWIN) && (BbLim != TOPLIM))
+        {
+            if (NBb > 1)
+            {
+                fatal ("a window in the top slot too late");
+            }
+
+            BbLim = TOPLIM;
+        }
+
         BbCur = b;
     }
 
-    return BbWin + (o & (BLKSIZE - 1));
+    return BbWin + o;
 #else
-    return Bb[b] + (o & (BLKSIZE - 1));
+    return Bb[b] + o;
 #endif
 }
 
@@ -94,7 +130,11 @@ static unsigned
 piece (o, n)
 unsigned o, n;
 {
-    unsigned left = BLKSIZE - (o & (BLKSIZE - 1));
+    unsigned left;
+    int b;
+
+    SPLIT (b, o);
+    left = BbLim - o;
 
     return n < left ? n : left;
 }
