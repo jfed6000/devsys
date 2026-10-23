@@ -15,22 +15,34 @@
  * most 62 blocks (496K) besides the static records, and a handle is
  * never 0. (Until step 20, 4-byte units and 31 blocks: te needs 45.)
  *
+ * The top slot (D69): on the F256 $FD00-$FFFF stay the same whatever
+ * block is in slot 7 (the kernel's constant page, I/O, vectors), so a
+ * window at $E000 holds only $E000-$FCFF. F$MapBlk gives the highest
+ * free slot, so if slot 7 is free the first window is there, before the
+ * first block has much in it; from then on every block is filled only
+ * to 7,424 bytes (BlkLim), as any block may go into any window. (Until
+ * D69 dco68's code had to fill slot 7: topslot.c's 2,048 zeros.)
+ *
  * Three builds:
  *   _OS9     the real thing: one window, mapped by system calls
  *   BANKWIN  Linux, test build: the same single window, emulated by
  *            copying a block in and out, so a pointer kept across a
  *            switch sees the wrong block's bytes, as on the 6809
  *   other    Linux: every block stays where it is
+ *   SHORTWIN (Linux, with either) blocks filled only to 7,424 bytes,
+ *            as with a window at $E000
  */
 
 #include "op.h"
 
 #define BLKSIZE 8192
 #define MAXBLK  62
+#define TOPWIN  0xE000          /* a window in the top slot... */
+#define TOPLIM  (0xFD00 - TOPWIN)       /* ...holds 7,424 bytes */
 #define STATBLK 62              /* handles into Static, ordinary memory */
 #define STATSIZE 16             /* ilist (step 26: the label buckets moved to labels.c) */
 #ifndef NWIN
-/* windows: the 8 slots of the 64K hold dco68's module (3, topslot.c),
+/* windows: the 8 slots of the 64K hold dco68's module (3),
  * its data (2: the patterns alone take about 3.5K) and 3 windows (D61) */
 #  define NWIN  3
 #endif
@@ -41,6 +53,11 @@
 
 static int NBlk;                /* blocks allocated */
 static int Used;                /* bytes used in the last one */
+#ifdef SHORTWIN
+static int BlkLim = TOPLIM;     /* bytes a block may hold */
+#else
+static int BlkLim = BLKSIZE;
+#endif
 static H NextH;                 /* the handle of its first free byte (step
                                  * 26: HANDLE's << 10 is a library loop on
                                  * the 6809, at every allocation) */
@@ -78,10 +95,6 @@ static char Window[NWIN][BLKSIZE];
 static
 newblock()
 {
-#ifdef _OS9
-    if (NBlk == 0)
-        topslot();      /* F$MapBlk mustn't give the top slot (D51, D61) */
-#endif
     if (NBlk == MAXBLK)
         error("out of memory (%d blocks)", MAXBLK);
 #ifdef _OS9
@@ -119,6 +132,12 @@ int b;
         clrblk(Window[w]);
     if ((Window[w] = mapblk(BlkNum[b])) == NULL)
         error("can't map a block");
+    if ((unsigned) Window[w] == TOPWIN && BlkLim != TOPLIM) {
+        /* the first window, as F$MapBlk gives the highest free slot */
+        if (NBlk > 1 || Used > TOPLIM)
+            error("a window in the top slot too late");
+        BlkLim = TOPLIM;
+    }
 #else
     if (WinBlk[w])
         memcpy(Blk[WinBlk[w] - 1], Window[w], BLKSIZE);
@@ -443,7 +462,7 @@ int size;
     H h;
 
     size = (size + 7) & ~7;
-    if (NBlk == 0 || Used + size > BLKSIZE)
+    if (NBlk == 0 || Used + size > BlkLim)
         newblock();
     h = NextH;                  /* HANDLE(NBlk - 1, Used) */
     NextH += size >> 3;

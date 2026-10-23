@@ -12,6 +12,8 @@ git revision (default HEAD) on every input, in three builds:
             and out, as strict as the 6809
   bank16    dcc/CC09-bank16: the same with 2-byte fields, so the blocks
             fill and switch as they do on the 6809
+  short16   dcc/CC09-short16: bank16 with blocks filled only to 7,424
+            bytes, as when the window is at $E000 (D69)
 
 Each run must give the reference's exit status, messages and assembly.
 Inputs: every C source in CoCoC (through the devsys dcpp), the
@@ -41,7 +43,7 @@ import lwdiff  # noqa: E402
 
 WORK = os.path.join(HERE, "out", "symcheck")
 BUILDS = {"plain": "dcc/CC09/dcc68", "bankwin": "dcc/CC09-bankwin/dcc68",
-          "bank16": "dcc/CC09-bank16/dcc68"}
+          "bank16": "dcc/CC09-bank16/dcc68", "short16": "dcc/CC09-short16/dcc68"}
 
 
 def make(d):

@@ -244,8 +244,10 @@ class Process:
         params = params + b"\r"
         mem = (datasz + mem_extra + len(params) + 0xFF) & ~0xFF
         # F$Fork won't start a process whose module and initial data fill
-        # all 8 slots (D25); F$Mem can grow it later
-        if (mem + 0x1FFF) // 0x2000 + (0x10000 - self.modbase) // 0x2000 >= 8:
+        # all 8 slots (D25); F$Mem can grow it later. The module's slots
+        # are its own blocks: a module ending below $E000 leaves slot 7
+        # free, and 48,600 bytes plus 1 block of data start (D69, MAME)
+        if (mem + 0x1FFF) // 0x2000 + (size + 0x1FFF) // 0x2000 >= 8:
             raise OS9Error(E_MEMFUL)
         self.mapped = {}                    # slot -> block from F$MapBlk
         self.mapblks = 0
@@ -382,9 +384,21 @@ class Process:
         except Halt as e:
             raise SystemExit(f"CPU halt at {c.pc:04X}: {e}")
 
+    def check_top(self):
+        """With a window in slot 7, $FD00-$FFFF must be as they were (D69):
+        on the F256 they are the kernel's constant page, I/O and vectors,
+        not the block, and a program that writes there kills the machine."""
+        m = self.cpu.mem
+        if bytes(m[0xFD00:0x10000]) != self.topconst:
+            at = next(i for i in range(0x300) if m[0xFD00 + i] != self.topconst[i])
+            sys.exit(f"os9run: wrote ${0xFD00 + at:04X} through the window at $E000 "
+                     "(it holds only $E000-$FCFF): the F256 would crash")
+
     def syscall(self, code):
         c = self.cpu
         m = c.mem
+        if 7 in self.mapped:
+            self.check_top()
         name = SYSNAMES.get(code, f"svc {code:02X}")
         if self.trace:
             print(f"[{self.pid}] {name} A={c.a:02X} B={c.b:02X} X={c.x:04X} Y={c.y:04X} "
@@ -458,11 +472,14 @@ class Process:
                 raise OS9Error(E_MEMFUL)
             sl = max(free)                                 # F$FreeHB: the highest
             if sl == 7:
-                # on the F256 that covers the system's page at $FE00
-                # (vectors): the real machine hangs (DESIGN.md D51)
-                sys.exit("os9run: F$MapBlk mapped a block at $E000, over the "
-                         "system's page at $FE00: the F256 would hang")
-            m[sl * 0x2000:(sl + 1) * 0x2000] = RAM[c.x][0]
+                # the F256 keeps $FD00-$FFFF whatever block is in slot 7
+                # (the kernel's constant page, I/O, vectors): a window
+                # there holds only $E000-$FCFF (D69). F$ClrBlk checks
+                # that the program left the rest alone
+                m[0xE000:0xFD00] = RAM[c.x][0][:0x1D00]
+                self.topconst = bytes(m[0xFD00:0x10000])
+            else:
+                m[sl * 0x2000:(sl + 1) * 0x2000] = RAM[c.x][0]
             self.mapped[sl] = c.x
             self.mapblks += 1
             c.u = sl * 0x2000
@@ -470,7 +487,11 @@ class Process:
             sl = c.u // 0x2000
             if c.b != 1 or sl not in self.mapped:
                 raise OS9Error(241)
-            RAM[self.mapped.pop(sl)][0][:] = m[sl * 0x2000:(sl + 1) * 0x2000]
+            if sl == 7:
+                self.check_top()
+                RAM[self.mapped.pop(sl)][0][:0x1D00] = m[0xE000:0xFD00]
+            else:
+                RAM[self.mapped.pop(sl)][0][:] = m[sl * 0x2000:(sl + 1) * 0x2000]
         elif code == 0x51:                                 # F$DelRAM
             for n in range(c.x, c.x + c.b):
                 if n not in RAM or n in self.mapped.values():

@@ -1088,10 +1088,100 @@ def suite_progs(dsk):
     return lines, check
 
 
+# D69: tools padded (harness/padmod.py) so their module ends below $E000
+# and leaves slot 7 free, so the first F$MapBlk window is at $E000, where
+# a block is RAM only to $FCFF. dco68 and llink must give the same output;
+# las and dcc68 can't get there under 48,385 bytes, and padded past it
+# their module and data may fill all 8 slots, so F$Fork may refuse them
+# (D25): the suite reports what the kernel does.
+TOPWIN = [("dco68", 24200), ("llink", 24200)]
+TOPBIG = [("las", 48600), ("dcc68", 48600)]
+
+
+def suite_topwin(dsk):
+    """D69: te built with dco68 and llink padded into CMDS (every window
+    starts at $E000), and las and dcc68 padded, run from /dd/T/W/X beside
+    the usual ones. Run it on its own: the padded tools replace CMDS's."""
+    import padmod
+    pads = os.path.join(WORK, "topwin")
+    os.makedirs(pads, exist_ok=True)
+    for d in ("T/W", "T/W/X"):
+        os9("makdir", f"{dsk},{d}", check=False)
+
+    def padded(tool, size, dst):
+        out = os.path.join(pads, tool)
+        with open(os.path.join(NATIVE, "bin", tool), "rb") as f:
+            data = padmod.pad(f.read(), size)
+        open(out, "wb").write(data)
+        os9("del", dst, check=False)
+        put(out, dst)
+        os9("attr", "-q", "-pe", "-npw", "-pr", "-e", "-w", "-r", dst)
+    for tool, size in TOPWIN:
+        padded(tool, size, f"{dsk},CMDS/{tool}")
+    for tool, size in TOPBIG:
+        padded(tool, size, f"{dsk},T/W/X/{tool}")
+    src = os.path.join(JFED, "te/te/te.c")
+    put(src, f"{dsk},T/W/te.c", text=True)
+    # te preprocessed and compiled on the host, for las and dcc68 alone
+    host = os.path.join(pads, "host")
+    os.makedirs(host, exist_ok=True)
+    env = lwdiff.clean_env()
+    pre = subprocess.run([os.path.join(DEVSYS, "dcc/CPP/dcpp"), "-I=" + os.path.dirname(src),
+                          "-I=" + os.path.join(COCOC, "Defs"), src],
+                         env=env, capture_output=True, check=True).stdout
+    open(os.path.join(host, "te.i"), "wb").write(pre)
+    subprocess.run([os.path.join(DEVSYS, "dcc/CC09/dcc68"), "te.i", "-o=te.raw.a"],
+                   cwd=host, env=env, capture_output=True, check=True)
+    with open(os.path.join(host, "te.raw.a"), "rb") as fin:
+        opt = subprocess.run([os.path.join(DEVSYS, "dcc/COpt/dco68")], stdin=fin,
+                             env=env, capture_output=True, check=True).stdout
+    open(os.path.join(host, "te.a"), "wb").write(opt)
+    put(os.path.join(host, "te.i"), f"{dsk},T/W/te.i", text=True)
+    put(os.path.join(host, "te.a"), f"{dsk},T/W/te.a", text=True)
+    lines = ["chd /dd/T/W",
+             "las -o=ref.r te.a >lr.out >>lr.err",
+             "/dd/T/W/X/las -o=big.r te.a >lb.out >>lb.err",
+             "dcc68 te.i -o=ref.a >dr.out >>dr.err",
+             "/dd/T/W/X/dcc68 te.i -o=big.a >db.out >>db.err",
+             "dcc te.c -m=2k -f=/dd/T/W/te >te.out >>te.err",
+             "echo topwin done >w.ok"]
+
+    def check():
+        r = os.path.join(pads, "res")
+        os.makedirs(r, exist_ok=True)
+
+        def fetch(name):
+            p = os.path.join(r, name)
+            return open(p, "rb").read() if get(f"{dsk},T/W/{name}", p) else None
+
+        def err(name):
+            return (os9_text(f"{dsk},T/W/{name}") or "").strip().replace("\n", " ")[:200]
+        good = True
+        ref = host_prog_c("te", src, "-m=2k")
+        te = fetch("te")
+        ok = te is not None and te == open(ref, "rb").read()
+        good &= ok
+        print(f"  te with dco68 and llink padded ({TOPWIN[0][1]:,} bytes, windows from $E000): "
+              + ("identical to the host build" if ok else "DIFFERS or missing: " + err("te.err")))
+        for tool, ext, rname in (("las", "r", "lb.err"), ("dcc68", "a", "db.err")):
+            a, b = fetch("big." + ext), fetch("ref." + ext)
+            if a is None:
+                print(f"  {tool} padded to {dict(TOPBIG)[tool]:,} bytes: didn't run ({err(rname) or 'no output'})")
+            else:
+                same = b is not None and (rof_equal(a, b) if ext == "r" else a == b)
+                good &= same
+                print(f"  {tool} padded to {dict(TOPBIG)[tool]:,} bytes: ran, output "
+                      + ("identical to the usual one" if same else "DIFFERS"))
+        good &= fetch("w.ok") is not None
+        print(f"topwin: {'all good' if good else 'FAILED'}")
+        return good
+    return lines, check
+
+
 SUITES = {"las": suite_las, "link": suite_link, "cc": suite_cc, "make": suite_make,
           "progs": suite_progs,
           "self": suite_self, "lw": suite_lw,
-          "obj": suite_obj, "img": suite_img}
+          "obj": suite_obj, "img": suite_img, "topwin": suite_topwin}
 DEFAULT = ["las", "link", "cc", "make"]
 
 
@@ -1125,10 +1215,17 @@ def run_mame(dsk, seconds):
     shutil.rmtree(snap, ignore_errors=True)
     argv = [MAME, "wbjr2", "-bios", "turbo", "-hard", dsk, "-skip_gameinfo",
             "-video", "none", "-sound", "none", "-nothrottle",
+            # headless: -video none alone still opens an SDL window that
+            # takes the keyboard and mouse, and keys typed on the host would
+            # reach the machine; the Lua script drives its ports directly
+            "-keyboardprovider", "none", "-mouseprovider", "none",
+            "-joystickprovider", "none", "-lightgunprovider", "none",
             "-autoboot_script", lua, "-snapshot_directory", snap,
             "-seconds_to_run", str(seconds)]
+    env = lwdiff.clean_env()
+    env.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     t0 = time.time()
-    p = subprocess.run(argv, cwd=WORK, env=lwdiff.clean_env(), capture_output=True)
+    p = subprocess.run(argv, cwd=WORK, env=env, capture_output=True)
     log = p.stdout.decode("latin-1") + p.stderr.decode("latin-1")
     open(os.path.join(WORK, "mame.log"), "w").write(log)
     found = "marker found" in log

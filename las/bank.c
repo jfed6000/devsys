@@ -16,6 +16,13 @@
  * in the block / 2 in the low 12 (storage is 2-byte aligned). So   *
  * there are at most 15 blocks (120K), and a handle is never 0.     *
  *                                                                  *
+ * The top slot (D69): on the F256 $FD00-$FFFF stay the same        *
+ * whatever block is in slot 7 (the kernel's constant page, I/O,    *
+ * vectors), so a window at $E000 holds only $E000-$FCFF. F$MapBlk  *
+ * gives the highest free slot, so if slot 7 is free the first      *
+ * window is there, before the first block has much in it; from     *
+ * then on every block is filled only to 7,424 bytes (BlkLim).      *
+ *                                                                  *
  * Three builds:                                                    *
  *   COCO     the real thing: one window, mapped by system calls    *
  *   BANKWIN  Linux, test build (build/bankwin): the same single    *
@@ -23,6 +30,8 @@
  *            pointer kept across a switch sees the wrong block's   *
  *            bytes, as it would on the 6809                        *
  *   other    Linux: every block stays where it is                  *
+ *   SHORTWIN (Linux, with either) blocks filled only to 7,424      *
+ *            bytes, as with a window at $E000                      *
  * **************************************************************** */
 
 #include "rma.h"
@@ -32,6 +41,8 @@
 
 #define BLKSIZE 8192
 #define MAXBLK  15
+#define TOPWIN  0xE000          /* a window in the top slot... */
+#define TOPLIM  (0xFD00 - TOPWIN)       /* ...holds 7,424 bytes */
 
 #define HANDLE(b, o) ((((unsigned) (b) + 1) << 12) | ((unsigned) (o) >> 1))
 #define HBLK(h) ((int) ((h) >> 12) - 1)
@@ -39,6 +50,11 @@
 
 static int NBlk;                /* blocks allocated */
 static int Used;                /* bytes used in the last one */
+#ifdef SHORTWIN
+static int BlkLim = TOPLIM;     /* bytes a block may hold */
+#else
+static int BlkLim = BLKSIZE;
+#endif
 static int BlkUsed[MAXBLK];     /* bytes used in each full one */
 int BankCur = -1;               /* block in the window (symtab.c's search reads it) */
 #if defined(COCO) || defined(BANKWIN)
@@ -125,6 +141,17 @@ map (b)
     {
         errexit ("can't map symbol block");
     }
+
+    if (((unsigned) BankWin == TOPWIN) && (BlkLim != TOPLIM))
+    {
+        /* the first window, as F$MapBlk gives the highest free slot */
+        if ((NBlk > 1) || (Used > TOPLIM))
+        {
+            errexit ("symbol window in the top slot too late");
+        }
+
+        BlkLim = TOPLIM;
+    }
 #else
     if (BankCur >= 0)
     {
@@ -202,7 +229,7 @@ bank_alloc (size)
 
     size = (size + 1) & ~1;
 
-    if ((NBlk == 0) || (Used + size > BLKSIZE))
+    if ((NBlk == 0) || (Used + size > BlkLim))
     {
         newblock ();
     }
