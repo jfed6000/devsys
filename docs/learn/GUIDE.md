@@ -38,8 +38,8 @@ Then add a line to the changelog at the bottom of this file.
    exists in plain words, then show it in the reader's own files.
 4. **Cite real paths** (`level2/wildbits/cmds/gfxstatus.as`,
    `rma/labels.c:621`) so the reader can go and look.
-5. **Every new term goes in the glossary** (chapter 13), alphabetically.
-6. **Keep "Where this leads" (chapter 12) in step with `DESIGN.md`.** It is a
+5. **Every new term goes in the glossary** (chapter 14), alphabetically.
+6. **Keep "Where this leads" (chapter 13) in step with `DESIGN.md`.** It is a
    one-paragraph summary, not a second roadmap.
 7. **Update the footer** with the date and tool versions of the latest runs.
 
@@ -208,3 +208,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-10-21 — ch 07 step 28 results: card 8 on the K2 (te 49 s, dev 71 s, identical to Linux; MAME agrees within a second).
 - 2026-10-21 — ch 11 "The top slot, corrected": slot 7 is RAM only to $FCFF (the F256 holds $FD00–$FFFF constant); the MAME test; why F$FreeHB was the wrong fix; ch 07 dco68 line corrected.
 - 2026-10-21 — ch 11 "Fix 1: a short window (step 31)": BlkLim/BbLim at 7,424 bytes once the first window is at $E000, why the first window, llink's division, padmod.py and the topwin suite, os9run's model.
+- 2026-10-23 — New ch 12 "Packaging: building devsys inside NitrOS9" (D70): host and target, what NitrOS9's recipes build with (python3 already, for basic09), why not binaries, lwlink (no C start-up tables, initialised data), flat sources or cmoc; the two-stage recipe plan; the c3 discovery (ToolShed's unfinished Microware C, DCC's likely ancestor: the shared `#endif` repair); data models and dcpp's `grab` as the 64-bit bug. Where this leads and Glossary renumbered 13 and 14; glossary: c3, data model, flat source, host / target, initialised data.
