@@ -6,5 +6,5 @@
 vpath %.c ../CC09
 vpath %.h ../CC09
 include ../CC09/GNUmakefile
-CFLAGS += -DBANKWIN -DSYMSTATS -I../CC09 -UMSGFILE -DMSGFILE=\"$(abspath ../CC09)/dcc68.msg\"
+CFLAGS += -DBANKWIN -DSYMSTATS -I../CC09 -UMSGFILE -DMSGFILE=\"$(abspath ../CC09)/wcc68.msg\"
 DEPS := $(addprefix ../CC09/,cj.h msgs.h bank.h)

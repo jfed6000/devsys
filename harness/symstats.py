@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""symstats - measure las's symbol table memory on real inputs.
+"""symstats - measure was's symbol table memory on real inputs.
 
 Runs the measurement build (las/build/stats, compiled with -DSYMSTATS) over
 the same inputs as regress.py and collects what it prints at exit:
@@ -27,7 +27,7 @@ DEVSYS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import regress  # noqa: E402
 
-STATS_BIN = os.path.join(DEVSYS, "las/build/stats/las")
+STATS_BIN = os.path.join(DEVSYS, "las/build/stats/was")
 WORK = os.path.join(HERE, "out", "symstats")
 BUDGET = 25 * 1024  # low end of the 25-30K estimated free for tables (DESIGN.md §6)
 LINE = re.compile(r"symstats: symbols (\d+) namechars (\d+) hostbytes \d+ bytes6809 (\d+) "

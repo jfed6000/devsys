@@ -8,7 +8,7 @@
 #   make PLATFORM=k2      l2_wildbits_devsysk2.dsk
 #   make PLATFORM=jr2     l2_wildbits_devsysjr2.dsk (the default)
 #
-# Why pipes and /Nil: dcc -w sends the compiler's output to /nil, and
+# Why pipes and /Nil: wcc -w sends the compiler's output to /nil, and
 # shell pipelines need PipeMan/Piper/Pipe. /Nil is the lean NDrv driver
 # (nzdrv.asm, 46 bytes), not VRN. See docs/DESIGN.md D44.
 #

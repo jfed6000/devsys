@@ -628,7 +628,7 @@ global char *kw[200];           /* pointers to symbol names */
 #  ifdef MWOS
 #   define CKEYSFILE "/dd/lib/ckeys"
 #  else
-#   define CKEYSFILE "/usr/local/share/dcc/ckeys"
+#   define CKEYSFILE "/usr/local/share/wcc/ckeys"
 #  endif
 # endif
 #endif
@@ -660,7 +660,7 @@ typedef struct {
 #include "msgs.h"
 
 #ifndef MSGFILE
-# define MSGFILE "/dd/SYS/dcc68.msg"
+# define MSGFILE "/dd/SYS/wcc68.msg"
 #endif
 
 /*  function type definitions  */

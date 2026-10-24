@@ -2,7 +2,7 @@
 """padmod - an OS-9 module made bigger with zeros, for testing (D69)
 
 Puts zeros before the module's CRC, then fixes its size, header parity
-and CRC. A program module made by DCC and llink reaches its data and
+and CRC. A program module made by DCC and wlink reaches its data and
 its initialised-data table relative to the PC, so the zeros change only
 where NitrOS9 maps it: a tool padded to 15,617-16,384 bytes (or
 23,809-24,576, ..., 48,385-49,152) ends below $E000 and leaves slot 7

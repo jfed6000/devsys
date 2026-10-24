@@ -263,7 +263,7 @@ html { scroll-behavior: smooth; }
 
 <p><strong>Why so many separate programs?</strong> On a 6809, a program can address only 64K. One program that did all six jobs wouldn't fit, so each job became its own program, passing files to the next. That's also why a C build creates temporary files. Modern compilers like gcc still use the same stages; they just hide them.</p>
 <p>Hand-written assembly skips the first three steps and starts at the assembler. And as chapter 3 explains, some assembly skips the linker as well.</p>
-<p>These are the names in CoCoC, the C compiler as you had it. This project replaces the last two stages with its own forks, under their own names: <code>las</code> instead of <code>rma</code>, and <code>llink</code> instead of <code>rlink</code> (chapter 6 explains the second). The first three keep their names.</p>
+<p>These are the names in CoCoC, the C compiler as you had it. This project replaced the last two stages with its own forks, under their own names: <code>las</code> instead of <code>rma</code>, and <code>llink</code> instead of <code>rlink</code> (chapter 6 explains the second). Since step 32 every tool has a Wildbits name: <code>wcpp</code>, <code>wcc68</code>, <code>wco68</code>, <code>was</code> and <code>wlink</code>, run by the driver <code>wcc</code> (chapter 12 says why). The chapters that tell the project's history use the names of their time, so you will meet <code>las</code>, <code>llink</code> and <code>dcc</code> there.</p>
 </section>
 
 <!-- 2 -->
@@ -1693,6 +1693,22 @@ _241     fdb _242
 <h3>The plan: two stages inside the recipe</h3>
 <p>The recipe does what devsys does now. First it compiles devsys's host tools (the dcc passes, <code>las</code>, <code>llink</code>) with the builder's own C compiler: gcc, or clang on a Mac. Then it uses them to build the target tools, the C libraries and NitrOS9's three libraries as ROF (only <code>las</code> writes ROF), and puts them on the disk with the defs, as <code>card.py</code> does. The sources go into nitros9-languages, in a wildbits folder. Nothing generated is committed, every disk's tools match its sources, and the 6809 binaries are exactly the ones the harness has tested. The tools may get new names first (step 32): you are considering <strong>wcc</strong> and <strong>was</strong>.</p>
 
+<h3>New names</h3>
+<p>Going into NitrOS9 means sharing <code>/dd/CMDS</code> with whatever else is there, now and later. CoCoC already calls its driver <code>dcc</code>, and a <code>dcc</code> in some form could reach NitrOS9 one day. So in step 32 you renamed every tool with a <code>w</code> for Wildbits (D71):</p>
+<div class="scroll"><table>
+<thead><tr><th>Was</th><th>Now</th><th>Job</th></tr></thead>
+<tbody>
+<tr><td><code>dcc</code></td><td><code>wcc</code></td><td>the driver</td></tr>
+<tr><td><code>dcpp</code></td><td><code>wcpp</code></td><td>preprocessor</td></tr>
+<tr><td><code>dcc68</code></td><td><code>wcc68</code></td><td>compiler pass; its messages are <code>/dd/SYS/wcc68.msg</code></td></tr>
+<tr><td><code>dco68</code></td><td><code>wco68</code></td><td>optimiser</td></tr>
+<tr><td><code>las</code></td><td><code>was</code></td><td>assembler</td></tr>
+<tr><td><code>llink</code></td><td><code>wlink</code></td><td>linker</td></tr>
+<tr><td><code>make</code></td><td><code>make</code></td><td>the only make on a disk that carries devsys</td></tr>
+</tbody></table></div>
+<p>The wildbits mega disks also carry Microware's own C compiler from nitros9-languages, with its <code>clib.l</code>, <code>cstart.r</code> and headers in the same places as ours. Nobody is known to use it on the Wildbits, and wcc is the same compiler repaired, so it leaves those disks and our library, the <strong>wcc library</strong>, keeps the standard paths. Two checks came first. Microware's compiler on those disks is built from disassemblies, like the broken <code>kreiderclib</code> of chapter 7, so does it even match Microware's binaries? It does: assembled with lwasm, seven of its programs are byte for byte CoCoC's copies of Microware's, and <code>c.opt</code> differs only in a five-letter string near its end. And does wcc build the C sources that ship with it? <code>rdump.c</code> and <code>prof.c</code> build; <code>line.c</code> uses <code>errno</code> without including <code>errno.h</code>, which no header declares, so it was never valid source.</p>
+<p>A rename like this is a good test of how much a name matters to a program. Every new name has the old one's length, so each 6809 tool came out exactly the same size. Comparing the old and new modules byte by byte, <code>was</code> differs in 7 bytes: its name in the header, the name again at the end, the listing banner (&ldquo;<code>was 0.1</code>&rdquo;), one error message, and the CRC. <code>make</code>, which wasn't renamed, didn't change at all. The code is untouched, so every harness gives the same results as before. The source directories keep their old names for now (<code>las/</code>, <code>llink/</code>, <code>dcc/</code>), because where the sources finally live is step 29's question.</p>
+
 <h3>The c3 discovery</h3>
 <p><code>rules.mak</code> has a line no recipe uses: <code>CC = c3</code>. <code>c3</code> is in ToolShed, in <code>toolshed/c3/</code>. Its driver introduces itself as &ldquo;C-Cubed: The CoCo C Compiler&rdquo; (2005). It is a host build of Microware's C compiler, the same idea as our Linux DCC, with passes that match ours:</p>
 <div class="scroll"><table>
@@ -1789,7 +1805,7 @@ _241     fdb _242
   <dt>least recently used (LRU)</dt><dd>A rule for what to give up when a small store is full: the item used longest ago, since recent use predicts the next use. <code>dco68</code> keeps up to four blocks mapped and replaces the least recently used one.</dd>
   <dt>library</dt><dd>A bundle of object files (members). The linker takes only the members it needs.</dd>
   <dt>linker</dt><dd>Joins object files and library members into one program and fills in cross-references.</dd>
-  <dt>llink</dt><dd>This project's fork of Microware's rlink, renamed so the two never share a name. Long names, aliases for old libraries, and lwlink's layout when the mainline came from lwasm-style source.</dd>
+  <dt>llink</dt><dd>This project's fork of Microware's rlink, renamed so the two never share a name. Long names, aliases for old libraries, and lwlink's layout when the mainline came from lwasm-style source. Called <code>wlink</code> since step 32.</dd>
   <dt>local label</dt><dd>A label that only exists within part of a file. In lwasm, a name containing <code>@</code>, valid until the next blank line.</dd>
   <dt>location counter</dt><dd>The address where the assembler will put the next byte. Inside an OS-9 module there are two: <code>*</code> for code, <code>.</code> for data.</dd>
   <dt>LWOBJ</dt><dd>lwasm's object file format, read by lwlink.</dd>
@@ -1840,6 +1856,8 @@ _241     fdb _242
   <dt>trial run</dt><dd>A throwaway pass 1 that <code>las</code> runs in a separate process to decide instruction sizes before assembling for real.</dd>
   <dt>uninitialised memory</dt><dd>Memory a program uses before ever setting it. It holds whatever was there before, which may happen to be zero.</dd>
   <dt>unsettled</dt><dd>lwasm's state for a line whose size it can't decide yet. It comes back to the line once more is known, or forces the long form when stuck.</dd>
+  <dt>wcc library</dt><dd>devsys's C library (<code>clib/</code>: <code>cstart.r</code>, <code>clib.l</code>, <code>sys.l</code>): CoCoC's, mostly Carl Kreider's code written to work like Microware's, with five of Microware's own modules. Not NitrOS9's <code>kreiderclib</code>, a broken disassembly (chapter 7).</dd>
+  <dt>wcc, was, wlink</dt><dd>devsys's tools since step 32 (D71): <code>wcc</code> the C compiler driver (with <code>wcpp</code>, <code>wcc68</code>, <code>wco68</code>), <code>was</code> the assembler (once <code>las</code>), <code>wlink</code> the linker (once <code>llink</code>). The w is for Wildbits.</dd>
   <dt>window</dt><dd>A slot of the address space where different RAM blocks are mapped in turn. <code>las</code> keeps one for its symbol blocks, <code>dco68</code> up to four. An optimizer's window is something else: how many instructions it holds at once (chapter 11).</dd>
   <dt>XOR</dt><dd>Exclusive or: compares two bits and gives 1 where they differ. Used in check bytes and CRCs.</dd>
   <dt>zero register</dt><dd>The 6309's register <code>0</code> (code <code>$C</code> in <code>tfr</code>/<code>exg</code>): reads as zero, ignores writes. lwasm accepts it for the 6809 too, where <code>tfr 0,dp</code> clears DP.</dd>

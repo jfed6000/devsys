@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""imgcheck - does a defs image (las --defsimg, phase 9) change anything?
+"""imgcheck - does a defs image (was --defsimg, phase 9) change anything?
 
-For every lwdiff job (the NitrOS9 Level 2 build's 290 las commands) it runs
-las three times: without an image, then with --defsimg (the first run
+For every lwdiff job (the NitrOS9 Level 2 build's 290 was commands) it runs
+was three times: without an image, then with --defsimg (the first run
 records the image, the second loads it). All three must give the same
 output file, the same messages and exit status, and the same symbol table
 (-s; the listing's lines differ, since a loaded image lists no defs lines).
@@ -12,13 +12,13 @@ output file, the same messages and exit status, and the same symbol table
                   or other files and must fall back to reading the defs)
   --share config  (default) one image per configuration, as a user would:
                   same includes, -D names and values, pragmas
-  --las PATH      the las to test (default las/build/unix/las)
+  --was PATH      the was to test (default las/build/unix/was)
   --only NAME     jobs whose id contains NAME
   --variants      instead: cases built around echo.asm that must not load
                   the image (changed -D, a touched defs file, a source that
                   changes a defs symbol...) or must load it
 
-Prints how each job used the image (las's LASIMG_TRACE) and any difference.
+Prints how each job used the image (was's LASIMG_TRACE) and any difference.
 """
 import argparse
 import collections
@@ -40,9 +40,9 @@ GEN = os.path.join(HERE, "out", "l2-jr2", "generated")
 WORK = os.path.join(HERE, "out", "imgcheck")
 
 
-def argv_for(job, las, out, img=None):
+def argv_for(job, was, out, img=None):
     incs = [os.path.dirname(job["source"])] + job["includes"] + [GEN]
-    a = ([las, job["source"], "--lwasm"] + [f"-D{d}" for d in job["defines"]]
+    a = ([was, job["source"], "--lwasm"] + [f"-D{d}" for d in job["defines"]]
          + ([f"--pragma={','.join(job['pragmas'])}"] if job["pragmas"] else [])
          + [f"-i={d}" for d in incs] + [f"-o={out}", "-s"])
     if img:
@@ -55,11 +55,11 @@ def symtab(text):
     return text[i:] if i >= 0 else ""
 
 
-def run(job, las, out, img, rundir):
+def run(job, was, out, img, rundir):
     env = dict(lwdiff.clean_env(), LASIMG_TRACE="1")
     if os.path.exists(out):
         os.remove(out)
-    p = subprocess.run(argv_for(job, las, out, img), cwd=rundir, env=env,
+    p = subprocess.run(argv_for(job, was, out, img), cwd=rundir, env=env,
                        capture_output=True, timeout=600)
     err = p.stderr.decode("latin-1")
     trace = [l[9:] for l in err.splitlines() if l.startswith("defsimg: ")]
@@ -72,11 +72,11 @@ def run(job, las, out, img, rundir):
 def titles(text):
     """The last page header's title line (nam - ttl)."""
     lines = text.splitlines()
-    t = [lines[i + 1] for i, l in enumerate(lines[:-1]) if " Page " in l and l.startswith("las ")]
+    t = [lines[i + 1] for i, l in enumerate(lines[:-1]) if " Page " in l and l.startswith("was ")]
     return t[-1] if t else ""
 
 
-def variants(las):
+def variants(was):
     """Each case: what to do before the run, the run's options and source,
     and how the image must be used. Every run is compared with the same
     source and options assembled without an image."""
@@ -136,7 +136,7 @@ def variants(las):
         res = []
         for with_img in (False, True):
             out = os.path.join(d, f"v{i}{'i' if with_img else 'p'}")
-            argv = [las, sp] + base + extra + [f"-o={out}"] + ([f"--defsimg={img}"] if with_img else [])
+            argv = [was, sp] + base + extra + [f"-o={out}"] + ([f"--defsimg={img}"] if with_img else [])
             p = subprocess.run(argv, cwd=d, env=env, capture_output=True)
             text = p.stdout.decode("latin-1")
             err = p.stderr.decode("latin-1").splitlines()
@@ -162,16 +162,16 @@ def config_key(job):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--las", default=os.path.join(DEVSYS, "las/build/unix/las"))
+    ap.add_argument("--was", "--las", dest="was", default=os.path.join(DEVSYS, "las/build/unix/was"))
     ap.add_argument("--share", choices=("one", "config"), default="config")
     ap.add_argument("--only", action="append", default=[])
     ap.add_argument("-j", type=int, default=os.cpu_count())
     ap.add_argument("--variants", action="store_true")
     a = ap.parse_args()
-    a.las = os.path.abspath(a.las)
+    a.was = os.path.abspath(a.was)
     if a.variants:
         shutil.rmtree(WORK, ignore_errors=True)
-        return variants(a.las)
+        return variants(a.was)
 
     jobs = json.load(open(JOBS))
     if a.only:
@@ -183,9 +183,9 @@ def main():
         d = os.path.join(WORK, "run", job["id"])
         os.makedirs(d, exist_ok=True)
         img = os.path.join(WORK, "img", "shared" if a.share == "one" else config_key(job))
-        plain = run(job, a.las, os.path.join(d, "plain"), None, d)
-        rec = run(job, a.las, os.path.join(d, "rec"), img, d)
-        load = run(job, a.las, os.path.join(d, "load"), img, d)
+        plain = run(job, a.was, os.path.join(d, "plain"), None, d)
+        rec = run(job, a.was, os.path.join(d, "rec"), img, d)
+        load = run(job, a.was, os.path.join(d, "load"), img, d)
         bad = []
         for name, r in (("record", rec), ("load", load)):
             for field in ("rc", "err", "data", "sym"):

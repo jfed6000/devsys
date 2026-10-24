@@ -19,13 +19,13 @@ LFLAGS = -m32
 
 # This file will be named "r63", following the 68xxx - type modules
 
-all: $(OBJS) las
+all: $(OBJS) was
 
 rma_main.o: rma.h rmabase.h
 globals.o: rma.h rmabase.h rtables.h
 
-las: $(OBJS) rma.h
-	$(CC) $(LFLAGS) $(OBJS) -o las
+was: $(OBJS) rma.h
+	$(CC) $(LFLAGS) $(OBJS) -o was
 
 proto.h: $(PROTOS)
 	echo >proto.h

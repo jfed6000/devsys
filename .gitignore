@@ -1,6 +1,6 @@
 # Build outputs
 *.o
-las/build/unix/las
+las/build/unix/was
 
 # Generated primer examples (rebuild with docs/learn/tools/build_examples.sh)
 docs/learn/examples/out/
@@ -19,10 +19,10 @@ corpus/
 # Python
 __pycache__/
 
-las/build/stats/las
-las/build/asan/las
-las/build/nosz/las
-las/build/bankwin/las
+las/build/stats/was
+las/build/asan/was
+las/build/nosz/was
+las/build/bankwin/was
 
 # Cross-built 6809 tools (rebuild with make -C native -f GNUmakefile)
 native/obj/

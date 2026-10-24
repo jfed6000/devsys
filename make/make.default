@@ -1,17 +1,17 @@
 * Default rules for "make" on the devsys toolchain (D45).  This file is
 * read before the "makefile"; it belongs in /dd/sys/make.default.
 *
-* Compiler name and flags.  dcc runs dcpp, dcc68, dco68, las and llink;
-* dcpp defines OS9 itself.
-CC = dcc
+* Compiler name and flags.  wcc runs wcpp, wcc68, wco68, was and wlink;
+* wcpp defines OS9 itself.
+CC = wcc
 CFLAGS =
-* Linker name and flags: dcc again, which adds cstart.r and the C library
-LINK = dcc
+* Linker name and flags: wcc again, which adds cstart.r and the C library
+LINK = wcc
 LFLAGS =
-* Assembler name and flags.  las picks RMA or lwasm from the source
+* Assembler name and flags.  was picks RMA or lwasm from the source
 * (psect: RMA; section or mod: lwasm).  The name RMA is kept so old
 * makefiles that set it still work.
-RMA = las
+RMA = was
 RFLAGS =
 * Directories to use for executables and .r files.
 * Note: ODIR is relative to current exec dir; RDIR is  relative to data dir
@@ -25,7 +25,7 @@ RDIR =
 
 * .c specifies how to build a no-extension file from a .c file
 * .c.r specifies how to compile .c files into .r files.
-* dcc's output path is -f= (its -o means "don't optimize")
+* wcc's output path is -f= (its -o means "don't optimize")
 .c:;$(CC) $(CFLAGS) $(LFLAGS) $< -f=$(ODIR/)$@
 .r:;$(LINK) $(LFLAGS) $< -f=$(ODIR/)$@
 .c.r:;$(CC) $(CFLAGS) -r=$(RDIR) $<

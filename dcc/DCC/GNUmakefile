@@ -3,7 +3,7 @@ CFLAGS	= -g -mx32 -fsigned-char \
 	-Wno-implicit-int -Wno-implicit-function-declaration \
 	-Wno-incompatible-pointer-types
 LFLAGS	= -mx32
-PROG	= dcc
+PROG	= wcc
 FILES	= dcc.c
 
 $(PROG): $(FILES) dcc.h GNUmakefile

@@ -667,8 +667,8 @@ usage()
 {
 	register char	**p;
 	static char	*help[] = {
-		"dcc - a compiler for the C programming language",
-		"Usage: dcc [options] FILE...",
+		"wcc - a compiler for the C programming language",
+		"Usage: wcc [options] FILE...",
 		"General options:",
 		"   -2           Use Level 2-only optimizations",
 		"   -a           Stop after generating assembly",

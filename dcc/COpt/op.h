@@ -198,6 +198,6 @@ extern matchcpy();
 # if defined(_OS9) || defined(_OSK) || defined(_OS9000)
 #  define CONFDIR "/DD/Lib"
 # else
-#  define CONFDIR "/usr/local/share/dcc"
+#  define CONFDIR "/usr/local/share/wcc"
 # endif
 #endif

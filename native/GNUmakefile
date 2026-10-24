@@ -1,14 +1,14 @@
 # native/GNUmakefile - cross-build the devsys tools for the 6809 (phase 7)
 #
-# Builds las, llink and DCC (dcc, dcpp, dcc68, dco68) as OS-9 Level 2
-# modules, compiled on Linux by devsys's own DCC and linked by its own llink
+# Builds was, wlink and DCC (wcc, wcpp, wcc68, wco68) as OS-9 Level 2
+# modules, compiled on Linux by devsys's own DCC and linked by its own wlink
 # against devsys's C library (clib/, step 18). The result is what goes onto the F256:
 #
 #   make -f GNUmakefile          # everything into bin/
-#   make -f GNUmakefile las      # one tool
+#   make -f GNUmakefile was      # one tool
 #
-# Each .c goes through the same passes the dcc driver runs on the F256:
-#   dcpp (preprocess) -> dcc68 (compile) -> dco68 (optimise) -> las (assemble)
+# Each .c goes through the same passes the wcc driver runs on the F256:
+#   wcpp (preprocess) -> wcc68 (compile) -> wco68 (optimise) -> was (assemble)
 # and the .r files are linked with cstart.r, sys.l and clib.l.
 # The host tools must be built first (see CLAUDE.md "Key files").
 
@@ -17,11 +17,11 @@ COCOC	?= $(HOME)/projects/dcc/CoCoC
 CLIB	:= $(DEVSYS)/clib/lib
 CLIBS	:= $(CLIB)/cstart.r $(CLIB)/sys.l $(CLIB)/clib.l
 
-DCPP	:= $(DEVSYS)/dcc/CPP/dcpp
-DCC68	:= $(DEVSYS)/dcc/CC09/dcc68
-DCO68	:= $(DEVSYS)/dcc/COpt/dco68
-LAS	:= $(DEVSYS)/las/build/unix/las
-LLINK	:= $(DEVSYS)/llink/llink
+DCPP	:= $(DEVSYS)/dcc/CPP/wcpp
+DCC68	:= $(DEVSYS)/dcc/CC09/wcc68
+DCO68	:= $(DEVSYS)/dcc/COpt/wco68
+LAS	:= $(DEVSYS)/las/build/unix/was
+LLINK	:= $(DEVSYS)/llink/wlink
 HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS) $(LLINK)
 
 # -2: the optimizer's Level 2 patterns (D4). Level 2 data starts at
@@ -32,68 +32,68 @@ OBJ	:= obj
 BIN	:= bin
 
 # Per tool: source directory, objects, preprocessor defines, and extra
-# memory (llink -M, in 256-byte pages) added to the module's data size.
+# memory (wlink -M, in 256-byte pages) added to the module's data size.
 # The values are those of the tools' original native makefiles, except
-# dcc68 (10, not 8). dcpp also takes its tables from this space (ibrk);
-# with 16 pages it stops early without an error. dcpp itself defines OS9
+# wcc68 (10, not 8). wcpp also takes its tables from this space (ibrk);
+# with 16 pages it stops early without an error. wcpp itself defines OS9
 # and _OS9, as the native cc does. See docs/DESIGN.md D20 and D25.
-las_DIR		:= $(DEVSYS)/las
-las_OBJS	:= rma_main globals findcmd part3 registers directives labels numeric \
+was_DIR		:= $(DEVSYS)/las
+was_OBJS	:= rma_main globals findcmd part3 registers directives labels numeric \
 		   file_io macros symtab bank module lwobj preload sizing defsimg \
 		   lwstruct
-las_DEFS	:= -DCOCO
+was_DEFS	:= -DCOCO
 # 8 pages: the stack, stdio buffers and getmem's ibrk memory share this
 # space (D30). The data area must stay in one 8K block with the
-# parameters (up to 200 bytes), so that a 6-block las still forks (D37)
-las_MEM		:= 8
+# parameters (up to 200 bytes), so that a 6-block was still forks (D37)
+was_MEM		:= 8
 # No stack checks (-s) in these: they don't recurse, and every call into
-# them comes from a checked function. The symbol accessors are las's
-# hottest calls, and the 6-byte check per function is room las needs: the
+# them comes from a checked function. The symbol accessors are was's
+# hottest calls, and the 6-byte check per function is room was needs: the
 # module must stay at most 48,384 bytes (6 blocks ending by $FD00, D37)
-las_NOCHECK	:= symtab bank defsimg module preload findcmd
+was_NOCHECK	:= symtab bank defsimg module preload findcmd
 
-llink_DIR	:= $(DEVSYS)/llink
-llink_OBJS	:= rlink_main globals rl_02 rl_03 misc rl_05 util lwsel bigbuf
-llink_DEFS	:= -DCOCO
-llink_MEM	:= 10
+wlink_DIR	:= $(DEVSYS)/llink
+wlink_OBJS	:= rlink_main globals rl_02 rl_03 misc rl_05 util lwsel bigbuf
+wlink_DEFS	:= -DCOCO
+wlink_MEM	:= 10
 
-dcpp_DIR	:= $(DEVSYS)/dcc/CPP
-dcpp_OBJS	:= main misc scan dues eval history lex macros parse
-dcpp_DEFS	:= -DDCC
-dcpp_MEM	:= 135
+wcpp_DIR	:= $(DEVSYS)/dcc/CPP
+wcpp_OBJS	:= main misc scan dues eval history lex macros parse
+wcpp_DEFS	:= -DDCC
+wcpp_MEM	:= 135
 
-dcc68_DIR	:= $(DEVSYS)/dcc/CC09
-dcc68_OBJS	:= cmain misc build optim stats longs floats inits get codgen \
+wcc68_DIR	:= $(DEVSYS)/dcc/CC09
+wcc68_OBJS	:= cmain misc build optim stats longs floats inits get codgen \
 		   local lex tranexp regscont declare bool scale symdb bank
-# dcc68 must stay at most 48,384 bytes (6 blocks ending by $FD00, D25):
-# no -DPROF (no "dcc -p" natively), -s (no stack checks, as natively).
+# wcc68 must stay at most 48,384 bytes (6 blocks ending by $FD00, D25):
+# no -DPROF (no "wcc -p" natively), -s (no stack checks, as natively).
 # It starts small (F$Fork won't fill all 8 slots) and grows with sbrk.
-dcc68_DEFS	:= -DREGCONTS
-dcc68_MEM	:= 10
-dcc68_CC	:= -s
+wcc68_DEFS	:= -DREGCONTS
+wcc68_MEM	:= 10
+wcc68_CC	:= -s
 
-dco68_DIR	:= $(DEVSYS)/dcc/COpt
-dco68_OBJS	:= main parse labels inst optim match misc ctype bank
-dco68_DEFS	:=
+wco68_DIR	:= $(DEVSYS)/dcc/COpt
+wco68_OBJS	:= main parse labels inst optim match misc ctype bank
+wco68_DEFS	:=
 # no stack checks in the bank accessor (called for every record access)
-dco68_NOCHECK	:= bank
-dco68_MEM	:= 10
+wco68_NOCHECK	:= bank
+wco68_MEM	:= 10
 
-dcc_DIR		:= $(DEVSYS)/dcc/DCC
-dcc_OBJS	:= dcc
-dcc_DEFS	:=
+wcc_DIR		:= $(DEVSYS)/dcc/DCC
+wcc_OBJS	:= dcc
+wcc_DEFS	:=
 
 # make: CoCoC's make (Tim Koonce's), forked into devsys (step 15, D45).
-# dcpp defines OS9 itself; -s as its original OS-9 makefile had
+# wcpp defines OS9 itself; -s as its original OS-9 makefile had
 make_DIR	:= $(DEVSYS)/make
 make_OBJS	:= check input macro main make reader rules files
 make_DEFS	:=
 make_CC		:= -s
 
-TOOLS	:= las llink dcpp dcc68 dco68 dcc make
-# The tools that map RAM blocks into windows (F$MapBlk): each module must
-# fill the top memory slot, or a window covers the system page (D51, D61)
-MAPPERS	:= las llink dcc68 dco68
+TOOLS	:= was wlink wcpp wcc68 wco68 wcc make
+# The tools that map RAM blocks into windows (F$MapBlk): topslot.py
+# reports their room and whether slot 7 is free (D69)
+MAPPERS	:= was wlink wcc68 wco68
 
 all: $(TOOLS)
 

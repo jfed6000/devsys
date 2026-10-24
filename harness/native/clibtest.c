@@ -1,10 +1,10 @@
 /* clibtest.c - what step 18 (docs/DESIGN.md D52) fixed in the C library
- * and in dcc68's constants. Each line was wrong or didn't link before:
+ * and in wcc68's constants. Each line was wrong or didn't link before:
  *  - unsigned long /, % and >> call _ludiv, _lumod, _lushr, which
  *    CoCoC's clib.l didn't have (unresolved);
- *  - 0.0 was 2^126 when dcc68 ran on the 6809, and a literal whose
+ *  - 0.0 was 2^126 when wcc68 ran on the 6809, and a literal whose
  *    digits' low 32 bits had the top bit set was 2^32 short there;
- *  - HUGE_VAL was 0 when dcc68 ran on Linux, so ldexp's overflow was 0;
+ *  - HUGE_VAL was 0 when wcc68 ran on Linux, so ldexp's overflow was 0;
  *  - sintersect was defined only as "sinterse" (8 characters);
  *  - isatty and sleep together: a name clash (300 constants exported);
  *  - the time functions are KLibc's C ones now. */

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""symcheck - check that a change to dcc68 didn't change its output (D57).
+"""symcheck - check that a change to wcc68 didn't change its output (D57).
 
-dcc68 keeps its symbols and lists in banked 8K blocks reached by handles
+wcc68 keeps its symbols and lists in banked 8K blocks reached by handles
 (dcc/CC09/symdb.c on bank.c), and a pointer kept past the next access to
 another record reads the wrong bytes, but only where blocks really
-switch. So the current dcc68 is compared with a reference built from a
+switch. So the current wcc68 is compared with a reference built from a
 git revision (default HEAD) on every input, in three builds:
 
-  plain     dcc/CC09/dcc68 (Linux: every block stays where it is)
+  plain     dcc/CC09/wcc68 (Linux: every block stays where it is)
   bankwin   dcc/CC09-bankwin: one window, emulated by copying a block in
             and out, as strict as the 6809
   bank16    dcc/CC09-bank16: the same with 2-byte fields, so the blocks
@@ -16,12 +16,12 @@ git revision (default HEAD) on every input, in three builds:
             bytes, as when the window is at $E000 (D69)
 
 Each run must give the reference's exit status, messages and assembly.
-Inputs: every C source in CoCoC (through the devsys dcpp), the
+Inputs: every C source in CoCoC (through the devsys wcpp), the
 cross-build's native/obj/*/*.i (run make in native/ first), clib's
 clib/obj/*/*.i, harness/native/*.c, and any --add FILE.c. The bankwin
 and bank16 builds print the blocks they used and their window switches.
 
-  python3 harness/symcheck.py                     # against HEAD's dcc68
+  python3 harness/symcheck.py                     # against HEAD's wcc68
   python3 harness/symcheck.py --ref 7dba96f --add ~/projects/f256/jfed/te/te/te.c
 """
 import argparse
@@ -42,8 +42,8 @@ sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
 
 WORK = os.path.join(HERE, "out", "symcheck")
-BUILDS = {"plain": "dcc/CC09/dcc68", "bankwin": "dcc/CC09-bankwin/dcc68",
-          "bank16": "dcc/CC09-bank16/dcc68", "short16": "dcc/CC09-short16/dcc68"}
+BUILDS = {"plain": "dcc/CC09/wcc68", "bankwin": "dcc/CC09-bankwin/wcc68",
+          "bank16": "dcc/CC09-bank16/wcc68", "short16": "dcc/CC09-short16/wcc68"}
 
 
 def make(d):
@@ -54,7 +54,7 @@ def make(d):
 
 
 def reference(ref):
-    """dcc68 built from dcc/CC09 at git revision ref."""
+    """wcc68 built from dcc/CC09 at git revision ref."""
     d = os.path.join(WORK, "ref")
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
@@ -62,11 +62,12 @@ def reference(ref):
                          capture_output=True, check=True).stdout
     tarfile.open(fileobj=io.BytesIO(tar)).extractall(d, filter="data")
     make(os.path.join(d, "dcc/CC09"))
-    return os.path.join(d, "dcc/CC09/dcc68")
+    new = os.path.join(d, "dcc/CC09/wcc68")
+    return new if os.path.exists(new) else os.path.join(d, "dcc/CC09/dcc68")   # before step 32
 
 
 def preprocess(src, d, n):
-    pre = subprocess.run([os.path.join(DEVSYS, "dcc/CPP/dcpp"),
+    pre = subprocess.run([os.path.join(DEVSYS, "dcc/CPP/wcpp"),
                           "-I=" + os.path.dirname(src), "-I=" + os.path.join(COCOC, "Defs"),
                           src], cwd=d, env=lwdiff.clean_env(), capture_output=True, timeout=60)
     if pre.returncode or not pre.stdout:
@@ -129,7 +130,7 @@ def main():
                 stats += s
                 if r != refout[f]:
                     bad.append(f)
-        line = f"symcheck: {name} {len(files) - len(bad)} of {len(files)} identical to {args.ref}'s dcc68"
+        line = f"symcheck: {name} {len(files) - len(bad)} of {len(files)} identical to {args.ref}'s wcc68"
         if stats:
             blocks = [int(x.split()[2]) for x in stats]
             switches = [int(x.split()[6]) for x in stats]

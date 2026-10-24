@@ -81,6 +81,12 @@ Changes (2026-10-13: register reuse; docs/DESIGN.md D53):
 The 6809 build (../native/GNUmakefile) compiles dcc68 with -s and
 without -DPROF so it stays at most 48,384 bytes (6 blocks ending by $FD00);
 it is 47,990 now.
+Step 32 (2026-10-23, docs/DESIGN.md D71): the tools are wcc (the DCC
+driver), wcpp, wcc68 and wco68; wcc68's messages are wcc68.msg (native:
+/dd/SYS/wcc68.msg); the driver runs was and wlink. Directories and source
+file names (CPP, CC09, COpt, DCC, dcc.c, dcc.h) keep their names. The
+history above uses the names of its time.
+
 Design and roadmap: ../docs/DESIGN.md
 
 Changes (2026-10-15, step 20: banked symbols; docs/DESIGN.md D57):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """dccdiff - compare two DCC builds on every C source in CoCoC.
 
-Runs each ~/projects/dcc/CoCoC/Source/**/*.c through dcpp, dcc68 and dco68
+Runs each ~/projects/dcc/CoCoC/Source/**/*.c through wcpp, wcc68 and wco68
 of a reference build (default: CoCoC's own binaries) and of a new build
 (default: devsys/dcc), and compares the assembly each produces.
 
@@ -10,7 +10,7 @@ of a reference build (default: CoCoC's own binaries) and of a new build
   python3 harness/dccdiff.py --ref DIR --new DIR
   python3 harness/dccdiff.py --names8        # long-name check (phase 6)
 
-Each DIR holds CPP/dcpp, CC09/dcc68 and COpt/dco68. Exit status is 0 only
+Each DIR holds CPP/wcpp, CC09/wcc68 and COpt/wco68 (or CoCoC's dcpp, dcc68, dco68). Exit status is 0 only
 if every file that compiles with the reference gives identical output.
 
 --names8 counts a file as identical if, token by token, the only
@@ -36,13 +36,20 @@ COCOC = os.path.join(HOME, "projects/dcc/CoCoC")
 TIMEOUT = 30
 
 
-def compile_c(dcc, src, work):
-    """dcpp | dcc68 | dco68 for one file; the assembly as bytes, or None."""
+def tool(d, new, old):
+    """A pass in build directory d: devsys's names since step 32 (wcpp,
+    wcc68, wco68), CoCoC's (and older devsys builds') before."""
+    p = os.path.join(d, new)
+    return p if os.path.exists(p) else os.path.join(d, old)
+
+
+def compile_c(wcc, src, work):
+    """wcpp | wcc68 | wco68 for one file; the assembly as bytes, or None."""
     os.makedirs(work, exist_ok=True)
     d = os.path.dirname(src)
     env = lwdiff.clean_env()
     try:
-        pre = subprocess.run([os.path.join(dcc, "CPP/dcpp"), f"-I={d}",
+        pre = subprocess.run([tool(wcc, "CPP/wcpp", "CPP/dcpp"), f"-I={d}",
                               "-I=" + os.path.join(COCOC, "Defs"), src],
                              cwd=work, env=env, capture_output=True, timeout=TIMEOUT)
         if pre.returncode or not pre.stdout:
@@ -52,12 +59,12 @@ def compile_c(dcc, src, work):
             f.write(pre.stdout)
         if os.path.exists(raw):
             os.remove(raw)
-        c = subprocess.run([os.path.join(dcc, "CC09/dcc68"), ipath, f"-o={raw}"],
+        c = subprocess.run([tool(wcc, "CC09/wcc68", "CC09/dcc68"), ipath, f"-o={raw}"],
                            cwd=work, env=env, capture_output=True, timeout=TIMEOUT)
         if c.returncode or not os.path.exists(raw):
             return None
         with open(raw, "rb") as fin:
-            o = subprocess.run([os.path.join(dcc, "COpt/dco68")], stdin=fin, env=env,
+            o = subprocess.run([tool(wcc, "COpt/wco68", "COpt/dco68")], stdin=fin, env=env,
                                capture_output=True, timeout=TIMEOUT)
         return None if o.returncode else o.stdout
     except subprocess.TimeoutExpired:

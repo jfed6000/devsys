@@ -647,7 +647,7 @@ pagehdr (ZILCH)
         now = time (0);
         tm = localtime (&now);
 #endif
-        printf ("%s  %02d/%02d/%02d  %02d:%02d", "las 0.1 (from Microware RMA V2.0)",
+        printf ("%s  %02d/%02d/%02d  %02d:%02d", "was 0.1 (from Microware RMA V2.0)",
 #ifdef COCO
                 tm.t_month, tm.t_day, tm.t_year + 1900,
                 tm.t_hour, tm.t_minute

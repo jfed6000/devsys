@@ -4,7 +4,7 @@
 NitrOS9 main carries lib/kreiderclib: 130 .as files made by Os9disasm from
 an old Kreider clib.l, built by no makefile. devsys's clib/ is the same
 library from its sources (D52). This assembles each kreiderclib file with
-the host las (NitrOS9's object-file options: lwasm mode, its pragmas with
+the host was (NitrOS9's object-file options: lwasm mode, its pragmas with
 `export`, as rules.mak's ASM) and compares it with our clib.l and sys.l
 (docs/nitros9-fixes.md #6, DESIGN.md D68).
 
@@ -34,7 +34,7 @@ sys.path.insert(0, HERE)
 from libdiff import members  # noqa: E402
 
 DEVSYS = os.path.dirname(HERE)
-LAS = os.path.join(DEVSYS, "las", "build", "unix", "las")
+LAS = os.path.join(DEVSYS, "las", "build", "unix", "was")
 OURS = [os.path.join(DEVSYS, "clib", "lib", f) for f in ("clib.l", "sys.l")]
 PRAGMAS = "--pragma=pcaspcr,condundefzero,undefextern,dollarnotlocal,noforwardrefmax,export"
 DISASM = re.compile(r"^[LBGDX][0-9A-Fa-f]{4}$")     # Os9disasm's made-up labels
@@ -74,7 +74,7 @@ def main():
             p = subprocess.run([LAS, f, "--lwasm", PRAGMAS, f"-o={out}"],
                                capture_output=True, text=True, env=env)
             if p.returncode != 0:
-                broken.append((base, "las failed: " + p.stderr.strip()[:100]))
+                broken.append((base, "was failed: " + p.stderr.strip()[:100]))
                 continue
             for n, m in members(out):
                 for s, fl, _ in m["defs"]:

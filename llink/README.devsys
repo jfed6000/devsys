@@ -32,4 +32,8 @@ Changes:
            with a type/language exports __lwsec (las's lwasm-style objects),
            else Microware's (lw_detect, rlink_main.c)
 
+Step 32 (2026-10-23, docs/DESIGN.md D71): the tool is wlink (its
+directory and internal file names stay). The history above uses the
+names of its time.
+
 Design and roadmap: ../docs/DESIGN.md

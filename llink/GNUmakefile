@@ -13,7 +13,7 @@ OBJS	= \
 	lwsel.o \
 	bigbuf.o
 
-llink: $(OBJS)
+wlink: $(OBJS)
 	$(CC) $(LFLAGS) -o $@ $(OBJS)
 
 # Every object depends on the headers: a struct size change (e.g. SYMLEN)
@@ -21,4 +21,4 @@ llink: $(OBJS)
 $(OBJS): rlink.h rof.h module.h types.h proto.h
 
 clean:
-	-rm llink $(OBJS)
+	-rm wlink $(OBJS)

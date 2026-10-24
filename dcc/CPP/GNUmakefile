@@ -9,7 +9,7 @@ CFLAGS	= -g $(ARCH) -fsigned-char -Dunix -DUNIX -DDCC -DDEBUG \
 
 LDFLAGS = $(ARCH) -g
 
-BINARY	= dcpp
+BINARY	= wcpp
 DEPS	= prep.h GNUmakefile $(wildcard local.make)
 
 OBJS	= scan.o dues.o eval.o history.o lex.o macros.o main.o misc.o parse.o

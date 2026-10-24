@@ -5,32 +5,32 @@ Each check failed before its fix and must pass after. Host tools, plus
 harness/os9run.py's model for what only happens on OS-9; MAME is the
 proof for the native chain (native.py cc builds and runs longret.c).
 
-  1. longret  a long or double returned in X survives the return: dco68
+  1. longret  a long or double returned in X survives the return: wco68
               turned "leas 2,s / puls u,pc" into "puls x,u,pc" and lost
               it. harness/native/longret.c, built with the devsys passes,
               run in the model: prints "longret: all right", status 0.
-  2. errexit  las's fatal errors exit non-zero: errexit() exited with
+  2. errexit  was's fatal errors exit non-zero: errexit() exited with
               errno, 0 for "bad -D value".
-  3. dcpp     dcpp out of memory (16 pages, in the model) writes its
-              fatal record, and dcc68 then reports it and exits non-zero,
-              so dcc stops. No fix was needed; this keeps it so.
-  4. macros   two las runs in one directory don't share a macro file
+  3. wcpp     wcpp out of memory (16 pages, in the model) writes its
+              fatal record, and wcc68 then reports it and exits non-zero,
+              so wcc stops. No fix was needed; this keeps it so.
+  4. macros   two was runs in one directory don't share a macro file
               ("rma.tmp"): four at once, three times, each must equal a
               run on its own.
-  5. regwidth dcc68's register tracking doesn't take a char for an int
+  5. regwidth wcc68's register tracking doesn't take a char for an int
               at the same place, or an int for a char (D53): it stored D
               after "ldb" where "ldd" was needed. harness/native/
               regwidth.c, built and run like longret: "regwidth: all
               right", status 0.
   6. unsgn    an unsigned comparison with 0 doesn't test a stale carry
-              (D59): dco68 dropped "cmpd #0" after "ldd" before bhi/bls.
+              (D59): wco68 dropped "cmpd #0" after "ldd" before bhi/bls.
               harness/native/unsgn.c, built and run like longret.
-  7. cstr     dcc68 removes its strings file ("cstr.XXXXXX") when a fatal
+  7. cstr     wcc68 removes its strings file ("cstr.XXXXXX") when a fatal
               error ends the compile (D61): errexit() left it in the
-              current directory. Linux dcc68, and native dcc68 in the
+              current directory. Linux wcc68, and native wcc68 in the
               model, on a string followed by a fatal error record.
-  8. undef    las reports a symbol never defined in a module (step 23):
-              a module is written raw without its references, and las
+  8. undef    was reports a symbol never defined in a module (step 23):
+              a module is written raw without its references, and was
               dropped them, leaving 0 and exit status 0, where lwasm says
               "Undefined symbol". In code, fdb/fcb and an indexed operand.
 
@@ -50,8 +50,8 @@ import lwdiff  # noqa: E402
 DEVSYS = os.path.dirname(HERE)
 COCOC = os.path.expanduser("~/projects/dcc/CoCoC")
 LIB = os.path.join(DEVSYS, "clib", "lib")   # step 18
-LAS = os.path.join(DEVSYS, "las/build/unix/las")
-LLINK = os.path.join(DEVSYS, "llink/llink")
+LAS = os.path.join(DEVSYS, "las/build/unix/was")
+LLINK = os.path.join(DEVSYS, "llink/wlink")
 DCC = os.path.join(DEVSYS, "dcc")
 NATIVE = os.path.join(DEVSYS, "native")
 WORK = os.path.join(HERE, "out", "silent")
@@ -81,11 +81,11 @@ def build_and_run(name):
     d = os.path.join(WORK, name)
     os.makedirs(os.path.join(d, "CMDS"))
     src = os.path.join(HERE, "native", name + ".c")
-    p = run([os.path.join(DCC, "CPP/dcpp"), "-I=" + os.path.join(COCOC, "Defs"), src], d)
+    p = run([os.path.join(DCC, "CPP/wcpp"), "-I=" + os.path.join(COCOC, "Defs"), src], d)
     open(os.path.join(d, "x.i"), "wb").write(p.stdout)
-    run([os.path.join(DCC, "CC09/dcc68"), "x.i", "-o=x.raw.a"], d)
+    run([os.path.join(DCC, "CC09/wcc68"), "x.i", "-o=x.raw.a"], d)
     with open(os.path.join(d, "x.raw.a"), "rb") as fin:
-        opt = subprocess.run([os.path.join(DCC, "COpt/dco68")], stdin=fin,
+        opt = subprocess.run([os.path.join(DCC, "COpt/wco68")], stdin=fin,
                              capture_output=True, env=lwdiff.clean_env())
     open(os.path.join(d, "x.a"), "wb").write(opt.stdout)
     run([LAS, "x.a", "-o=x.r"], d)
@@ -129,9 +129,9 @@ def check_cstr():
         os.makedirs(w)
         open(os.path.join(w, "x.i"), "w").write(src if where == "linux" else src.replace("\n", "\r"))
         if where == "linux":
-            p = run([os.path.join(DCC, "CC09/dcc68"), "x.i", "-o=x.a"], w)
+            p = run([os.path.join(DCC, "CC09/wcc68"), "x.i", "-o=x.a"], w)
         else:
-            p = os9run(d, where, os.path.join(NATIVE, "bin", "dcc68"), ["x.i", "-o=x.a"],
+            p = os9run(d, where, os.path.join(NATIVE, "bin", "wcc68"), ["x.i", "-o=x.a"],
                        os.path.join(d, "c68"))
         left[where] = (p.returncode, [f for f in os.listdir(w) if f.startswith("cstr.")])
     ok = all(rc != 0 and not files for rc, files in left.values())
@@ -152,16 +152,16 @@ def check_undef():
 
 
 def check_dcpp():
-    d = os.path.join(WORK, "dcpp")
+    d = os.path.join(WORK, "wcpp")
     os.makedirs(os.path.join(d, "CMDS"))
-    objs = run(["make", "-s", "-f", "GNUmakefile", "print-dcpp"], NATIVE).stdout.decode().split()
-    have = [os.path.join(NATIVE, "obj", "dcpp", o + ".r") for o in objs]
+    objs = run(["make", "-s", "-f", "GNUmakefile", "print-wcpp"], NATIVE).stdout.decode().split()
+    have = [os.path.join(NATIVE, "obj", "wcpp", o + ".r") for o in objs]
     if not objs or not all(os.path.exists(f) for f in have) or \
-            not os.path.exists(os.path.join(NATIVE, "bin", "dcc68")):
+            not os.path.exists(os.path.join(NATIVE, "bin", "wcc68")):
         return False, "build native/ first (make -f GNUmakefile there)"
     run([LLINK, "-o=CMDS/dcpp16", "-n=dcpp16", "-M=16", os.path.join(LIB, "cstart.r")] + have +
         ["-l=" + os.path.join(LIB, "sys.l"), "-l=" + os.path.join(LIB, "clib.l")], d)
-    shutil.copy(os.path.join(NATIVE, "bin", "dcc68"), os.path.join(d, "CMDS"))
+    shutil.copy(os.path.join(NATIVE, "bin", "wcc68"), os.path.join(d, "CMDS"))
     for f in glob.glob(os.path.join(COCOC, "Defs", "**", "*"), recursive=True):
         if os.path.isfile(f):
             cr_copy(f, os.path.join(d, "DEFS", os.path.relpath(f, os.path.join(COCOC, "Defs"))))
@@ -171,11 +171,11 @@ def check_dcpp():
     out = os.path.join(d, "src", "lex.i")
     p1 = os9run(d, "src", os.path.join(d, "CMDS/dcpp16"), ["lex.c"], out)
     record = b"out of memory" in open(out, "rb").read() if os.path.exists(out) else False
-    p2 = os9run(d, "src", os.path.join(d, "CMDS/dcc68"), ["lex.i", "-o=lex.a"],
+    p2 = os9run(d, "src", os.path.join(d, "CMDS/wcc68"), ["lex.i", "-o=lex.a"],
                 os.path.join(d, "c68"))
     ok = record and p2.returncode != 0
-    return ok, (f"dcpp status {p1.returncode} (by design), error record "
-                f"{'written' if record else 'MISSING'}; dcc68 status {p2.returncode}")
+    return ok, (f"wcpp status {p1.returncode} (by design), error record "
+                f"{'written' if record else 'MISSING'}; wcc68 status {p2.returncode}")
 
 
 def check_macros():
@@ -213,7 +213,7 @@ def main():
     os.makedirs(WORK)
     results = []
     for name, check in (("longret", check_longret), ("errexit", check_errexit),
-                        ("dcpp", check_dcpp), ("macros", check_macros),
+                        ("wcpp", check_dcpp), ("macros", check_macros),
                         ("regwidth", check_regwidth), ("unsgn", check_unsgn),
                         ("cstr", check_cstr), ("undef", check_undef)):
         ok, detail = check()

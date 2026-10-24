@@ -677,7 +677,7 @@ sz_finish (ZILCH)
     {
         /* RMA's sizes, every ",pcr" long: pass 1's layout */
 
-        fprintf (stderr, "las: sizing trial failed; using long offsets\n");
+        fprintf (stderr, "was: sizing trial failed; using long offsets\n");
         any = 0;
     }
 

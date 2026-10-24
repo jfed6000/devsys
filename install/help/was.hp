@@ -1,5 +1,5 @@
-@LAS
-Syntax: las <file> [<opts>]
+@WAS
+Syntax: was <file> [<opts>]
 Usage : devsys assembler: NitrOS9's sources (lwasm syntax) and RMA's
         mod or section: lwasm syntax; psect: RMA syntax
 Opts  : -o=<path>    write the module or ROF object to path

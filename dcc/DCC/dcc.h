@@ -17,12 +17,12 @@
 #define REVISION	0
 #define PATCHLVL	0
 
-#define PROGNAME	"dcc"
-#define PREPROC		"dcpp"
-#define COMPILER	"dcc68"
-#define OPTIMIZER	"dco68"
-#define ASSEMBLER	"las"		/* devsys: our RMA fork (was "rma") */
-#define LINKER		"llink"		/* devsys: our rlink fork (was "rlink") */
+#define PROGNAME	"wcc"
+#define PREPROC		"wcpp"
+#define COMPILER	"wcc68"
+#define OPTIMIZER	"wco68"
+#define ASSEMBLER	"was"		/* devsys: our RMA fork (was "rma", then "las") */
+#define LINKER		"wlink"		/* devsys: our rlink fork (was "rlink", then "llink") */
 
 direct int	aflag = FALSE,
 			bflag = FALSE,

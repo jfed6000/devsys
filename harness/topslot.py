@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """topslot - where a native tool's module sits in its 64K, and its room (D61, D69)
 
-las, llink, dcc68 and dco68 map RAM blocks with F$MapBlk, which gives
+was, wlink, wcc68 and wco68 map RAM blocks with F$MapBlk, which gives
 the highest free slot of the process's 64K. NitrOS9 maps a module into
 the top slots, and the last 768 bytes ($FD00-$FFFF) stay the same
 whatever block is in slot 7 (the kernel's constant page, I/O, vectors),
