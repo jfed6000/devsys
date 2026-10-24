@@ -208,3 +208,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-10-21 — ch 07 step 28 results: card 8 on the K2 (te 49 s, dev 71 s, identical to Linux; MAME agrees within a second).
 - 2026-10-21 — ch 11 "The top slot, corrected": slot 7 is RAM only to $FCFF (the F256 holds $FD00–$FFFF constant); the MAME test; why F$FreeHB was the wrong fix; ch 07 dco68 line corrected.
 - 2026-10-21 — ch 11 "Fix 1: a short window (step 31)": BlkLim/BbLim at 7,424 bytes once the first window is at $E000, why the first window, llink's division, padmod.py and the topwin suite, os9run's model.
+- 2026-10-23 — ch 11 step 31 on the K2: card 9 (te 49 s, dev 71 s, identical to Linux; same as card 8, since the cap isn't in force).
