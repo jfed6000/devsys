@@ -34,7 +34,7 @@ sys.path.insert(0, HERE)
 from libdiff import members  # noqa: E402
 
 DEVSYS = os.path.dirname(HERE)
-LAS = os.path.join(DEVSYS, "las", "build", "unix", "was")
+LAS = os.path.join(DEVSYS, "was", "build", "unix", "was")
 OURS = [os.path.join(DEVSYS, "clib", "lib", f) for f in ("clib.l", "sys.l")]
 PRAGMAS = "--pragma=pcaspcr,condundefzero,undefextern,dollarnotlocal,noforwardrefmax,export"
 DISASM = re.compile(r"^[LBGDX][0-9A-Fa-f]{4}$")     # Os9disasm's made-up labels

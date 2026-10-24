@@ -50,9 +50,9 @@ import lwdiff  # noqa: E402
 DEVSYS = os.path.dirname(HERE)
 COCOC = os.path.expanduser("~/projects/dcc/CoCoC")
 LIB = os.path.join(DEVSYS, "clib", "lib")   # step 18
-LAS = os.path.join(DEVSYS, "las/build/unix/was")
-LLINK = os.path.join(DEVSYS, "llink/wlink")
-DCC = os.path.join(DEVSYS, "dcc")
+LAS = os.path.join(DEVSYS, "was/build/unix/was")
+LLINK = os.path.join(DEVSYS, "wlink/wlink")
+DCC = os.path.join(DEVSYS, "wcc")
 NATIVE = os.path.join(DEVSYS, "native")
 WORK = os.path.join(HERE, "out", "silent")
 

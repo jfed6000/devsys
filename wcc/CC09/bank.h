@@ -1,4 +1,4 @@
-/* bank.h - what dcc68's copy of las/bank.c needs (step 20) */
+/* bank.h - what dcc68's copy of was/bank.c needs (step 20) */
 
 #if defined(_OS9) && !defined(COCO)
 #  define COCO

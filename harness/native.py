@@ -132,11 +132,11 @@ def make_image(src, dsk, dirs=("LIB", "TMP", "T")):
     put(os.path.join(DEVSYS, "make", "make.default"), f"{dsk},SYS/make.default", text=True)
     # wcc68's messages (step 17): /dd/sys/wcc68.msg
     os9("del", f"{dsk},SYS/wcc68.msg", check=False)
-    put(os.path.join(DEVSYS, "dcc", "CC09", "wcc68.msg"), f"{dsk},SYS/wcc68.msg", text=True)
+    put(os.path.join(DEVSYS, "wcc", "CC09", "wcc68.msg"), f"{dsk},SYS/wcc68.msg", text=True)
     for f in ("cstart.r", "clib.l", "sys.l"):
         put(os.path.join(CLIB, f), f"{dsk},LIB/{f}")
     for f in ("level1.patterns", "level2.patterns"):
-        put(os.path.join(DEVSYS, "dcc/COpt", f), f"{dsk},LIB/{f}", text=True)
+        put(os.path.join(DEVSYS, "wcc/COpt", f), f"{dsk},LIB/{f}", text=True)
     defs = os.path.join(COCOC, "Defs")
     for root, dirs, files in os.walk(defs):
         rel = os.path.relpath(root, defs)
@@ -382,7 +382,7 @@ def host_cc(name, src):
     d = os.path.join(WORK, "cc-host")
     os.makedirs(d, exist_ok=True)
     env = lwdiff.clean_env()
-    wcc = os.path.join(DEVSYS, "dcc")
+    wcc = os.path.join(DEVSYS, "wcc")
     lib = CLIB
 
     def run(argv, **kw):
@@ -396,8 +396,8 @@ def host_cc(name, src):
     with open(os.path.join(d, name + ".raw.a"), "rb") as fin:
         opt = run([os.path.join(wcc, "COpt/wco68")], stdin=fin)
     open(os.path.join(d, name + ".a"), "wb").write(opt.stdout)
-    run([os.path.join(DEVSYS, "las/build/unix/was"), f"-o={name}.r", name + ".a"])
-    run([os.path.join(DEVSYS, "llink/wlink"), f"-o={name}", f"-n={name}",
+    run([os.path.join(DEVSYS, "was/build/unix/was"), f"-o={name}.r", name + ".a"])
+    run([os.path.join(DEVSYS, "wlink/wlink"), f"-o={name}", f"-n={name}",
          os.path.join(lib, "cstart.r"), name + ".r", "-l=" + os.path.join(lib, "clib.l")])
     return os.path.join(d, name)
 
@@ -405,8 +405,8 @@ def host_cc(name, src):
 JOBS = os.path.join(HERE, "out", "l2-jr2", "jobs.json")
 GEN = os.path.join(HERE, "out", "l2-jr2", "generated")
 # The reference for native lwasm-mode output: the host was, ",pcr" sizing
-# included (step 13; until then las/build/nosz, DESIGN.md D21)
-REF = os.path.join(DEVSYS, "las/build/unix/was")
+# included (step 13; until then was/build/nosz, DESIGN.md D21)
+REF = os.path.join(DEVSYS, "was/build/unix/was")
 ONLY = []
 SHARD = [0, 1]                  # this run's index, number of runs
 
@@ -810,7 +810,7 @@ def host_ref(tool, o, defs, cc, srcdir=None):
     os.makedirs(d, exist_ok=True)
     src = os.path.join(srcdir or os.path.join(DEVSYS, tool), o + ".c")
     env = lwdiff.clean_env()
-    wcc = os.path.join(DEVSYS, "dcc")
+    wcc = os.path.join(DEVSYS, "wcc")
     pre = subprocess.run([os.path.join(wcc, "CPP/wcpp")] + defs +
                          ["-I=" + os.path.dirname(src), "-I=" + os.path.join(COCOC, "Defs"), src],
                          cwd=d, env=env, capture_output=True).stdout
@@ -821,7 +821,7 @@ def host_ref(tool, o, defs, cc, srcdir=None):
             open(os.path.join(d, o + ".a"), "wb") as fout:
         subprocess.run([os.path.join(wcc, "COpt/wco68"), "-2"], stdin=fin,
                        stdout=fout, env=env)
-    subprocess.run([os.path.join(DEVSYS, "las/build/unix/was"), f"-o={o}.r", o + ".a"],
+    subprocess.run([os.path.join(DEVSYS, "was/build/unix/was"), f"-o={o}.r", o + ".a"],
                    cwd=d, env=env, capture_output=True)
     return os.path.join(d, o + ".r")
 
@@ -840,7 +840,7 @@ def host_link(tool, rels, out):
     native/GNUmakefile links TOOL."""
     mem = native_var(f"{tool}_MEM")
     lib = CLIB
-    p = subprocess.run([os.path.join(DEVSYS, "llink/wlink"), f"-o={out}", f"-n={tool}"]
+    p = subprocess.run([os.path.join(DEVSYS, "wlink/wlink"), f"-o={out}", f"-n={tool}"]
                        + ([f"-M={mem[0]}"] if mem else [])
                        + [os.path.join(lib, "cstart.r")] + rels
                        + [f"-l={lib}/sys.l", f"-l={lib}/clib.l"],
@@ -964,7 +964,7 @@ def host_prog_c(name, src, opts):
     os.makedirs(d, exist_ok=True)
     shutil.copy(src, os.path.join(d, name + ".c"))
     env = lwdiff.clean_env()
-    wcc = os.path.join(DEVSYS, "dcc")
+    wcc = os.path.join(DEVSYS, "wcc")
 
     def run(argv, **kw):
         p = subprocess.run(argv, cwd=d, env=env, capture_output=True, **kw)
@@ -980,7 +980,7 @@ def host_prog_c(name, src, opts):
     open(os.path.join(d, name + ".a"), "wb").write(opt.stdout)
     run([REF, f"-o={name}.r", name + ".a"])
     mem = [o.replace("-m=", "-M=") for o in opts.split() if o.startswith("-m=")]
-    run([os.path.join(DEVSYS, "llink/wlink"), f"-o={name}"] + mem +
+    run([os.path.join(DEVSYS, "wlink/wlink"), f"-o={name}"] + mem +
         [os.path.join(CLIB, "cstart.r"), name + ".r", "-l=" + os.path.join(CLIB, "clib.l")])
     return os.path.join(d, name)
 
@@ -1126,14 +1126,14 @@ def suite_topwin(dsk):
     host = os.path.join(pads, "host")
     os.makedirs(host, exist_ok=True)
     env = lwdiff.clean_env()
-    pre = subprocess.run([os.path.join(DEVSYS, "dcc/CPP/wcpp"), "-I=" + os.path.dirname(src),
+    pre = subprocess.run([os.path.join(DEVSYS, "wcc/CPP/wcpp"), "-I=" + os.path.dirname(src),
                           "-I=" + os.path.join(COCOC, "Defs"), src],
                          env=env, capture_output=True, check=True).stdout
     open(os.path.join(host, "te.i"), "wb").write(pre)
-    subprocess.run([os.path.join(DEVSYS, "dcc/CC09/wcc68"), "te.i", "-o=te.raw.a"],
+    subprocess.run([os.path.join(DEVSYS, "wcc/CC09/wcc68"), "te.i", "-o=te.raw.a"],
                    cwd=host, env=env, capture_output=True, check=True)
     with open(os.path.join(host, "te.raw.a"), "rb") as fin:
-        opt = subprocess.run([os.path.join(DEVSYS, "dcc/COpt/wco68")], stdin=fin,
+        opt = subprocess.run([os.path.join(DEVSYS, "wcc/COpt/wco68")], stdin=fin,
                              env=env, capture_output=True, check=True).stdout
     open(os.path.join(host, "te.a"), "wb").write(opt)
     put(os.path.join(host, "te.i"), f"{dsk},T/W/te.i", text=True)

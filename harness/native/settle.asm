@@ -1,8 +1,8 @@
 * settle.asm - lwasm-mode features the corpus doesn't use, assembled by
-* native las in suite "las" (native.py) and compared with the host las,
+* native was in suite "was" (native.py) and compared with the host was,
 * which matches lwasm on it (D46):
 *  - a count defined after its use ("rmb N*8" before "N equ 9"), as in
-*    NitrOS9 main's wildbits_vtio.d: las settles the values before pass 2
+*    NitrOS9 main's wildbits_vtio.d: was settles the values before pass 2
 *  - lwasm's zero register "0" in tfr/exg (grfdrv256's "tfr 0,dp")
 *  - ",pcr" sizing across the module
 *  - lwasm's zmb and bsz: zero-filled bytes (main's diag_hw.asm)

@@ -3,7 +3,7 @@
 
 Runs each ~/projects/dcc/CoCoC/Source/**/*.c through wcpp, wcc68 and wco68
 of a reference build (default: CoCoC's own binaries) and of a new build
-(default: devsys/dcc), and compares the assembly each produces.
+(default: devsys/wcc), and compares the assembly each produces.
 
   python3 harness/dccdiff.py                 # summary
   python3 harness/dccdiff.py --show N        # also print N differing files
@@ -83,7 +83,7 @@ def names_only(a, b):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--ref", default=os.path.join(COCOC, "Source/Compiler"))
-    ap.add_argument("--new", default=os.path.join(os.path.dirname(HERE), "dcc"))
+    ap.add_argument("--new", default=os.path.join(os.path.dirname(HERE), "wcc"))
     ap.add_argument("--show", type=int, default=0, help="print diffs of N files")
     ap.add_argument("--names8", action="store_true",
                     help="ignore differences that are only longer names")

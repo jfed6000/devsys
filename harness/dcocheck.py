@@ -2,12 +2,12 @@
 """dcocheck - check that a change to wco68 didn't change its output (D51).
 
 wco68 keeps its records in banked 8K blocks reached by handles
-(dcc/COpt/bank.c), and a pointer kept past the next access to another
+(wcc/COpt/bank.c), and a pointer kept past the next access to another
 block reads the wrong bytes, but only where blocks really switch. So the
 current wco68 is compared with a reference built from a git revision
 (default HEAD) on every input, in three builds:
 
-  plain     dcc/COpt/wco68 (Linux: every block stays where it is)
+  plain     wcc/COpt/wco68 (Linux: every block stays where it is)
   bankwin1  -DBANKWIN -DNWIN=1: one window, emulated by copying a block in
             and out, as strict as the 6809 with one window
   bankwin3  -DBANKWIN -DNWIN=3: three windows, as the 6809 build has (D61)
@@ -66,7 +66,7 @@ def inputs():
     files = []
     for n, src in enumerate(sorted(glob.glob(os.path.join(COCOC, "Source", "**", "*.c"),
                                              recursive=True))):
-        pre = subprocess.run([os.path.join(DEVSYS, "dcc/CPP/wcpp"),
+        pre = subprocess.run([os.path.join(DEVSYS, "wcc/CPP/wcpp"),
                               "-I=" + os.path.dirname(src), "-I=" + os.path.join(COCOC, "Defs"),
                               src], cwd=d, env=env, capture_output=True, timeout=60)
         if pre.returncode or not pre.stdout:
@@ -74,7 +74,7 @@ def inputs():
         i = os.path.join(d, "x.i")
         open(i, "wb").write(pre.stdout)
         raw = os.path.join(d, f"c{n}.raw.a")
-        c = subprocess.run([os.path.join(DEVSYS, "dcc/CC09/wcc68"), i, "-o=" + raw],
+        c = subprocess.run([os.path.join(DEVSYS, "wcc/CC09/wcc68"), i, "-o=" + raw],
                            cwd=d, env=env, capture_output=True, timeout=60)
         if c.returncode == 0 and os.path.exists(raw):
             files.append(raw)
@@ -100,13 +100,15 @@ def main():
     refsrc = os.path.join(WORK, "refsrc")
     shutil.rmtree(refsrc, ignore_errors=True)
     os.makedirs(refsrc)
-    arch = subprocess.run(["git", "archive", args.ref, "dcc/COpt"], cwd=DEVSYS,
+    top = "wcc" if subprocess.run(["git", "cat-file", "-e", f"{args.ref}:wcc"], cwd=DEVSYS,
+                                  capture_output=True).returncode == 0 else "dcc"   # step 32
+    arch = subprocess.run(["git", "archive", args.ref, f"{top}/COpt"], cwd=DEVSYS,
                           capture_output=True)
     if arch.returncode:
         sys.exit(f"git archive {args.ref}: {arch.stderr.decode()}")
     subprocess.run(["tar", "-x", "-C", refsrc], input=arch.stdout, check=True)
-    cur = os.path.join(DEVSYS, "dcc", "COpt")
-    builds = {"reference": build(os.path.join(refsrc, "dcc", "COpt"),
+    cur = os.path.join(DEVSYS, "wcc", "COpt")
+    builds = {"reference": build(os.path.join(refsrc, top, "COpt"),
                                  os.path.join(WORK, "ref")),
               "plain": build(cur, os.path.join(WORK, "plain")),
               "bankwin1": build(cur, os.path.join(WORK, "bw1"), "-DBANKWIN -DNWIN=1"),

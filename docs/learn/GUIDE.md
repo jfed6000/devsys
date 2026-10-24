@@ -33,7 +33,7 @@ Then add a line to the changelog at the bottom of this file.
    timestamp bytes).
    Chapter 9's hashing figures (bucket sizes, comparison counts, the bucket
    25 tree) come from `tools/hash_data.py`; rerun it if the defs or
-   `las/symtab.c` change, and update the page to match.
+   `was/symtab.c` change, and update the page to match.
 3. **Concept first, then the example.** Say what the thing is and why it
    exists in plain words, then show it in the reader's own files.
 4. **Cite real paths** (`level2/wildbits/cmds/gfxstatus.as`,
@@ -210,3 +210,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-10-21 — ch 11 "Fix 1: a short window (step 31)": BlkLim/BbLim at 7,424 bytes once the first window is at $E000, why the first window, llink's division, padmod.py and the topwin suite, os9run's model.
 - 2026-10-23 — New ch 12 "Packaging: building devsys inside NitrOS9" (D70): host and target, what NitrOS9's recipes build with (python3 already, for basic09), why not binaries, lwlink (no C start-up tables, initialised data), flat sources or cmoc; the two-stage recipe plan; the c3 discovery (ToolShed's unfinished Microware C, DCC's likely ancestor: the shared `#endif` repair); data models and dcpp's `grab` as the 64-bit bug. Where this leads and Glossary renumbered 13 and 14; glossary: c3, data model, flat source, host / target, initialised data.
 - 2026-10-23 — Step 32 rename (D71): ch 01 says the tools are now wcpp, wcc68, wco68, was, wlink and wcc (history chapters keep the old names); ch 12 "New names" (the table, why, Microware's C compiler leaving the mega disks, the 7-byte module difference); glossary: llink entry notes wlink, new "wcc, was, wlink" and "wcc library".
+- 2026-10-23 — Source directories renamed (las/ → was/, llink/ → wlink/, dcc/ → wcc/): every path in the page updated; ch 12 says so, and how `git log --follow` keeps a file's history.

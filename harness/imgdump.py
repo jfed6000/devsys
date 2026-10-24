@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""imgdump - print a was defs image (--defsimg=FILE, las/defsimg.c).
+"""imgdump - print a was defs image (--defsimg=FILE, was/defsimg.c).
 
   imgdump.py FILE          summary: what it needs, files, counters
   imgdump.py FILE --all    also every symbol (S)

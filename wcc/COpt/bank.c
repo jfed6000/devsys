@@ -1,6 +1,6 @@
 /* bank.c - dco68's records in 8K blocks of extra RAM (devsys)
  *
- * las's storage (las/bank.c, DESIGN.md D27) for dco68: a Level 2 process
+ * las's storage (was/bank.c, DESIGN.md D27) for dco68: a Level 2 process
  * sees 64K, but a whole file's instructions need 110K for dcc68's optim.c
  * and 360K for te (a 4,212-line editor, step 20), so they live in blocks from F$AllRAM, mapped one at
  * a time into the window (F$MapBlk / F$ClrBlk).
@@ -513,7 +513,7 @@ bank_done()
 }
 
 #ifdef _OS9
-/* The system calls (as las/bank.c). DCC passes arguments on the stack
+/* The system calls (as was/bank.c). DCC passes arguments on the stack
  * (the first at 2,s on entry) and returns in D; U and Y must be kept.
  *   allram ()         F$AllRAM, 1 block: its number, or -1
  *   mapblk (n)        F$MapBlk, block n: its address, or 0

@@ -7,7 +7,7 @@
  * psect, more than llink's data has room for. So the buffer is up to 8 *
  * blocks of 8K (a psect is under 64K): on OS-9 from F$AllRAM, reached  *
  * one at a time through a window (F$MapBlk / F$ClrBlk), as las keeps   *
- * its symbols (las/bank.c); on Linux 8K pieces from malloc, so the     *
+ * its symbols (was/bank.c); on Linux 8K pieces from malloc, so the     *
  * block boundaries are tested there too.                               *
  *                                                                      *
  *      bb_alloc (n)            room for n bytes                        *
@@ -208,7 +208,7 @@ bb_free ()
 
 #ifdef COCO
 /* ******************************************************************** *
- * The system calls (as las/bank.c). DCC passes arguments on the stack  *
+ * The system calls (as was/bank.c). DCC passes arguments on the stack  *
  * (the first at 2,s on entry) and returns in D; U and Y must be kept.  *
  *   allram ()         F$AllRAM, 1 block: its number, or -1             *
  *   mapblk (n)        F$MapBlk, block n: its address, or 0             *

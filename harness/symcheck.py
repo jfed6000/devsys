@@ -2,17 +2,17 @@
 """symcheck - check that a change to wcc68 didn't change its output (D57).
 
 wcc68 keeps its symbols and lists in banked 8K blocks reached by handles
-(dcc/CC09/symdb.c on bank.c), and a pointer kept past the next access to
+(wcc/CC09/symdb.c on bank.c), and a pointer kept past the next access to
 another record reads the wrong bytes, but only where blocks really
 switch. So the current wcc68 is compared with a reference built from a
 git revision (default HEAD) on every input, in three builds:
 
-  plain     dcc/CC09/wcc68 (Linux: every block stays where it is)
-  bankwin   dcc/CC09-bankwin: one window, emulated by copying a block in
+  plain     wcc/CC09/wcc68 (Linux: every block stays where it is)
+  bankwin   wcc/CC09-bankwin: one window, emulated by copying a block in
             and out, as strict as the 6809
-  bank16    dcc/CC09-bank16: the same with 2-byte fields, so the blocks
+  bank16    wcc/CC09-bank16: the same with 2-byte fields, so the blocks
             fill and switch as they do on the 6809
-  short16   dcc/CC09-short16: bank16 with blocks filled only to 7,424
+  short16   wcc/CC09-short16: bank16 with blocks filled only to 7,424
             bytes, as when the window is at $E000 (D69)
 
 Each run must give the reference's exit status, messages and assembly.
@@ -42,8 +42,8 @@ sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
 
 WORK = os.path.join(HERE, "out", "symcheck")
-BUILDS = {"plain": "dcc/CC09/wcc68", "bankwin": "dcc/CC09-bankwin/wcc68",
-          "bank16": "dcc/CC09-bank16/wcc68", "short16": "dcc/CC09-short16/wcc68"}
+BUILDS = {"plain": "wcc/CC09/wcc68", "bankwin": "wcc/CC09-bankwin/wcc68",
+          "bank16": "wcc/CC09-bank16/wcc68", "short16": "wcc/CC09-short16/wcc68"}
 
 
 def make(d):
@@ -54,20 +54,23 @@ def make(d):
 
 
 def reference(ref):
-    """wcc68 built from dcc/CC09 at git revision ref."""
+    """wcc68 built from wcc/CC09 at git revision ref (dcc/CC09 and dcc68
+    before step 32)."""
     d = os.path.join(WORK, "ref")
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
-    tar = subprocess.run(["git", "archive", ref, "dcc/CC09"], cwd=DEVSYS,
+    top = "wcc" if subprocess.run(["git", "cat-file", "-e", f"{ref}:wcc"], cwd=DEVSYS,
+                                  capture_output=True).returncode == 0 else "dcc"
+    tar = subprocess.run(["git", "archive", ref, f"{top}/CC09"], cwd=DEVSYS,
                          capture_output=True, check=True).stdout
     tarfile.open(fileobj=io.BytesIO(tar)).extractall(d, filter="data")
-    make(os.path.join(d, "dcc/CC09"))
-    new = os.path.join(d, "dcc/CC09/wcc68")
-    return new if os.path.exists(new) else os.path.join(d, "dcc/CC09/dcc68")   # before step 32
+    make(os.path.join(d, top, "CC09"))
+    new = os.path.join(d, top, "CC09", "wcc68")
+    return new if os.path.exists(new) else os.path.join(d, top, "CC09", "dcc68")
 
 
 def preprocess(src, d, n):
-    pre = subprocess.run([os.path.join(DEVSYS, "dcc/CPP/wcpp"),
+    pre = subprocess.run([os.path.join(DEVSYS, "wcc/CPP/wcpp"),
                           "-I=" + os.path.dirname(src), "-I=" + os.path.join(COCOC, "Defs"),
                           src], cwd=d, env=lwdiff.clean_env(), capture_output=True, timeout=60)
     if pre.returncode or not pre.stdout:

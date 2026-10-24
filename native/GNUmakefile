@@ -17,11 +17,11 @@ COCOC	?= $(HOME)/projects/dcc/CoCoC
 CLIB	:= $(DEVSYS)/clib/lib
 CLIBS	:= $(CLIB)/cstart.r $(CLIB)/sys.l $(CLIB)/clib.l
 
-DCPP	:= $(DEVSYS)/dcc/CPP/wcpp
-DCC68	:= $(DEVSYS)/dcc/CC09/wcc68
-DCO68	:= $(DEVSYS)/dcc/COpt/wco68
-LAS	:= $(DEVSYS)/las/build/unix/was
-LLINK	:= $(DEVSYS)/llink/wlink
+DCPP	:= $(DEVSYS)/wcc/CPP/wcpp
+DCC68	:= $(DEVSYS)/wcc/CC09/wcc68
+DCO68	:= $(DEVSYS)/wcc/COpt/wco68
+LAS	:= $(DEVSYS)/was/build/unix/was
+LLINK	:= $(DEVSYS)/wlink/wlink
 HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS) $(LLINK)
 
 # -2: the optimizer's Level 2 patterns (D4). Level 2 data starts at
@@ -37,7 +37,7 @@ BIN	:= bin
 # wcc68 (10, not 8). wcpp also takes its tables from this space (ibrk);
 # with 16 pages it stops early without an error. wcpp itself defines OS9
 # and _OS9, as the native cc does. See docs/DESIGN.md D20 and D25.
-was_DIR		:= $(DEVSYS)/las
+was_DIR		:= $(DEVSYS)/was
 was_OBJS	:= rma_main globals findcmd part3 registers directives labels numeric \
 		   file_io macros symtab bank module lwobj preload sizing defsimg \
 		   lwstruct
@@ -52,17 +52,17 @@ was_MEM		:= 8
 # module must stay at most 48,384 bytes (6 blocks ending by $FD00, D37)
 was_NOCHECK	:= symtab bank defsimg module preload findcmd
 
-wlink_DIR	:= $(DEVSYS)/llink
+wlink_DIR	:= $(DEVSYS)/wlink
 wlink_OBJS	:= rlink_main globals rl_02 rl_03 misc rl_05 util lwsel bigbuf
 wlink_DEFS	:= -DCOCO
 wlink_MEM	:= 10
 
-wcpp_DIR	:= $(DEVSYS)/dcc/CPP
+wcpp_DIR	:= $(DEVSYS)/wcc/CPP
 wcpp_OBJS	:= main misc scan dues eval history lex macros parse
 wcpp_DEFS	:= -DDCC
 wcpp_MEM	:= 135
 
-wcc68_DIR	:= $(DEVSYS)/dcc/CC09
+wcc68_DIR	:= $(DEVSYS)/wcc/CC09
 wcc68_OBJS	:= cmain misc build optim stats longs floats inits get codgen \
 		   local lex tranexp regscont declare bool scale symdb bank
 # wcc68 must stay at most 48,384 bytes (6 blocks ending by $FD00, D25):
@@ -72,14 +72,14 @@ wcc68_DEFS	:= -DREGCONTS
 wcc68_MEM	:= 10
 wcc68_CC	:= -s
 
-wco68_DIR	:= $(DEVSYS)/dcc/COpt
+wco68_DIR	:= $(DEVSYS)/wcc/COpt
 wco68_OBJS	:= main parse labels inst optim match misc ctype bank
 wco68_DEFS	:=
 # no stack checks in the bank accessor (called for every record access)
 wco68_NOCHECK	:= bank
 wco68_MEM	:= 10
 
-wcc_DIR		:= $(DEVSYS)/dcc/DCC
+wcc_DIR		:= $(DEVSYS)/wcc/DCC
 wcc_OBJS	:= dcc
 wcc_DEFS	:=
 

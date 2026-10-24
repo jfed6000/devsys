@@ -13,7 +13,7 @@ Inputs:
   rma    hand-written RMA-syntax sources (.a files containing psect) from
          corpus/ and ~/projects/dcc/CoCoC
   dcc    C sources from ~/projects/dcc/CoCoC/Source compiled to RMA assembly
-         by devsys's DCC (dcc/: wcpp, wcc68, wco68); files that don't compile are
+         by devsys's DCC (wcc/: wcpp, wcc68, wco68); files that don't compile are
          skipped
   lwdiff the NitrOS9 Level 2 build commands from lwdiff.py (mostly errors
          today, but error output is behaviour too)
@@ -26,8 +26,8 @@ Usage:
     python3 harness/regress.py              # compare working tree with HEAD
     python3 harness/regress.py --ref 9b3c026
     python3 harness/regress.py --show 3     # print the first 3 differences
-    ASAN_OPTIONS=detect_leaks=0 python3 harness/regress.py --current las/build/asan/was
-                                            # memory-check build (las/build/asan)
+    ASAN_OPTIONS=detect_leaks=0 python3 harness/regress.py --current was/build/asan/was
+                                            # memory-check build (was/build/asan)
 """
 import argparse
 import concurrent.futures
@@ -47,7 +47,7 @@ sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
 
 COCOC = os.path.join(HOME, "projects/dcc/CoCoC")
-DCC = os.path.join(os.path.dirname(HERE), "dcc")    # devsys's fork (phase 6)
+DCC = os.path.join(os.path.dirname(HERE), "wcc")    # devsys's fork (phase 6)
 WORK = os.path.join(HERE, "out", "regress")
 TIMEOUT = 30
 
@@ -59,30 +59,31 @@ def sh(argv, **kw):
 # ---------------------------------------------------------------- builds
 
 def build_reference(rev):
-    """Build was from a git revision. Cached per commit."""
+    """Build was from a git revision. Cached per commit. Step 32 renamed
+    las/ to was/ and the program las to was: older revisions have the old
+    names."""
     commit = sh(["git", "-C", DEVSYS, "rev-parse", rev], text=True).stdout.strip()
     if not commit:
         sys.exit(f"unknown revision {rev}")
     root = os.path.join(WORK, "ref-" + commit[:12])
-    binary = os.path.join(root, "las/build/unix/was")
-    if os.path.exists(os.path.join(root, "las/build/unix/las")):
-        binary = os.path.join(root, "las/build/unix/las")   # before step 32's rename
-    if not os.path.exists(binary):
+    top = "was" if sh(["git", "-C", DEVSYS, "cat-file", "-e", f"{commit}:was"]).returncode == 0 else "las"
+    unix = os.path.join(root, top, "build", "unix")
+    def built():
+        return [os.path.join(unix, n) for n in ("was", "las") if os.path.exists(os.path.join(unix, n))]
+    if not built():
         shutil.rmtree(root, ignore_errors=True)
         os.makedirs(root)
-        tar = sh(["git", "-C", DEVSYS, "archive", commit, "las"]).stdout
+        tar = sh(["git", "-C", DEVSYS, "archive", commit, top]).stdout
         tarfile.open(fileobj=io.BytesIO(tar)).extractall(root)
-        p = sh(["make", "-C", os.path.join(root, "las/build/unix")], text=True)
-        if not os.path.exists(binary):    # a revision before step 32 builds "las"
-            binary = os.path.join(root, "las/build/unix/las")
-        if p.returncode or not os.path.exists(binary):
+        p = sh(["make", "-C", unix], text=True)
+        if p.returncode or not built():
             sys.exit("reference build failed:\n" + p.stdout + p.stderr)
-    return binary, commit
+    return built()[0], commit
 
 
 def build_current():
-    p = sh(["make", "-C", os.path.join(DEVSYS, "las/build/unix")], text=True)
-    binary = os.path.join(DEVSYS, "las/build/unix/was")
+    p = sh(["make", "-C", os.path.join(DEVSYS, "was/build/unix")], text=True)
+    binary = os.path.join(DEVSYS, "was/build/unix/was")
     if p.returncode or not os.path.exists(binary):
         sys.exit("was build failed:\n" + p.stdout + p.stderr)
     warnings = [l for l in (p.stdout + p.stderr).splitlines() if "warning" in l.lower()]
@@ -249,8 +250,8 @@ def main():
     ap.add_argument("--skip", action="append", default=[], choices=["rma", "dcc", "lwdiff"],
                     help="leave out an input group, e.g. --skip lwdiff when a change is meant "
                          "to alter NitrOS9 results (compare those with lwdiff.py instead)")
-    ap.add_argument("--current", help="test this was binary instead of building las/build/unix "
-                    "(e.g. las/build/asan/was, with ASAN_OPTIONS=detect_leaks=0)")
+    ap.add_argument("--current", help="test this was binary instead of building was/build/unix "
+                    "(e.g. was/build/asan/was, with ASAN_OPTIONS=detect_leaks=0)")
     args = ap.parse_args()
 
     ref_bin, commit = build_reference(args.ref)

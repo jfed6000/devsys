@@ -19,10 +19,10 @@ COCOC	?= $(HOME)/projects/dcc/CoCoC
 DEFS	:= $(COCOC)/Defs
 SRC	?= .
 
-DCPP	:= $(DEVSYS)/dcc/CPP/wcpp
-DCC68	:= $(DEVSYS)/dcc/CC09/wcc68
-DCO68	:= $(DEVSYS)/dcc/COpt/wco68
-LAS	:= $(DEVSYS)/las/build/unix/was
+DCPP	:= $(DEVSYS)/wcc/CPP/wcpp
+DCC68	:= $(DEVSYS)/wcc/CC09/wcc68
+DCO68	:= $(DEVSYS)/wcc/COpt/wco68
+LAS	:= $(DEVSYS)/was/build/unix/was
 HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS)
 
 # -2: Level 2 patterns, as the tools (devsys is Level 2 only, D4)

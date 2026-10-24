@@ -12,7 +12,7 @@ output file, the same messages and exit status, and the same symbol table
                   or other files and must fall back to reading the defs)
   --share config  (default) one image per configuration, as a user would:
                   same includes, -D names and values, pragmas
-  --was PATH      the was to test (default las/build/unix/was)
+  --was PATH      the was to test (default was/build/unix/was)
   --only NAME     jobs whose id contains NAME
   --variants      instead: cases built around echo.asm that must not load
                   the image (changed -D, a touched defs file, a source that
@@ -162,7 +162,7 @@ def config_key(job):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--was", "--las", dest="was", default=os.path.join(DEVSYS, "las/build/unix/was"))
+    ap.add_argument("--was", "--las", dest="was", default=os.path.join(DEVSYS, "was/build/unix/was"))
     ap.add_argument("--share", choices=("one", "config"), default="config")
     ap.add_argument("--only", action="append", default=[])
     ap.add_argument("-j", type=int, default=os.cpu_count())

@@ -4,9 +4,9 @@
 Step 18 (D52): wcc68 on Linux keeps a float or double constant in the
 6809's format and does the compiler's constant work (build a literal,
 negate it, convert it to and from int, long, float) as the 6809's
-cfloats.a does (dcc/CC09/fp6809.c). This compiles batches of generated
+cfloats.a does (wcc/CC09/fp6809.c). This compiles batches of generated
 declarations with both and compares what they write: the Linux wcc68
-(dcc/CC09/wcc68) against native/bin/wcc68 on harness/os9run.py's model.
+(wcc/CC09/wcc68) against native/bin/wcc68 on harness/os9run.py's model.
 
   python3 harness/fltcheck.py [--count N] [--batch N] [--seed S] [--keep]
 
@@ -27,9 +27,9 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
-HOST = os.path.join(DEVSYS, "dcc/CC09/wcc68")
+HOST = os.path.join(DEVSYS, "wcc/CC09/wcc68")
 NATIVE = os.path.join(DEVSYS, "native/bin/wcc68")
-MSG = os.path.join(DEVSYS, "dcc/CC09/wcc68.msg")
+MSG = os.path.join(DEVSYS, "wcc/CC09/wcc68.msg")
 
 
 def digits(rng, n):

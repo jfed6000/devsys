@@ -34,10 +34,10 @@ HOME = os.path.expanduser("~")
 
 DEFAULT_NITROS9 = os.path.join(DEVSYS, "corpus/nitros9")  # pinned by harness/corpus.lock
 DEFAULT_LWASM = os.path.join(HOME, "projects/coco-shelf/bin/lwasm.orig")
-DEFAULT_LAS = os.path.join(DEVSYS, "las/build/unix/was")
+DEFAULT_LAS = os.path.join(DEVSYS, "was/build/unix/was")
 DEFAULT_LWAR = os.path.join(HOME, "projects/coco-shelf/bin/lwar")
 DEFAULT_LWLINK = os.path.join(HOME, "projects/coco-shelf/bin/lwlink")
-DEFAULT_LLINK = os.path.join(DEVSYS, "llink/wlink")
+DEFAULT_LLINK = os.path.join(DEVSYS, "wlink/wlink")
 
 # lwar/lwlink commands seen by the last collect(), in build order
 LINK_CMDS = []
@@ -610,7 +610,7 @@ def main():
     args.lwasm = os.path.abspath(args.lwasm)
 
     if not os.path.exists(args.was):
-        sys.exit(f"was not found at {args.was}; build it with: cd las/build/unix && make")
+        sys.exit(f"was not found at {args.was}; build it with: cd was/build/unix && make")
 
     workdir = os.path.abspath(args.work) if args.work else \
         os.path.join(HERE, "out", f"{args.recipe}-{args.platform}")

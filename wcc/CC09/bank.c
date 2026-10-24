@@ -1,5 +1,5 @@
 /* **************************************************************** *
- * bank.c - storage in 8K blocks: dcc68's copy of las/bank.c, for   *
+ * bank.c - storage in 8K blocks: dcc68's copy of was/bank.c, for   *
  *          its symbols and lists (symdb.c, step 20). errexit is    *
  *          fatal "out of memory", COCO is _OS9 (bank.h); no        *
  *          bank_mark/bank_after, so no BlkUsed. las's comment      *
