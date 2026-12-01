@@ -218,3 +218,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-11-30 — ch 12 section renamed "What the Mac and Windows found": cygwin's was.exe and make's pattern-rule prerequisites; sha256sum's `*` (Windows passes `make check`).
 - 2026-12-01 — ch 12: the Pi passes on 32-bit ARM (armv7l) and 64-bit ARM (aarch64); step 33's five hosts.
 - 2026-12-01 — ch 12 "The plan": the release is wdev, in nitros9-languages/wildbits/wdev (D73), Wdev.dsk, /dd/WDEV.
+- 2026-12-01 — The new names throughout (616 places): las → was, llink → wlink, dcc → wcc, dcpp → wcpp, dcc68 → wcc68, dco68 → wco68, including history chapters and diagram labels; `was` in prose set as code (it is also an English word). Kept: the step 32 "New names" table, CoCoC's own dcc68/dco68, `~/.dcc`, llink's history (ch 6, Appendix A, the glossary entry, now `wlink`). Ch 1 notes the old names.
