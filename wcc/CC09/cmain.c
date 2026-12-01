@@ -30,7 +30,7 @@ char **argv;
         int tidy();
 
 #ifdef __unix__
-        signal(SIGINT,tidy);
+        signal(SIGINT,(void (*)(int)) tidy);
 #else
         intercept(tidy);
 #endif

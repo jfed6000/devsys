@@ -162,3 +162,18 @@ extern gch();
 extern nxtch();
 extern supergch();
 extern scan();
+
+/* putesc carries a line number in its char * argument. On the 6809 an int
+ * and a pointer are both 16 bits; on a 64-bit host the int must go through
+ * intptr_t (step 33, D72). wcpp doesn't define __STDC__, so the 6809 build
+ * takes the plain casts, as before. */
+#ifdef __STDC__
+#include <stdint.h>
+#define INTARG(i)	((char *) (intptr_t) (i))
+#define ARGINT(p)	((int) (intptr_t) (p))
+#else
+#define INTARG(i)	((char *) (i))
+#define ARGINT(p)	((int) (p))
+#endif
+
+#include "decls.h"

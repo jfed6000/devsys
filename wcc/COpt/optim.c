@@ -20,7 +20,7 @@ char *
 strinst (val)
 char *val;
 {
-	switch ((int) val) {
+	switch ((int) (INTP) val) {
 		case 0:		return zero;
 		case 1:		return p1;
 		case 2:		return p2;
@@ -51,7 +51,7 @@ static instr *
 mkInstr(line)
 char *line;
 {
-	instr *i = grab(sizeof(instr));
+	instr *i = (instr *) grab(sizeof(instr));
 	register char *c = line;
 	char *idx, *mnem, *oper;
 	int count, len = 1;
@@ -139,7 +139,7 @@ char *line;
 
 			if (++len > NPOS - 1)	/* optim's positions */
 				error ("pattern too long");
-			i2 = grab (sizeof (instr));
+			i2 = (instr *) grab (sizeof (instr));
 
 			i2->nxtins = i;
 			i = i2;
@@ -158,7 +158,7 @@ char *p;
 {
 	char c;
 
-	if ((unsigned) p <= 2 || *p == '\0')
+	if ((unsigned) (INTP) p <= 2 || *p == '\0')
 		return 0;
 	c = p[strlen(p) - 1];
 	return (c == '*' || c == '?' || c == '<') ? 0 : c;
@@ -185,7 +185,7 @@ FILE *patfile;
 		switch (which) {
 			case 1:	{
 				instr *i = mkInstr (line);
-				a = grab (sizeof (action)); /* new action */
+				a = (action *) grab (sizeof (action)); /* new action */
 				a->actp = i;
 				a->lastc = lastlit (i->opp);
 				break;
@@ -435,7 +435,7 @@ restart:
                     break;
                 if (ap->opp) {
                     if ((s = COPND(c)) == NULL) break;
-                    if ((int)ap->opp == 1) {
+                    if ((int)(INTP)ap->opp == 1) {
                         if (CPOS(c + 1) == ilist) break;
                         if ((ps = COPND(c + 1)) == NULL) break;
                     } else
@@ -472,8 +472,8 @@ restart:
 			char *ts;
 			t = I_PRED(i);
 			if (ap->mnp) {
-				if ((int)ap->mnp == 1) /* do nothing, same as NULL */;
-				else if ((int)ap->mnp == 2) {
+				if ((int)(INTP)ap->mnp == 1) /* do nothing, same as NULL */;
+				else if ((int)(INTP)ap->mnp == 2) {
 					c2 = I_MNEM(t);
 					INS(i)->mnem = c2;
 				} else if (ts = index(ap->mnp, '\\')) {	// mnp has \#
@@ -491,8 +491,8 @@ restart:
 				}
             }
             if (ap->opp) {
-				if ((int)ap->opp == 1) /* do nothing, same as NULL */;
-				else if ((int)ap->opp == 2) {
+				if ((int)(INTP)ap->opp == 1) /* do nothing, same as NULL */;
+				else if ((int)(INTP)ap->opp == 2) {
 					argcopy(t, pbuf);
 					setarg(i, pbuf);
 				} else if (ts = index(ap->opp, '\\')) {	// opp has \#

@@ -138,11 +138,13 @@ dopoint:
 }
 
 
+#ifndef __STDC__	/* Linux: a macro in cj.h (step 33) */
 eprintf(fmt,s1,s2,s3,s4)
 char *fmt;
 {
     fprintf(stderr,fmt,s1,s2,s3,s4);
 }
+#endif
 
 
 /* A message's text: s itself, or for a message from msgs.h ("\2NN") line

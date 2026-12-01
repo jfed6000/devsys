@@ -10,7 +10,7 @@
 
 #include "cj.h"
 
-static elsize(prim);
+static elsize();
 
 
 expnode *
@@ -285,8 +285,13 @@ constop(op,r,l)
         case UGEQ:
         case UGT:
             {
+#ifdef __STDC__
+                unsigned lp,rp;     /* step 33: no ints through pointers */
+                lp = (unsigned) l;  rp = (unsigned) r;
+#else
                 char *lp,*rp;
                 lp = (char *) l;  rp = (char *) r;
+#endif
                 switch (op) {
                     case ULEQ:      return rp <= lp;
                     case ULT:       return rp < lp;
@@ -332,6 +337,7 @@ getcast()
 expnode *
 newnode(op,left,right,value,lno,errpnt)
 expnode *left,*right;
+INTP value;
 char *errpnt;
 {
     register expnode *node;
@@ -343,7 +349,7 @@ char *errpnt;
     node->op = op;
     node->left = left;
     node->right = right;
-    node->val.num = value;
+    NODEVAL(node) = value;
     node->lno = lno;
     node->pnt = errpnt;
     node->modifier = 0;

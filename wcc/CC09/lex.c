@@ -97,7 +97,7 @@ donum:
                 case LONG:
                     longp = (long *) grab(sizeof(long));
                     *longp = *np.lp;
-                    symval = (int) longp;
+                    symval = (INTP) longp;
 #ifdef DEBUG
                     fprintf(stderr,"getsym: symval=%04X, *longp=%08lX\n",
                             symval,*longp);
@@ -108,7 +108,7 @@ donum:
                 case DOUBLE:
                     dblp = (DBLETYPE *) grab(sizeof(DBLETYPE));
                     *dblp = *np.dp;
-                    symval = (int) dblp;
+                    symval = (INTP) dblp;
                     sym = FCONST;
                     break;
 #endif

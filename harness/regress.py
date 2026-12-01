@@ -42,6 +42,7 @@ import io
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
+CINCLUDE = os.path.join(DEVSYS, "clib", "include")   # the wcc library's C headers (step 33)
 HOME = os.path.expanduser("~")
 sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
@@ -108,7 +109,7 @@ def rma_inputs():
     for path in found:
         d = os.path.dirname(path)
         jobs.append({"id": "rma/" + os.path.relpath(path, HOME), "cwd": d,
-                     "args": [path, f"-i={d}", f"-i={os.path.join(COCOC, 'Defs')}"]})
+                     "args": [path, f"-i={d}", f"-i={CINCLUDE}"]})
     return jobs
 
 
@@ -116,7 +117,7 @@ def dcc_inputs():
     """C sources compiled to RMA assembly with the host DCC."""
     outdir = os.path.join(WORK, "dcc-devsys")   # not "dcc": CoCoC DCC's cache
     os.makedirs(outdir, exist_ok=True)
-    defs = os.path.join(COCOC, "Defs")
+    defs = CINCLUDE
     sources = sorted(glob.glob(os.path.join(COCOC, "Source", "**", "*.c"), recursive=True))
 
     def compile_one(src):

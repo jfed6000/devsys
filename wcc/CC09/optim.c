@@ -766,7 +766,7 @@ register expnode *node;
                 case LONG:
                 case ULONG:
                     if (node->op == CONST) {
-                        register long *ptr = (long *)grab(LONGSIZE);
+                        register long *ptr = (long *)grab(sizeof(long)); /* not LONGSIZE: a host long (step 33) */
                         *ptr = node->val.num;
                         node->val.lp = ptr;
 fixl:
@@ -844,7 +844,7 @@ fixint:
                     break;
                 case DOUBLE:
                     if (node->op == LCONST) {
-                        dblptr = grab(DOUBLESIZE);
+                        dblptr = (DBLETYPE *) grab(DOUBLESIZE);
                         D_FROML(dblptr, *node->val.lp);
                         goto fixf;
                     }
@@ -877,7 +877,7 @@ fixint:
                 case UNSIGN:
                 case INT:
                     if (node->op==FCONST) {
-                        node->val.num = D_TOI((DBLETYPE *)(node->val.sp));
+                        node->val.num = D_TOI(node->val.dp);
                         goto fixint;
                     }
                     op=DTOI;
@@ -1073,6 +1073,7 @@ isint(t)
 
 
 integerr(node)
+expnode *node;
 {
     terror(node,M_MUST_BE_INTEGRAL);
 }

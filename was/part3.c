@@ -82,10 +82,10 @@ do_band (ZILCH)
             bitpchr = _toupper (bitpchr);
         }
 
-        if ( (bitpos = (int) strchr (boff, bitpchr)) )
+        if ( (bitpos = (int) (INTP) strchr (boff, bitpchr)) )
         {
             ++SrcChar;
-            bitpos -= (int) boff;   /* make bitpos offset into string */
+            bitpos -= (int) (INTP) boff;   /* make bitpos offset into string */
 
             if ( ((opr_ptr[0]) && (bitpos < 8)) || ! (opr_ptr[0]) )
             {
@@ -136,10 +136,10 @@ do_band (ZILCH)
                         {
                             ++SrcChar;
 
-                            if ( (bitpos = (int) strchr (boff, *SrcChar)) )
+                            if ( (bitpos = (int) (INTP) strchr (boff, *SrcChar)) )
                             {
                                 ++SrcChar;
-                                bitpos -= (int) boff;
+                                bitpos -= (int) (INTP) boff;
 
                                 if (bitpos < 8)
                                 {

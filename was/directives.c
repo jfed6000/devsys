@@ -384,8 +384,12 @@ int
 set_dtb (ZILCH)
 {
     static char dtbuf[4];
+#ifdef COCO
     long now = time (0);
     struct tm *tm = localtime (&now);
+#else
+    struct tm *tm = nowtm ();      /* file_io.c: SOURCE_DATE_EPOCH */
+#endif
 
     CmdCod = dtbuf;
     NumBytes = 0;
@@ -581,7 +585,7 @@ l198d (ZILCH)
         return (*S_Addrs = NmbrInt);
     }
 
-    return (int)S_Addrs;
+    return (int) (INTP) S_Addrs;
 }
 
 /* ************************************************************ *

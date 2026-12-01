@@ -91,3 +91,10 @@ char		*namarray[100],
 			devnam1[20];
 
 char *chkccdev();
+
+#include "decls.h"
+
+/* Linux: error() is printf-style (dcc.c; step 33) */
+#ifdef __STDC__
+int error(char *format, ...);
+#endif

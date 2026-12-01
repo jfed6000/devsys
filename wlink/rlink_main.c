@@ -125,7 +125,7 @@ main (argc, argv)
                         }
                         continue;
                     default:
-                        fatal ("unknown option %c in %s", (char *)curopt, *argv);
+                        fatal ("unknown option %c in %s", (char *) (INTP) curopt, *argv);
                         break;
                 }
                 break;
@@ -192,7 +192,7 @@ main (argc, argv)
     if (( t_udpd +  t_idpd > 256)) /* L0345 */
     {
         fatal ("direct page allocation is %u bytes",
-                (char *)( t_udpd +  t_idpd));
+                (char *) (INTP) ( t_udpd +  t_idpd));
     }
 
     if (dup_find)  /* L035c */

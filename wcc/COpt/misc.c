@@ -16,6 +16,24 @@ unsigned n;
     return (char *)ptr;
 }
 
+#ifdef __STDC__
+/* Linux: printf-style with stdarg, so an int or a pointer argument passes
+ * whole on a 64-bit host (step 33); the 6809 keeps the K&R versions */
+#include <stdarg.h>
+
+error(char *fmt, ...)
+{
+    va_list ap;
+
+    fprintf(stderr,"error: ");
+    va_start(ap, fmt);
+    vfprintf(stderr,fmt,ap);
+    va_end(ap);
+    putc('\n',stderr);
+    bank_done();        /* devsys: give the RAM blocks back */
+    exit(1);
+}
+#else
 error(s1,s2,s3,s4)
 char *s1,*s2,*s3,*s4;
 {
@@ -25,13 +43,27 @@ char *s1,*s2,*s3,*s4;
     bank_done();        /* devsys: give the RAM blocks back */
     exit(1);
 }
+#endif
 
 #ifdef DEBUG
+#ifdef __STDC__
+debug(char *fmt, ...)
+{
+    va_list ap;
+
+    if (dbflag) {
+        va_start(ap, fmt);
+        vfprintf(stderr,fmt,ap);
+        va_end(ap);
+    }
+}
+#else
 debug(fmt,s1,s2,s3,s4)
 char *fmt,*s1,*s2,*s3,*s4;
 {
     if (dbflag) fprintf(stderr,fmt,s1,s2,s3,s4);
 }
+#endif
 
 prtins(i)
 H i;

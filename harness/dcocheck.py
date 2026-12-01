@@ -31,6 +31,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
+CINCLUDE = os.path.join(DEVSYS, "clib", "include")   # the wcc library's C headers (step 33)
 COCOC = os.path.expanduser("~/projects/dcc/CoCoC")
 sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
@@ -67,7 +68,7 @@ def inputs():
     for n, src in enumerate(sorted(glob.glob(os.path.join(COCOC, "Source", "**", "*.c"),
                                              recursive=True))):
         pre = subprocess.run([os.path.join(DEVSYS, "wcc/CPP/wcpp"),
-                              "-I=" + os.path.dirname(src), "-I=" + os.path.join(COCOC, "Defs"),
+                              "-I=" + os.path.dirname(src), "-I=" + CINCLUDE,
                               src], cwd=d, env=env, capture_output=True, timeout=60)
         if pre.returncode or not pre.stdout:
             continue

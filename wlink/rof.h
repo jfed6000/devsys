@@ -1,5 +1,4 @@
 #include <stdint.h>
-#include <endian.h>
 
 #ifdef __GCC__
 # define packed __attribute__((__packed__))
@@ -30,7 +29,9 @@
 #define NEGMASK		0x40		/* negate on resolution */
 #define RELATIVE	0x80		/* relative reference */
 
-#if BYTE_ORDER == LITTLE_ENDIAN
+/* The compiler's own byte order (gcc, clang): macOS has no <endian.h>.
+ * wcpp defines no __BYTE_ORDER__, so the 6809 is big-endian. */
+#if defined __BYTE_ORDER__ && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 # define ROFSYNC	0x8723CD62
 #else
 # define ROFSYNC	0x62CD2387

@@ -13,7 +13,6 @@
 # The host tools must be built first (see CLAUDE.md "Key files").
 
 DEVSYS	:= $(abspath ..)
-COCOC	?= $(HOME)/projects/dcc/CoCoC
 CLIB	:= $(DEVSYS)/clib/lib
 CLIBS	:= $(CLIB)/cstart.r $(CLIB)/sys.l $(CLIB)/clib.l
 
@@ -92,8 +91,10 @@ make_CC		:= -s
 
 TOOLS	:= was wlink wcpp wcc68 wco68 wcc make
 # The tools that map RAM blocks into windows (F$MapBlk): topslot.py
-# reports their room and whether slot 7 is free (D69)
+# reports their room and whether slot 7 is free (D69). TOPSLOT= skips
+# it, for a build with no Python (make check, step 33)
 MAPPERS	:= was wlink wcc68 wco68
+TOPSLOT	?= python3 $(DEVSYS)/harness/topslot.py
 
 all: $(TOOLS)
 
@@ -104,14 +105,14 @@ define TOOL
 $(1): $(BIN)/$(1)
 
 $(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) | $(OBJ)/$(1)
-	cd $(OBJ)/$(1) && $(DCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(COCOC)/Defs $$< >$$*.i
+	cd $(OBJ)/$(1) && $(DCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(DEVSYS)/clib/include $$< >$$*.i
 	cd $(OBJ)/$(1) && $(DCC68) $$($(1)_CC) $$(if $$(filter $$*,$$($(1)_NOCHECK)),-s) $$*.i -o=$$*.raw.a
 	cd $(OBJ)/$(1) && $(DCO68) $(OPTFLAGS) <$$*.raw.a >$$*.a
 	cd $(OBJ)/$(1) && $(LAS) -l -s -o=$$*.r $$*.a >$$*.lst || { grep -B1 -A1 '\*\*\*' $$*.lst; exit 1; }
 
 $(BIN)/$(1): $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(CLIBS) | $(BIN)
 	$(LLINK) -o=$$@ -n=$(1) $(if $($(1)_MEM),-M=$($(1)_MEM)) -m -s $(CLIB)/cstart.r $$(filter %.r,$$(filter-out $(CLIB)/%,$$^)) -l=$(CLIB)/sys.l -l=$(CLIB)/clib.l >$(OBJ)/$(1).map
-	$(if $(filter $(1),$(MAPPERS)),python3 $(DEVSYS)/harness/topslot.py $$@:$(OBJ)/$(1).map || { rm -f $$@; exit 1; })
+	$(if $(and $(TOPSLOT),$(filter $(1),$(MAPPERS))),$(TOPSLOT) $$@:$(OBJ)/$(1).map || { rm -f $$@; exit 1; })
 
 $(OBJ)/$(1):
 	mkdir -p $$@
@@ -122,9 +123,13 @@ $(foreach t,$(TOOLS),$(eval $(call TOOL,$(t))))
 $(BIN):
 	mkdir -p $@
 
-# The libraries: clib's own makefile, when a tool or a library source changed
-$(CLIBS) &: $(HOSTTOOLS) $(shell find $(DEVSYS)/clib/klibc $(DEVSYS)/clib/syslib $(DEVSYS)/clib/defs -type f) $(DEVSYS)/clib/GNUmakefile
+# The libraries: clib's own makefile, when a tool or a library source
+# changed. A stamp, not a grouped target (&:, GNU make 4.3): macOS and
+# GnuWin32 have make 3.81 (step 33)
+$(CLIBS): $(CLIB)/.stamp
+$(CLIB)/.stamp: $(HOSTTOOLS) $(shell find $(DEVSYS)/clib/klibc $(DEVSYS)/clib/syslib $(DEVSYS)/clib/defs $(DEVSYS)/clib/include -type f) $(DEVSYS)/clib/GNUmakefile
 	$(MAKE) -C $(DEVSYS)/clib -f GNUmakefile
+	touch $@
 
 # The object list of one tool, in link order, and its extra memory
 # (harness/native.py)

@@ -17,8 +17,13 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <string.h>
+#ifndef _OS9
+# include <unistd.h>
+# include <sys/wait.h>
+#endif
 
 cleanup (cptr)
+int *cptr;
 {
 	if (childid) {
 		kill (childid, 2);
@@ -277,9 +282,9 @@ saver:
 #ifdef MWOS
 	intercept (trap);
 #else
-	signal (SIGINT, trap);
-	signal (SIGQUIT, trap);
-	signal (SIGTERM, trap);
+	signal (SIGINT, (void (*)(int)) trap);
+	signal (SIGQUIT, (void (*)(int)) trap);
+	signal (SIGTERM, (void (*)(int)) trap);
 #endif
 	dummy ();
 
@@ -575,6 +580,24 @@ chkccdev ()
 }
 
 
+#ifdef __STDC__
+/* Linux: printf-style with stdarg, so a char argument passes whole on a
+ * 64-bit host (step 33); the 6809 keeps the K&R version */
+#include <stdarg.h>
+
+error (char *format, ...)
+{
+	va_list ap;
+
+	hello = TRUE;
+	logo ();                            /* print logo if not done yet */
+	va_start (ap, format);
+	vfprintf (stderr, format, ap);
+	va_end (ap);
+	putc ('\n', stderr);
+	trap (0);
+}
+#else
 error (format, arg)
 char  *format, *arg;
 {
@@ -584,6 +607,7 @@ char  *format, *arg;
 	putc ('\n', stderr);
 	trap (0);
 }
+#endif
 
 
 chgsuff (s, c)

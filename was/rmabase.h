@@ -23,6 +23,16 @@
 #   define ZILCH void
 #endif
 
+/* INTP: an int that can also hold a pointer (step 33, D72), for the few
+ * places that turn one into the other; on the 6809 (no __STDC__) it is
+ * int, as before. */
+#ifdef __STDC__
+#  include <stdint.h>
+typedef intptr_t INTP;
+#else
+typedef int INTP;
+#endif
+
 
 
 /* symbol table types */

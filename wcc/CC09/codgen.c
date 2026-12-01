@@ -35,10 +35,10 @@ static char *unkopr = "unknown operator: ";
 extern char *getrel(),regname();
 
 
-gen(op,rtype,arg,val)
+GENFN(op,rtype,arg,val)
 register int op,rtype;
 register expnode *val;
-register int arg;
+register INTP arg;
 {
     register expnode *ptr;
     register SYM sptr;
@@ -46,7 +46,7 @@ register int arg;
     int temp,value;
 
     if (op==LONGOP) {
-        dolongs(rtype,arg);
+        dolongs(rtype,(int *) arg);
         return;
     }
 #ifdef  DOFLOATS
@@ -216,7 +216,7 @@ dooff:
                         return;
                     case CONST:
                         arg = CONST;
-                        val = (expnode *)value;
+                        val = (expnode *) (INTP) value;
                 }
             }
             if(rtype==DREG && arg==CONST && val==0) {
@@ -283,7 +283,7 @@ simple:
                     os("d,");
                     goto leaexit;
                 case CONST:
-                    od(val);
+                    od((int) (INTP) val);
                     ob(',');
 leaexit:
                     ob(reg);
@@ -386,10 +386,10 @@ int *arg;
 */
 #ifdef  DOFLOATS
 dofloats(op,arg)
-register int arg;
+register INTP arg;
 {
     switch (op) {
-        case FCONST:    getcon(arg,DOUBLESIZE/2,TRUE); break;
+        case FCONST:    getcon((int *) arg,DOUBLESIZE/2,TRUE); break;
         case STACK:     fcall("_dstack"); sp -= DOUBLESIZE; break;
         case TEST:
             fprintf(code," lda %c,x\n",arg == FLOAT ? '3' : '7');
@@ -452,7 +452,7 @@ int n, f;
     register int i;
 
     defword();
-    if (n == 1) od(p);
+    if (n == 1) od((int) (INTP) p);
     else if (p == NULL) {
         for (i = 1; i++ < n; ) os("0,");
         ob('0');
@@ -490,6 +490,7 @@ int n, f;
 
 
 mwsyscall(s)
+char *s;
 {
     ot(lbsr);
     ol(s);
@@ -498,6 +499,7 @@ mwsyscall(s)
 
 
 lcall(s)
+char *s;
 {
     ot(lbsr);
     ol(s);
@@ -506,6 +508,7 @@ lcall(s)
 
 
 fcall(s)
+char *s;
 {
     ot(lbsr);
     ol(s);
@@ -523,7 +526,7 @@ register expnode *val;
     if (arg == NODE) {
         cflag = (val->type == CHAR || val->type == UCHAR);
         arg = val->op;
-        val = (expnode *) val->val.sp;  /* a SYM, for deref() */
+        val = (expnode *) (INTP) val->val.sp;  /* a SYM, for deref() */
     }
 
     switch (op) {
@@ -548,7 +551,7 @@ register expnode *val;
             }
             break;
         case CONST:
-            switch (temp = ((int)val >> 8) & 0xff) {
+            switch (temp = ((int) (INTP) val >> 8) & 0xff) {
                 case 0:
                     if (op == AND) ol(clra);
                     break;
@@ -562,7 +565,7 @@ register expnode *val;
                     ot(s);
                     doref('a',CONST,temp,0);
             }
-            switch (temp = (int)val & 255) {
+            switch (temp = (int) (INTP) val & 255) {
                 case 0:
                     if (op == AND) ol("clrb");
                     break;
@@ -588,7 +591,8 @@ register expnode *val;
 }
 
 
-doref(reg,arg,val,offset)
+DOREFFN(reg,arg,val,offset)
+INTP val;
 {
     ob(reg);
     ob(' ');
@@ -608,7 +612,8 @@ register int offset;
 }
 
 
-deref(arg,val,offset)
+DEREFFN(arg,val,offset)
+INTP val;
 {
     register expnode *node;
     register SYM sn;
@@ -714,6 +719,7 @@ getrel(op)
 
 
 ot(s)
+char *s;
 {
     putc(' ',code);
     os(s);
@@ -721,6 +727,7 @@ ot(s)
 
 
 ol(s)
+char *s;
 {
     ot(s);
     nl();
@@ -810,6 +817,7 @@ modstk(nsp)
 
 
 nlabel(ptr,scope)
+char *ptr;
 {
     on(ptr);
     if (scope) ob(':');

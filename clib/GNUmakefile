@@ -15,8 +15,7 @@
 # The host tools must be built first (see CLAUDE.md "Key files").
 
 DEVSYS	:= $(abspath ..)
-COCOC	?= $(HOME)/projects/dcc/CoCoC
-DEFS	:= $(COCOC)/Defs
+DEFS	:= $(DEVSYS)/clib/include
 SRC	?= .
 
 DCPP	:= $(DEVSYS)/wcc/CPP/wcpp
@@ -64,7 +63,11 @@ SYSLIB	:= $(call R,sys.a,$(syslib))
 CFLOATS	:= $(OBJ)/fmath/cfloats.r
 SYS	:= $(call R,syslib,$(sys))
 
-all: $(LIB)/cstart.r $(LIB)/clib.l $(LIB)/clibt.l $(LIB)/sys.l
+# The Linux tools are named here, in an ordinary rule, so the pattern rules
+# below may use them: make takes a pattern rule's prerequisite only if it is
+# in make's directory listing or named in an ordinary rule, and on cygwin the
+# files are was.exe and the like (stat finds "was", the listing doesn't)
+all: $(HOSTTOOLS) $(LIB)/cstart.r $(LIB)/clib.l $(LIB)/clibt.l $(LIB)/sys.l
 
 .PHONY: all clean
 .SECONDARY:

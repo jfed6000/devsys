@@ -8,7 +8,31 @@
  * ******************************************************************** */
 
 #include <time.h>
+#ifndef COCO
+#include <stdlib.h>
+#endif
 #include "rma.h"
+
+#ifndef COCO
+/* The time las writes into ROF headers, listings and dtb/dts. With
+ * SOURCE_DATE_EPOCH set (reproducible-builds.org) it is that time, in UTC,
+ * so a build gives the same bytes every time (make check, step 33, D72);
+ * without it, the local time as before. */
+struct tm *
+nowtm (ZILCH)
+{
+    char *e = getenv ("SOURCE_DATE_EPOCH");
+    time_t t;
+
+    if (e && *e)
+    {
+        t = (time_t) strtol (e, NULL, 10);
+        return gmtime (&t);
+    }
+    t = time (0);
+    return localtime (&t);
+}
+#endif
 
 #define BEGIN 0                 /* fseek "place" */
 #define DO_FF putc( 0x0c, PrtPth );
@@ -619,7 +643,6 @@ pagehdr (ZILCH)
     long now;
     struct sgtbuf tm;
 #else
-    time_t now;
     struct tm *tm;
 #endif
 
@@ -644,8 +667,7 @@ pagehdr (ZILCH)
 #ifdef COCO
         getime (&tm);
 #else
-        now = time (0);
-        tm = localtime (&now);
+        tm = nowtm ();
 #endif
         printf ("%s  %02d/%02d/%02d  %02d:%02d", "was 0.1 (from Microware RMA V2.0)",
 #ifdef COCO
@@ -913,7 +935,6 @@ do_psect (ZILCH)
     long now;
     struct sgtbuf tm;
 #else
-    time_t now;
     struct tm *tm;
 #endif
 
@@ -999,8 +1020,7 @@ do_psect (ZILCH)
     getime (&tm);
     _strass (RofHdr.h_date, &tm, 5);
 #else
-    now = time (0);
-    tm = localtime (&now);
+    tm = nowtm ();
     RofHdr.h_date[0] = (tm->tm_year) & 0xff;
     RofHdr.h_date[1] = (tm->tm_mon) & 0xff;
     RofHdr.h_date[2] = (tm->tm_mday) & 0xff;
@@ -1060,7 +1080,7 @@ ck_xtrnl (ZILCH)
 void
 wrtvalid (ZILCH)                 /* Write Valid into ROF header */
 {
-    unsigned hd_sz = (unsigned) (&(RofHdr.h_valid)) - (unsigned) (&RofHdr);
+    unsigned hd_sz = (unsigned) (INTP) (&(RofHdr.h_valid)) - (unsigned) (INTP) (&RofHdr);
 
     if ((OutFile == 0) || (OFlg <= 0))
     {

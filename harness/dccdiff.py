@@ -33,6 +33,7 @@ import lwdiff  # noqa: E402
 
 HOME = os.path.expanduser("~")
 COCOC = os.path.join(HOME, "projects/dcc/CoCoC")
+CINCLUDE = os.path.join(os.path.dirname(HERE), "clib", "include")   # the wcc library's C headers (step 33)
 TIMEOUT = 30
 
 
@@ -50,7 +51,7 @@ def compile_c(wcc, src, work):
     env = lwdiff.clean_env()
     try:
         pre = subprocess.run([tool(wcc, "CPP/wcpp", "CPP/dcpp"), f"-I={d}",
-                              "-I=" + os.path.join(COCOC, "Defs"), src],
+                              "-I=" + CINCLUDE, src],
                              cwd=work, env=env, capture_output=True, timeout=TIMEOUT)
         if pre.returncode or not pre.stdout:
             return None

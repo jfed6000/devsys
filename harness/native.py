@@ -64,6 +64,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
+CINCLUDE = os.path.join(DEVSYS, "clib", "include")   # the wcc library's C headers (step 33)
 HOME = os.path.expanduser("~")
 sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
@@ -137,7 +138,7 @@ def make_image(src, dsk, dirs=("LIB", "TMP", "T")):
         put(os.path.join(CLIB, f), f"{dsk},LIB/{f}")
     for f in ("level1.patterns", "level2.patterns"):
         put(os.path.join(DEVSYS, "wcc/COpt", f), f"{dsk},LIB/{f}", text=True)
-    defs = os.path.join(COCOC, "Defs")
+    defs = CINCLUDE
     for root, dirs, files in os.walk(defs):
         rel = os.path.relpath(root, defs)
         target = "DEFS" if rel == "." else "DEFS/" + rel
@@ -390,7 +391,7 @@ def host_cc(name, src):
         if p.returncode:
             sys.exit(f"host {argv[0]}: {p.stderr.decode(errors='replace')}")
         return p
-    pre = run([os.path.join(wcc, "CPP/wcpp"), "-I=" + os.path.join(COCOC, "Defs"), src])
+    pre = run([os.path.join(wcc, "CPP/wcpp"), "-I=" + CINCLUDE, src])
     open(os.path.join(d, name + ".i"), "wb").write(pre.stdout)
     run([os.path.join(wcc, "CC09/wcc68"), name + ".i", f"-o={name}.raw.a"])
     with open(os.path.join(d, name + ".raw.a"), "rb") as fin:
@@ -812,7 +813,7 @@ def host_ref(tool, o, defs, cc, srcdir=None):
     env = lwdiff.clean_env()
     wcc = os.path.join(DEVSYS, "wcc")
     pre = subprocess.run([os.path.join(wcc, "CPP/wcpp")] + defs +
-                         ["-I=" + os.path.dirname(src), "-I=" + os.path.join(COCOC, "Defs"), src],
+                         ["-I=" + os.path.dirname(src), "-I=" + CINCLUDE, src],
                          cwd=d, env=env, capture_output=True).stdout
     open(os.path.join(d, o + ".i"), "wb").write(pre)
     subprocess.run([os.path.join(wcc, "CC09/wcc68")] + cc + [o + ".i", f"-o={o}.raw.a"],
@@ -972,7 +973,7 @@ def host_prog_c(name, src, opts):
             sys.exit(f"host {argv[0]} ({name}): {p.stderr.decode(errors='replace')[-500:]}")
         return p
     pre = run([os.path.join(wcc, "CPP/wcpp"), "-I=" + os.path.dirname(src),
-               "-I=" + os.path.join(COCOC, "Defs"), name + ".c"])
+               "-I=" + CINCLUDE, name + ".c"])
     open(os.path.join(d, name + ".i"), "wb").write(pre.stdout)
     run([os.path.join(wcc, "CC09/wcc68"), name + ".i", f"-o={name}.raw.a"])
     with open(os.path.join(d, name + ".raw.a"), "rb") as fin:
@@ -1127,7 +1128,7 @@ def suite_topwin(dsk):
     os.makedirs(host, exist_ok=True)
     env = lwdiff.clean_env()
     pre = subprocess.run([os.path.join(DEVSYS, "wcc/CPP/wcpp"), "-I=" + os.path.dirname(src),
-                          "-I=" + os.path.join(COCOC, "Defs"), src],
+                          "-I=" + CINCLUDE, src],
                          env=env, capture_output=True, check=True).stdout
     open(os.path.join(host, "te.i"), "wb").write(pre)
     subprocess.run([os.path.join(DEVSYS, "wcc/CC09/wcc68"), "te.i", "-o=te.raw.a"],

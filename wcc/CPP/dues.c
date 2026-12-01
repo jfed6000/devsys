@@ -4,6 +4,7 @@
 #include "prep.h"
 #ifdef UNIX
 #include <strings.h>
+#include <stdlib.h>
 #endif
 #include <errno.h>
 
@@ -73,7 +74,7 @@ doinclude()
 					putesc(NEWFNAME, filename, modname);
 					inclptr = nptr;
 
-					putesc(NEWLINO, 0);
+					putesc(NEWLINO, INTARG(0));
 					setline(lineno = 0);
 					in = fp;
 					return 0;

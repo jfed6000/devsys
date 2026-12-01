@@ -218,6 +218,10 @@ err:
 #ifdef  DOFLOATS
             case FCONST:
                 if (type == FLOAT) D_TOF(p->val.fp, p->val.dp);
+#ifdef __STDC__
+                datdef(p->val.dp,type); /* a pointer, not an int (step 33) */
+                break;
+#endif
 #endif
             case CONST:
                 datdef(p->val.num,type);
@@ -250,7 +254,7 @@ register int *p;
         case CHAR:
         case UCHAR:
             defbyte();
-            od((int)p & 0xff);
+            od((int) (INTP) p & 0xff);
             nl();
             return;
         case INT:

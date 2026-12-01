@@ -8,6 +8,9 @@
 #ifndef _HAVEPROTO_
 #define _HAVEPROTO_
 #ifdef __STDC__
+/* file_io.c, Linux only: the time to write (SOURCE_DATE_EPOCH) */
+struct tm *nowtm(void);
+
 /* directives.c */
 int do_rzb(void);
 int do_rmb(void);

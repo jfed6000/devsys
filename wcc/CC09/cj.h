@@ -73,12 +73,12 @@ long fp_dtol ();
  */
 #ifdef __unix__
 # include <unistd.h>
-# include <endian.h>
-# if BYTE_ORDER == BIG_ENDIAN
+/* the compiler's own byte order (gcc, clang): macOS has no <endian.h> */
+# if defined __BYTE_ORDER__ && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 #  define _BIG_END 1
-# elif BYTE_ORDER == LITTLE_ENDIAN
+# elif defined __BYTE_ORDER__ && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 #  define _LIL_END 1
-# elif BYTE_ORDER == PDP_ENDIAN
+# elif defined __BYTE_ORDER__ && __BYTE_ORDER__ == __ORDER_PDP_ENDIAN__
 #  define _PDP_END 1
 # else
 #  error "unknown endianness, can't continue"
@@ -158,6 +158,17 @@ long fp_dtol ();
 
 /* Symbols and lists are kept by handle, in banked storage (symdb.c) */
 typedef unsigned SYM;       /* a symbol; 0 is none */
+
+/* INTP: an int that can also carry a pointer (step 33, D72). wcc68 passes
+ * either through some parameters (gen's arg, deref's val): on the 6809 and
+ * in a 32-bit Linux build an int holds a pointer, in a 64-bit one it can't.
+ * wcpp doesn't define __STDC__, so on the 6809 INTP is int, as before. */
+#ifdef __STDC__
+#include <stdint.h>
+typedef intptr_t INTP;
+#else
+typedef int INTP;
+#endif
 typedef unsigned CELL;      /* a list cell; 0 ends a list */
 
 /* a symbol's fields, for sget()/sput() */
@@ -265,6 +276,9 @@ typedef struct expstr {
     short op;               /* operator */
     union {
         int num;            /* numeric value */
+#ifdef __STDC__
+        INTP ip;            /* newnode's value, int or pointer (step 33) */
+#endif
         SYM sp;             /* symbol */
         long *lp;           /* long constant ptr */
 #ifdef DOFLOATS
@@ -595,9 +609,10 @@ global direct int   lineno,     /* current line number */
                     cntlab,     /* continue label */
                     swflag,     /* current switch level */
                     mosflg,     /* member of structure flag */
-                    sym,        /* current lexical token */
-                    symval,     /* and its associated value */
-                    scount,     /* chars on current line of string */
+                    sym;        /* current lexical token */
+global direct INTP  symval;     /* and its associated value (a pointer
+                                   for LCONST, FCONST: step 33) */
+global direct int   scount,     /* chars on current line of string */
                     symline,    /* lineno of current symbol */
                     maxpush;    /* maximum push level */
 
@@ -671,3 +686,33 @@ extern  expnode *parsexp(), *primary(), *explist(), *getcast(),
                 *tranexp(), *tranbool(), *treecopy();
 
 extern  CELL dimwalk();
+
+#include "decls.h"
+
+/* Step 33 (D72): on Linux the functions that pass an int or a pointer
+ * through one parameter get prototypes, so an int argument is widened.
+ * gen() is called with 1 to 4 arguments, K&R style, and doref/deref's
+ * callers pass either kind: on Linux they are macros that cast each
+ * argument (and give gen's missing ones 0), calling gen_, doref_ and
+ * deref_; codgen.c defines them as GENFN, DOREFFN, DEREFFN. On the 6809
+ * nothing changes. NODEVAL is newnode's store into a node's value. */
+#ifdef __STDC__
+expnode *newnode(int op, expnode *left, expnode *right, INTP value, int lno, char *errpnt);
+int gen_(int op, int rtype, INTP arg, expnode *val);
+int doref_(int reg, int arg, INTP val, int offset);
+int deref_(int arg, INTP val, int offset);
+#define GEN4(a, b, c, d, ...) gen_((a), (b), (INTP) (c), (expnode *) (INTP) (d))
+#define gen(...)            GEN4(__VA_ARGS__, 0, 0, 0, 0)
+#define doref(r, a, v, o)   doref_((r), (a), (INTP) (v), (o))
+#define deref(a, v, o)      deref_((a), (INTP) (v), (o))
+#define GENFN               gen_
+#define DOREFFN             doref_
+#define DEREFFN             deref_
+#define NODEVAL(n)          ((n)->val.ip)
+#define eprintf(...)        fprintf(stderr, __VA_ARGS__)   /* ints and pointers */
+#else
+#define GENFN               gen
+#define DOREFFN             doref
+#define DEREFFN             deref
+#define NODEVAL(n)          ((n)->val.num)
+#endif

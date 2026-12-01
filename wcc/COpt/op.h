@@ -82,6 +82,16 @@ typedef unsigned short H;
 typedef short SHORT;
 #endif
 
+/* INTP: an int that can also hold a pointer (step 33, D72): action
+ * fields hold 1 or 2 in place of a pointer, compared through an int. On
+ * the 6809 (wcpp defines no __STDC__) it is int, as before. */
+#ifdef __STDC__
+#include <stdint.h>
+typedef intptr_t INTP;
+#else
+typedef int INTP;
+#endif
+
 /* a list cell: list heads (ilist, the label buckets), reference cells
  * (succ: the next cell, pred: the instruction that refers), free lists */
 typedef struct chstruct {
@@ -200,4 +210,12 @@ extern matchcpy();
 # else
 #  define CONFDIR "/usr/local/share/wcc"
 # endif
+#endif
+
+#include "decls.h"
+
+/* Linux: the printf-style ones, with prototypes (misc.c; step 33) */
+#ifdef __STDC__
+int error(char *fmt, ...);
+int debug(char *fmt, ...);
 #endif

@@ -48,6 +48,7 @@ sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
 
 DEVSYS = os.path.dirname(HERE)
+CINCLUDE = os.path.join(DEVSYS, "clib", "include")   # the wcc library's C headers (step 33)
 COCOC = os.path.expanduser("~/projects/dcc/CoCoC")
 LIB = os.path.join(DEVSYS, "clib", "lib")   # step 18
 LAS = os.path.join(DEVSYS, "was/build/unix/was")
@@ -81,7 +82,7 @@ def build_and_run(name):
     d = os.path.join(WORK, name)
     os.makedirs(os.path.join(d, "CMDS"))
     src = os.path.join(HERE, "native", name + ".c")
-    p = run([os.path.join(DCC, "CPP/wcpp"), "-I=" + os.path.join(COCOC, "Defs"), src], d)
+    p = run([os.path.join(DCC, "CPP/wcpp"), "-I=" + CINCLUDE, src], d)
     open(os.path.join(d, "x.i"), "wb").write(p.stdout)
     run([os.path.join(DCC, "CC09/wcc68"), "x.i", "-o=x.raw.a"], d)
     with open(os.path.join(d, "x.raw.a"), "rb") as fin:
@@ -162,9 +163,9 @@ def check_dcpp():
     run([LLINK, "-o=CMDS/dcpp16", "-n=dcpp16", "-M=16", os.path.join(LIB, "cstart.r")] + have +
         ["-l=" + os.path.join(LIB, "sys.l"), "-l=" + os.path.join(LIB, "clib.l")], d)
     shutil.copy(os.path.join(NATIVE, "bin", "wcc68"), os.path.join(d, "CMDS"))
-    for f in glob.glob(os.path.join(COCOC, "Defs", "**", "*"), recursive=True):
+    for f in glob.glob(os.path.join(CINCLUDE, "**", "*"), recursive=True):
         if os.path.isfile(f):
-            cr_copy(f, os.path.join(d, "DEFS", os.path.relpath(f, os.path.join(COCOC, "Defs"))))
+            cr_copy(f, os.path.join(d, "DEFS", os.path.relpath(f, CINCLUDE)))
     cc09 = os.path.join(COCOC, "Source/Compiler/CC09")
     for f in ("lex.c", "cj.h"):
         cr_copy(os.path.join(cc09, f), os.path.join(d, "src", f))

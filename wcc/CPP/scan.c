@@ -10,7 +10,7 @@
 	I hope the comments help...
 */
 
-extern char *strcpy(), *copystr();
+extern char *copystr();	/* strcpy: <string.h> (prep.h); macOS makes it a macro */
 extern macro *findmac();
 
 /*

@@ -129,7 +129,7 @@ dbl6809 *d;
 }
 
 static
-zero (d)
+fp_zero (d)
 dbl6809 *d;
 {
 	int i;
@@ -148,7 +148,7 @@ dbl6809 *r, *a, *b;
 	int i, e;
 
 	if (iszero (a) || iszero (b)) {
-		zero (r);
+		fp_zero (r);
 		return;
 	}
 	for (i = 0; i < 56; ++i) {
@@ -182,7 +182,7 @@ dbl6809 *r, *a, *b;
 	if (iszero (b))
 		fpfail (41);	/* divide by zero */
 	if (iszero (a)) {
-		zero (r);
+		fp_zero (r);
 		return;
 	}
 	wrk = mant (a);
@@ -327,7 +327,7 @@ just:
 		int exovr = 0;
 
 		if (op1 == 0) {
-			zero (r);
+			fp_zero (r);
 			return;
 		}
 		do {
@@ -366,7 +366,7 @@ int sign;
 	u64 t;
 
 	if (n == 0) {
-		zero (d);
+		fp_zero (d);
 		return;
 	}
 	for (t = n; t; t >>= 1)
