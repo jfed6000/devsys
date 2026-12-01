@@ -284,6 +284,12 @@ expnode *node;
     switch (op = node->op) {
         case NAME:
             rp = SYMP(sptr = node->val.sp);
+            if (rp->storage == ENUMC) {     /* an enum's name (step 34) */
+                node->op = CONST;
+                node->val.num = rp->offset;
+                xtype = 0;
+                break;
+            }
             if (rp->storage == TYPEDEF) {
                 terror(node,M_TYPEDEF_NOT_A_VARIABLE);
                 makedummy(node);

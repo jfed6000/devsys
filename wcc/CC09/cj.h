@@ -374,7 +374,10 @@ typedef struct initstruct {
                          * under 128: lex.c's kwtypes[] is a char */
 #define QUALK       28  /* const and volatile (step 34, C89): dropped by
                          * the lexer, so allowed wherever a qualifier is */
-/* 29..31 free */
+#define ENUMK       29  /* the keyword enum (step 34, C89) */
+#define ENUMC       30  /* storage of an enumeration constant: offset is
+                         * its value */
+#define ENUMTAG     31  /* storage of an enum's tag */
 #define RETURN      32
 #define IF          33
 #define WHILE       34

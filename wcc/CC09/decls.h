@@ -73,6 +73,7 @@ extern int dowhile();
 extern int dumpstrings();
 extern int endfunc();
 extern int endsect();
+extern int enumdef();
 extern int epilogue();
 extern int eputchar();
 extern int eputs();

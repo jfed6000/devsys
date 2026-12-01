@@ -1,8 +1,8 @@
 /* c89.c - C89 features in wcc68 other than prototypes (docs/DESIGN.md
- * D78, step 34 stage 2): constant suffixes (u, l in either order, f),
- * '\a', const and volatile. Each test fails if wcc68 reads the source
- * the K&R way: -1 < 10U is false in C89 (an unsigned compare), 40000U
- * is an unsigned int, not a long. */
+ * D78, D79, step 34 stage 2): constant suffixes (u, l in either order,
+ * f), '\a', const and volatile, enum. Each test fails if wcc68 reads
+ * the source the K&R way: -1 < 10U is false in C89 (an unsigned
+ * compare), 40000U is an unsigned int, not a long. */
 
 #include <stdio.h>
 
@@ -10,6 +10,25 @@ const int ci = 5;
 volatile int vi = 6;
 char *const cp = "c89";
 const char *pc;
+
+enum color { RED, GREEN = 5, BLUE, LAST = BLUE + 10 };
+enum color col = BLUE;
+enum { ONE = 1, TWO };
+int arr[LAST];
+int x = 3;
+
+int shade(c) enum color c;
+{
+    switch (c) {
+        case RED: return 1;
+        case GREEN: return 2;
+    }
+    {
+        enum { x = 40 };     /* hides the global x in this block */
+        if (c == BLUE) return x;
+    }
+    return x;
+}
 
 main ()
 {
@@ -29,6 +48,9 @@ main ()
     if (1.5f != 1.5) { printf ("1.5f wrong\n"); ++bad; }
     pc = cp;
     if (ci + vi != 11 || pc[2] != '9') { printf ("const wrong\n"); ++bad; }
+    if (col != 6 || sizeof arr != 32 || TWO != 2) { printf ("enum wrong\n"); ++bad; }
+    if (shade(RED) != 1 || shade(GREEN) != 2 || shade(BLUE) != 40
+            || shade(LAST) != 3) { printf ("enum scope wrong\n"); ++bad; }
     if (bad)
         printf ("c89: %d wrong\n", bad);
     else

@@ -34,6 +34,10 @@ direct int fnline;
  * file-level one just read had a parameter without a name */
 static int pdepth, protononame;
 
+/* step 34, C89: the declaration settype() just read was an enum, which
+ * needs no declarator ("enum color { RED, GREEN };") */
+static int enumdecl;
+
 
 extdef()
 {
@@ -76,7 +80,7 @@ extdef()
         ptr = ptemp;     /* decl ptr to register */
 
         if (ptr == 0) {
-            if (temp != STRUCT && temp != UNION) identerr();
+            if (temp != STRUCT && temp != UNION && !enumdecl) identerr();
             goto next;
         }
 /*
@@ -235,7 +239,7 @@ blkdef()
         temp = declarator(&ptemp,&tdp,type);
         ptr = ptemp;
         if (ptr == 0) {
-            if (temp != STRUCT && temp != UNION) identerr();
+            if (temp != STRUCT && temp != UNION && !enumdecl) identerr();
             goto next;
         }
         if (isftn(temp) || sclass == EXTERN) {
@@ -819,6 +823,68 @@ err:
     return 0;
 }
 
+/* "enum" [tag] [{ name [= constant], ... }] (step 34, C89): the type is
+ * an int. A tag shares the struct tags' table; each name becomes an
+ * enumeration constant (storage ENUMC, its value in offset), which
+ * chtype() turns into a CONST. Names declared in a block go on vlist, so
+ * the block's end removes them, as it does its variables. */
+enumdef()
+{
+    register SYM ptr;
+    register symrec *p;
+    int n, savflg;
+
+    enumdecl = 1;
+    ++mosflg;           /* the tag is looked up with the struct tags */
+    getsym();
+    --mosflg;
+    if (sym == NAME) {
+        p = SYMP(symval);
+        if (p->type == UNDECL) {
+            p->type = INT;
+            p->storage = ENUMTAG;
+        } else if (p->storage != ENUMTAG) error(M_NAME_CLASH);
+        getsym();
+    }
+    if (sym != LBRACE) return;
+    savflg = mosflg;
+    mosflg = 0;         /* the names are ordinary identifiers */
+    getsym();
+    n = 0;
+    while (sym == NAME) {
+        ptr = symval;
+        getsym();
+        if (sym == ASSIGN) {
+            getsym();
+            n = constexp(LEV_2);
+        }
+        if ((p = SYMP(ptr))->type != UNDECL) {
+            if (p->blklev == blklev) {
+                multidef();
+                goto next;
+            }
+            pushdown(ptr);
+        }
+        p = SYMP(ptr);
+        p->type = INT;
+        p->size = INTSIZE;
+        p->dims = 0;
+        p->storage = ENUMC;
+        p->offset = n;
+        p->x = 0;
+        p->blklev = blklev;
+        p->next = vlist;
+        vlist = ptr;
+next:
+        ++n;
+        if (sym != COMMA) break;
+        getsym();
+    }
+    mosflg = savflg;
+    need(RBRACE);
+}
+
+
 settype(size,dimptr,ellist)
 int *size;
 CELL *dimptr;
@@ -832,6 +898,7 @@ CELL *ellist;
     int type = UNDECL, tsize = INTSIZE;
 
     *ellist = 0;
+    enumdecl = 0;
     *dimptr = 0;        /* devsys: the early returns for "struct tag x[n]"
                          * left the caller's dimension list unset (a crash
                          * in declarator() on XLisp/xlkmap.c) */
@@ -846,6 +913,10 @@ CELL *ellist;
             case VOIDK:         /* C89's void, an int for now (step 34) */
                 type = INT;
                 getsym();
+                break;
+            case ENUMK:         /* C89: an enum is an int (step 34) */
+                enumdef();
+                type = INT;
                 break;
             case CHAR:
                 tsize=1;
