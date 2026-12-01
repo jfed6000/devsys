@@ -4,7 +4,7 @@
   card.py build [--image FILE] [--out FILE] [--platform k2|jr2] [--add FILE]
       A copy of the boot image (default boot/wildbits/l2/l2_wildbits_devsysk2.dsk,
       D44) with devsys installed (D47):
-        /dd/CMDS        was, wlink, wcc, wcpp, wcc68, wco68, make
+        /dd/CMDS        was, wlink, wcc, wcpp, wcc68p1, wcc68p2, wco68, make
         /dd/LIB         devsys's C libraries (clib/, step 18); NitrOS9
                         main's alib.l, net.l and wildbitsl2.l (assembled
                         by the host was)
@@ -345,7 +345,7 @@ def check(dsk, platform, n=None):
         print("    " + err("CE", "HE"))
     werr = (text(f"{r}/WE") or "").strip()
     wlast = werr.splitlines()[-1] if werr else ""
-    wok = wlast.strip().startswith("wcc68:") and "-o=/nil" in wlast
+    wok = wlast.strip().startswith("wcc68p2:") and "-o=/nil" in wlast
     bad += not wok
     print(f"  C: wcc -w {'checks through /nil' if wok else 'FAILS: ' + werr[:200]}")
 

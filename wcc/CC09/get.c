@@ -88,6 +88,12 @@ getlin()
 #ifdef SPLIT
                                 p2file(filename);
 #endif
+#ifdef WPASS1
+                                {   /* pass 2 gets it (ir1.c) */
+                                    extern direct int irnewfile;
+                                    irnewfile = 1;
+                                }
+#endif
                                 if(cgets() == NULL)
                                         return EOF;
                                 continue;

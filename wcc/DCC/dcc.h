@@ -19,7 +19,8 @@
 
 #define PROGNAME	"wcc"
 #define PREPROC		"wcpp"
-#define COMPILER	"wcc68"
+#define COMPILER	"wcc68p1"	/* step 34: the C to an intermediate file */
+#define COMPILER2	"wcc68p2"	/* and that to the assembly */
 #define OPTIMIZER	"wco68"
 #define ASSEMBLER	"was"		/* devsys: our RMA fork (was "rma", then "las") */
 #define LINKER		"wlink"		/* devsys: our rlink fork (was "rlink", then "llink") */
@@ -48,6 +49,7 @@ direct int	aflag = FALSE,
 			tmpdir = TRUE,
 
 			childid = 0,
+			childid2 = 0,	/* pass 1 beside pass 2 (step 34) */
 			childstat = 0,
 			filcnt = 0,
 			hello = FALSE,
@@ -71,6 +73,8 @@ direct char	*libdir = "/lib/";
 direct char	*defdrive = "/dd";
 
 char		tmpname[64] = "";
+char		p2parm[80];	/* pass 2's parameters (runpipe, step 34) */
+int		runpipe ();
 char		rlib[60] = "";
 
 char		mainline[30] = "cstart.r";

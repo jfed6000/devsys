@@ -23,7 +23,18 @@
 /* The intermediate file: assembly text, copied by pass 2, with two kinds
  * of escape. IR_LREF and a 2-byte label id stand for "_N", the label's
  * number; IR_REQ and an operation code start a request. Numbers are 2
- * bytes, high byte first, on every host. */
+ * bytes, high byte first, on every host. In a tree (ir1.c puttree) a
+ * number is 1 byte if 0..127, 2 if 128..32,511 ($80 + high, low), else
+ * 3 ($FF, high, low); a node is a byte of flags (TF_ below: which fields
+ * follow), its op, type and the fields; a name is its symbol's handle,
+ * whose fields went before in an OP_SYMDEF. */
+#define TF_NODE         1       /* a node, not NULL */
+#define TF_SIZE         2       /* size follows (else 0) */
+#define TF_LNO          4       /* lno follows (else the current line) */
+#define TF_COL          8       /* column follows (else no position) */
+#define TF_SUX          16
+#define TF_MOD          32      /* modifier */
+#define TF_VAL          64      /* value follows (else 0) */
 #define IR_LREF         1
 #define IR_REQ          2
 
@@ -66,12 +77,16 @@
 #define OP_EPILOGUE     37
 #define OP_ERROR        38      /* lno, column, line kind, line, message */
 #define OP_POS          39      /* lineno, symline, column */
-#define OP_LINE         40      /* line, lastline */
+#define OP_LINE         40      /* line, then 0 (lastline is pass 2's
+                                   line before) or 1 and lastline */
 #define OP_FILE         41      /* filename */
 #define OP_HEADER       42      /* sflag, pflag */
 #define OP_FATAL        43      /* exit status */
 #define OP_PPMSG        44      /* wcpp's message: kind, lno, column,
                                    line, message (get.c) */
+#define OP_SYMDEF       45      /* handle, type, storage, offset, name:
+                                   a symbol's fields, before a tree that
+                                   uses them, when they changed */
 #define PP_FATERR       '1'     /* get.c's kinds of wcpp message */
 #define PP_WARNLEV      'W'
 
@@ -149,7 +164,7 @@
 int ir_newlab(), ir_setnum(), ir_op(), ir_op1(), ir_op2(), ir_flbl(),
     ir_labnew(), ir_lab(), ir_test(), ir_dataref(), ir_startfunc(),
     ir_endfunc(), ir_profname(), ir_header(), ir_epilogue(), ir_error(),
-    ir_fatal(), ir_ppmsg();
+    ir_fatal(), ir_ppmsg(), ir_symgone();
 expnode *ir_tree();
 
 #define IR_NEWLAB()             ir_newlab()

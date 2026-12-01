@@ -29,6 +29,10 @@ int *cptr;
 		kill (childid, 2);
 		wait(cptr);
 	}
+	if (childid2) {         /* pass 1, beside pass 2 (runpipe) */
+		kill (childid2, 2);
+		wait(cptr);
+	}
 
 	if (newopath) {
 		close (1);
@@ -324,7 +328,8 @@ saver:
 			close (newopath);
 			newopath = 0;
 
-			/* now compile it */
+			/* now compile it: pass 1 and pass 2 at once, through a
+			 * pipe (step 34, D74) */
 			strcpy (srcfile, destfile);
 			frkprmp = parmbuf;
 			thisfilp = srcfile;
@@ -352,9 +357,6 @@ saver:
 				}
 			}
 
-			sprintf (ofn, "-o=%s", destfile);
-			splcat (ofn);
-
 			if (sflag)
 				splcat ("-s");          /* no stack checking */
 
@@ -365,7 +367,8 @@ saver:
 
 			trmcat ();
 			lasfilp = destfile;
-			runit (COMPILER, 0);
+			sprintf (p2parm, " -o=%s\n", destfile);
+			runpipe (COMPILER, COMPILER2, p2parm);
 			unlink (srcfile);
 		} else {
 			deltmpflg = 0;
@@ -546,6 +549,68 @@ int code;
 #endif
 	if (childstat > code)
 		trap (childstat);
+}
+
+
+/* Pass 1 (parameters in parmbuf) and pass 2 (p2parm) at once, pass 1's
+ * output going to pass 2's input through a pipe (step 34, D74): the
+ * intermediate file never reaches the disk, which made the first, file-
+ * based split 20% slower. Pass 2 prints pass 1's messages and ends with
+ * its status, so pass 2's is the one that counts. */
+runpipe (cmd1, cmd2, p2parm)
+char  *cmd1, *cmd2, *p2parm;
+{
+	int s2 = 0;
+#ifdef MWOS
+	int p, save, id1, id, st, n;
+#else
+	char foo[8192];
+	int len;
+#endif
+
+	fprintf (stderr, "%6s:%s", cmd1, parmbuf);
+	fprintf (stderr, "%6s:%s", cmd2, p2parm);
+	if (zflag)
+		return 0;
+#ifdef MWOS
+	if ((p = open ("/pipe", 3)) < 0)
+		error ("can't open a pipe for '%s'", cmd1);
+	save = dup (1);                 /* pass 1's standard output */
+	close (1);
+	dup (p);
+	id1 = os9fork (cmd1, frkprmsiz, parmbuf, 1, 1, 0);
+	close (1);
+	dup (save);
+	close (save);
+	if (id1 < 0) {
+		close (p);
+		error ("can't run '%s'", cmd1);
+	}
+	childid2 = id1;
+	save = dup (0);                 /* pass 2's standard input */
+	close (0);
+	dup (p);
+	childid = os9fork (cmd2, strlen (p2parm), p2parm, 1, 1, 0);
+	close (0);
+	dup (save);
+	close (save);
+	close (p);                      /* so pass 2 sees pass 1's end */
+	if (childid < 0) {
+		childid = 0;
+		error ("can't run '%s'", cmd2);
+	}
+	for (n = 2; n; --n)
+		if ((id = wait (&st)) == childid)
+			s2 = st;
+	childid = childid2 = 0;
+#else
+	len = strlen (parmbuf) - 1;     /* without its newline */
+	sprintf (foo, "%s%.*s |%s%s", cmd1, len, parmbuf, cmd2, p2parm);
+	s2 = system (foo);
+	s2 = WIFEXITED (s2) ? WEXITSTATUS (s2) : 1;
+#endif
+	if (s2)
+		trap (s2);
 }
 
 

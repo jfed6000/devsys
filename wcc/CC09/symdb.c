@@ -24,6 +24,7 @@
 */
 
 #include "cj.h"
+#include "ir.h"
 #include "bank.h"
 
 #define FIELDS(s)   ((FIELD *) bank_ptr(s))
@@ -217,6 +218,10 @@ SYM s;
 {
     register SYM *tab, p, n;
     int d;
+
+#ifdef WPASS1
+    ir_symgone(s);      /* pass 2 has its fields: forget them (ir1.c) */
+#endif
 
     d = SG_DOWN(s);
     if (d > 0 && d <= 256) {

@@ -82,7 +82,7 @@ NATIVE = os.path.join(DEVSYS, "native")
 IMAGE = os.path.join(DEVSYS, "boot/wildbits/l2/l2_wildbits_devsysjr2.dsk")
 WORK = os.path.join(HERE, "out", "native")
 PAD = 128 * 1024 * 1024         # 2^27 bytes: a block count MAME accepts
-TOOLS = ["was", "wlink", "wcc", "wcpp", "wcc68", "wco68", "make"]
+TOOLS = ["was", "wlink", "wcc", "wcpp", "wcc68p1", "wcc68p2", "wco68", "make"]
 LINKABLE = TOOLS
 MARKER = "MARKER"
 
@@ -324,7 +324,7 @@ def suite_cc(dsk):
         # success: wcc68's line is the last thing wcc -w printed (on a disk
         # without /nil, "can't open /nil" follows it)
         wlast = werr.splitlines()[-1] if werr else ""
-        wok = wlast.strip().startswith("wcc68:") and "-o=/nil" in wlast
+        wok = wlast.strip().startswith("wcc68p2:") and "-o=/nil" in wlast
         piped = (os9_text(f"{dsk},T/C/pipe.tee") or "").strip()
         pok = piped == "through a pipe"
         print(f"cc: wcc -w through /nil {'works' if wok else 'FAILS'}; "
@@ -1092,16 +1092,19 @@ def suite_progs(dsk):
 # D69: tools padded (harness/padmod.py) so their module ends below $E000
 # and leaves slot 7 free, so the first F$MapBlk window is at $E000, where
 # a block is RAM only to $FCFF. wco68 and wlink must give the same output;
-# was and wcc68 can't get there under 48,385 bytes, and padded past it
-# their module and data may fill all 8 slots, so F$Fork may refuse them
+# was is padded past 48,385 bytes to get there, wcc68's passes (step 34)
+# to their next such size, and
+# then their module and data may fill all 8 slots, so F$Fork may refuse them
 # (D25): the suite reports what the kernel does.
 TOPWIN = [("wco68", 24200), ("wlink", 24200)]
-TOPBIG = [("was", 48600), ("wcc68", 48600)]
+# wcc68p1 (33K) and wcc68p2 (26K) get the next size that frees slot 7, not
+# 48,600: padded that far, pass 2's one data block ran out of memory
+TOPBIG = [("was", 48600), ("wcc68p1", 40900), ("wcc68p2", 32700)]
 
 
 def suite_topwin(dsk):
     """D69: te built with wco68 and wlink padded into CMDS (every window
-    starts at $E000), and was and wcc68 padded, run from /dd/T/W/X beside
+    starts at $E000), and was and wcc68p1/p2 padded, run from /dd/T/W/X beside
     the usual ones. Run it on its own: the padded tools replace CMDS's."""
     import padmod
     pads = os.path.join(WORK, "topwin")
@@ -1123,7 +1126,7 @@ def suite_topwin(dsk):
         padded(tool, size, f"{dsk},T/W/X/{tool}")
     src = os.path.join(JFED, "te/te/te.c")
     put(src, f"{dsk},T/W/te.c", text=True)
-    # te preprocessed and compiled on the host, for was and wcc68 alone
+    # te preprocessed and compiled on the host, for was and wcc68p1/p2 alone
     host = os.path.join(pads, "host")
     os.makedirs(host, exist_ok=True)
     env = lwdiff.clean_env()
@@ -1142,10 +1145,16 @@ def suite_topwin(dsk):
     lines = ["chd /dd/T/W",
              "was -o=ref.r te.a >lr.out >>lr.err",
              "/dd/T/W/X/was -o=big.r te.a >lb.out >>lb.err",
-             "wcc68 te.i -o=ref.a >dr.out >>dr.err",
-             "/dd/T/W/X/wcc68 te.i -o=big.a >db.out >>db.err",
+             "wcc68p1 te.i -o=ref.w >dr.out >>dr.err",
+             "wcc68p2 ref.w -o=ref.a >dr2.out >>dr2.err",
+             "/dd/T/W/X/wcc68p1 te.i -o=big.w >db.out >>db.err",
+             "/dd/T/W/X/wcc68p2 big.w -o=big.a >db2.out >>db2.err",
              "wcc te.c -m=2k -f=/dd/T/W/te >te.out >>te.err",
              "echo topwin done >w.ok"]
+
+    def padsize(tool):
+        names = ["wcc68p1", "wcc68p2"] if tool == "wcc68p1/p2" else [tool]
+        return " and ".join(f"{dict(TOPBIG)[t]:,}" for t in names)
 
     def check():
         r = os.path.join(pads, "res")
@@ -1164,14 +1173,14 @@ def suite_topwin(dsk):
         good &= ok
         print(f"  te with wco68 and wlink padded ({TOPWIN[0][1]:,} bytes, windows from $E000): "
               + ("identical to the host build" if ok else "DIFFERS or missing: " + err("te.err")))
-        for tool, ext, rname in (("was", "r", "lb.err"), ("wcc68", "a", "db.err")):
+        for tool, ext, rname in (("was", "r", "lb.err"), ("wcc68p1/p2", "a", "db.err db2.err")):
             a, b = fetch("big." + ext), fetch("ref." + ext)
             if a is None:
-                print(f"  {tool} padded to {dict(TOPBIG)[tool]:,} bytes: didn't run ({err(rname) or 'no output'})")
+                print(f"  {tool} padded to {padsize(tool)} bytes: didn't run ({' '.join(err(x) for x in rname.split()).strip() or 'no output'})")
             else:
                 same = b is not None and (rof_equal(a, b) if ext == "r" else a == b)
                 good &= same
-                print(f"  {tool} padded to {dict(TOPBIG)[tool]:,} bytes: ran, output "
+                print(f"  {tool} padded to {padsize(tool)} bytes: ran, output "
                       + ("identical to the usual one" if same else "DIFFERS"))
         good &= fetch("w.ok") is not None
         print(f"topwin: {'all good' if good else 'FAILED'}")

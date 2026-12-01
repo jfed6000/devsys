@@ -18,22 +18,64 @@
 
 static direct int nextobj;      /* label object ids, 1..255 */
 static direct int lastno = -1, lastsym = -1, lastcol = -1;
-static char lastfile[FNAMESIZE];
+direct int irnewfile;           /* get.c: the file name changed */
+
+/* A byte to the file. On the 6809 most go straight into stdio's buffer:
+ * a function call per byte was a sixth of pass 1's time on te. irlim is
+ * the buffer's end less one once putc has set the file up (as putc.a's
+ * own fast path requires), else 0; the text pass 1 writes through stdio
+ * itself uses the same buffer, so the order stays */
+#ifdef _OS9
+static char *irlim;
+#define IRPUT(c)    (code->_ptr < irlim ? (*code->_ptr++ = (c)) : irslow(c))
+#define FASTMASK    (_INIT|_WRITTEN|_ERR|_SCF|_WRITE|_UNBUF)
+
+static
+irslow(c)
+{
+    putc(c,code);
+    irlim = (code->_flag & FASTMASK) == (_INIT|_WRITTEN|_WRITE)
+                ? code->_end - 1 : 0;
+}
+
+/* the high and low bytes without a shift (on the 6809 a library loop) */
+#define HIB(n)      (((unsigned char *) &(n))[0])
+#define LOB(n)      (((unsigned char *) &(n))[1])
+#else
+#define IRPUT(c)    putc(c,code)
+#define HIB(n)      (((n) >> 8) & 0xff)
+#define LOB(n)      ((n) & 0xff)
+#endif
 
 /* numbers are 2 bytes, high first */
 static
 put2(n)
 {
-    putc((n >> 8) & 0xff,code);
-    putc(n & 0xff,code);
+    IRPUT(HIB(n));
+    IRPUT(LOB(n));
+}
+
+/* a number in a tree or symbol: 1, 2 or 3 bytes (ir.h) */
+static
+putv(n)
+int n;
+{
+    if (n >= 0 && n < 0x80) IRPUT(n);
+    else if (n >= 0 && n < 0x7F00) {
+        IRPUT(0x80 + HIB(n));
+        IRPUT(LOB(n));
+    } else {
+        IRPUT(0xff);
+        put2(n);
+    }
 }
 
 static
 putstr(s)
 register char *s;
 {
-    while (*s) putc(*s++,code);
-    putc(0,code);
+    while (*s) IRPUT(*s++);
+    IRPUT(0);
 }
 
 /* the lexer's position and lines, when they have changed */
@@ -42,25 +84,31 @@ ir_pos()
 {
     register int col;
 
-    if (strcmp(filename,lastfile)) {
-        strcpy(lastfile,filename);
-        putc(IR_REQ,code);
-        putc(OP_FILE,code);
+    if (irnewfile) {
+        irnewfile = 0;
+        IRPUT(IR_REQ);
+        IRPUT(OP_FILE);
         putstr(filename);
     }
     if (lineno != lastno) {
-        putc(IR_REQ,code);
-        putc(OP_LINE,code);
+        IRPUT(IR_REQ);
+        IRPUT(OP_LINE);
         putstr(line);
-        putstr(lastline);
+        /* the line before is the one pass 2 has, unless lines were
+         * skipped (no request on them) or a new file began */
+        if (lastno >= 0 && lineno == lastno + 1) IRPUT(0);
+        else {
+            IRPUT(1);
+            putstr(lastline);
+        }
     }
     col = symptr - line;
     if (lineno != lastno || symline != lastsym || col != lastcol) {
         lastno = lineno;
         lastsym = symline;
         lastcol = col;
-        putc(IR_REQ,code);
-        putc(OP_POS,code);
+        IRPUT(IR_REQ);
+        IRPUT(OP_POS);
         put2(lineno);
         put2(symline);
         put2(col);
@@ -71,8 +119,8 @@ static
 req(op)
 {
     ir_pos();
-    putc(IR_REQ,code);
-    putc(op,code);
+    IRPUT(IR_REQ);
+    IRPUT(op);
 }
 
 ir_op(op)
@@ -131,35 +179,119 @@ labstruc *o;
     ir_op1(op,o->labid);
 }
 
-/* an expression tree, depth first: each node's fields, its value as its
- * op needs it, then its left and right subtrees */
+/* Symbols pass 2 has been sent, by handle: the fields it has, in banked
+ * records (h, type, storage, offset, next), chained from symsent[] */
+#define SS_H        0
+#define SS_TYPE     1
+#define SS_STORAGE  2
+#define SS_OFFSET   3
+#define SS_NEXT     4
+static SYM symsent[128];
+
+static FIELD *
+sentrec(r)
+{
+    return (FIELD *) bank_ptr(r);
+}
+
+/* the symbols a tree names, sent where pass 2 doesn't have their fields */
+static
+symdefs(p)
+register expnode *p;
+{
+    register FIELD *f;
+    SYM s, r;
+    int type, storage, offset;
+
+    for ( ; p; p = p->right) {
+        symdefs(p->left);
+        if (p->op != NAME || (s = p->val.sp) == 0) continue;
+        {
+            register symrec *q = SYMP(s);
+
+            type = q->type;
+            storage = q->storage;
+            offset = q->offset;
+        }
+        for (r = symsent[s & 127]; r; r = f[SS_NEXT])
+            if ((f = sentrec(r))[SS_H] == s) break;
+        if (r && f[SS_TYPE] == type && f[SS_STORAGE] == storage
+              && f[SS_OFFSET] == offset)
+            continue;
+        if (r == 0) {
+            r = bank_alloc(5 * sizeof(FIELD));
+            f = sentrec(r);
+            f[SS_H] = s;
+            f[SS_NEXT] = symsent[s & 127];
+            symsent[s & 127] = r;
+        }
+        f[SS_TYPE] = type;
+        f[SS_STORAGE] = storage;
+        f[SS_OFFSET] = offset;
+        req(OP_SYMDEF);
+        put2(s);
+        putv(type);
+        putv(storage);
+        putv(offset);
+        putstr(symname(s));
+    }
+}
+
+/* a symbol is freed (symdb.c): its handle may come back as another */
+ir_symgone(s)
+SYM s;
+{
+    register FIELD *f;
+    register SYM r;
+
+    for (r = symsent[s & 127]; r; r = f[SS_NEXT])
+        if ((f = sentrec(r))[SS_H] == s) {
+            f[SS_H] = 0;
+            return;
+        }
+}
+
+/* an expression tree, depth first: each node's flags, op, type, the
+ * fields that aren't 0 (or the current line), its value as its op
+ * needs it, then its left and right subtrees */
 static
 puttree(p)
 register expnode *p;
 {
+    register int flags;
+
     if (p == NULL) {
-        putc(0,code);
+        IRPUT(0);
         return;
     }
-    putc(1,code);
-    put2(p->op);
-    put2(p->type);
-    put2(p->size);
-    put2(p->lno);
-    put2(p->pnt ? p->pnt - line : -1);
-    put2(p->sux);
-    put2(p->modifier);
+    flags = TF_NODE;
+    if (p->size) flags |= TF_SIZE;
+    if (p->lno != lineno) flags |= TF_LNO;
+    if (p->pnt) flags |= TF_COL;
+    if (p->sux) flags |= TF_SUX;
+    if (p->modifier) flags |= TF_MOD;
     switch (p->op) {
         case NAME:
-            if (p->val.sp) {
-                register symrec *r = SYMP(p->val.sp);
-
-                put2(p->val.sp);
-                put2(r->type);
-                put2(r->storage);
-                put2(r->offset);
-                putstr(r->name);
-            } else put2(0);
+        case LCONST:
+#ifdef DOFLOATS
+        case FCONST:
+#endif
+            flags |= TF_VAL;
+            break;
+        default:
+            if (p->val.num) flags |= TF_VAL;
+    }
+    IRPUT(flags);
+    IRPUT(p->op);
+    putv(p->type);
+    if (flags & TF_SIZE) putv(p->size);
+    if (flags & TF_LNO) putv(p->lno);
+    if (flags & TF_COL) putv(p->pnt - line);
+    if (flags & TF_SUX) putv(p->sux);
+    if (flags & TF_MOD) putv(p->modifier);
+    switch (p->op) {
+        case NAME:
+            put2(p->val.sp);
             break;
         case LCONST:
             put2((int) (*p->val.lp >> 16));
@@ -172,13 +304,13 @@ register expnode *p;
                 register int n;
 
                 n = p->type == FLOAT ? sizeof(FLOATYPE) : sizeof(DBLETYPE);
-                putc(n,code);
-                while (n--) putc(*b++,code);
+                IRPUT(n);
+                while (n--) IRPUT(*b++);
             }
             break;
 #endif
         default:
-            put2(p->val.num);
+            if (flags & TF_VAL) putv(p->val.num);
     }
     puttree(p->left);
     puttree(p->right);
@@ -188,6 +320,7 @@ expnode *
 ir_tree(op,t)
 expnode *t;
 {
+    symdefs(t);
     req(op);
     puttree(t);
     return t;
@@ -198,6 +331,7 @@ expnode *t;
 labstruc *tl, *fl;
 {
     if (t) {
+        symdefs(t);
         req(OP_TEST);
         put2(tl->labid);
         put2(fl->labid);
@@ -210,6 +344,7 @@ labstruc *tl, *fl;
 ir_dataref(t,off)
 expnode *t;
 {
+    symdefs(t);
     req(OP_DATAREF);
     put2(off);
     puttree(t);
@@ -257,8 +392,8 @@ char *name;
 
 ir_header()
 {
-    putc(IR_REQ,code);
-    putc(OP_HEADER,code);
+    IRPUT(IR_REQ);
+    IRPUT(OP_HEADER);
     put2(sflag);
 #ifdef PROF
     put2(pflag);
@@ -276,7 +411,7 @@ ir_epilogue()
         fclose(strfile);
         if ((strfile = fopen(strname,"r")) == NULL)
             fatal(M_CANT_READ_STRINGS_FILE);
-        while ((c = getc(strfile)) != EOF) putc(c,code);
+        while ((c = getc(strfile)) != EOF) IRPUT(c);
         if (ferror(strfile)) fatal(M_DUMPSTRINGS);
         rmstrings();
     }
@@ -288,17 +423,17 @@ ir_error(n,errstr,lno)
 char *errstr;
 {
     ir_pos();
-    putc(IR_REQ,code);
-    putc(OP_ERROR,code);
+    IRPUT(IR_REQ);
+    IRPUT(OP_ERROR);
     put2(lno);
     put2(n);
     if (lno == lineno) {
-        putc(1,code);
+        IRPUT(1);
         putstr(line);
     } else if (lno == lineno - 1) {
-        putc(1,code);
+        IRPUT(1);
         putstr(lastline);
-    } else putc(0,code);
+    } else IRPUT(0);
     putstr(msg(errstr));
     fflush(code);       /* kept if pass 1 then crashes */
     if (++errcount > 30) {
@@ -312,8 +447,8 @@ ir_ppmsg(n,temp,lno,x,text)
 char *temp, *text;
 {
     ir_pos();
-    putc(IR_REQ,code);
-    putc(OP_PPMSG,code);
+    IRPUT(IR_REQ);
+    IRPUT(OP_PPMSG);
     put2(n);
     put2(lno);
     put2(x);
@@ -326,8 +461,8 @@ char *temp, *text;
 /* pass 1 stops: pass 2 stops there too, with the same status */
 ir_fatal(status)
 {
-    putc(IR_REQ,code);
-    putc(OP_FATAL,code);
+    IRPUT(IR_REQ);
+    IRPUT(OP_FATAL);
     put2(status);
     fflush(code);
 }

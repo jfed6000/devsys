@@ -29,69 +29,137 @@ extern direct int datflag;
 
 static labstruc objs[256];      /* label objects, by pass 1's id */
 
-static unsigned *labmap;        /* label numbers, by pass 1's id */
-static int nlab, maxlab;
+/* label numbers, by pass 1's id: chunks of 256 in banked storage (as
+ * the symbols are), labdir[] their handles: room for 16,384 labels */
+#define LABCHUNK    256
+#define LABDIRS     64
+static unsigned labdir[LABDIRS];
+static int nlab;
 
 static SYM symhash[128];        /* pass 1's handle -> our symbol */
+
+/* Bytes from the file, and the text to the assembly. On the 6809 most
+ * come straight from stdio's buffer and go straight into the output's
+ * (a call per byte was a sixth of pass 2's time on te): IRGET reads
+ * while the buffer holds bytes, as was's lncopy does; OPUT writes below
+ * olim, which is the buffer's end less one once putc has set the output
+ * up, else 0 (pass 1's IRPUT) */
+#ifdef _OS9
+#define IRGET()     (in->_ptr < in->_end ? (*in->_ptr++ & 0xff) : getc(in))
+static char *olim;
+#define OPUT(c)     (code->_ptr < olim ? (*code->_ptr++ = (c)) : oslow(c))
+#define FASTMASK    (_INIT|_WRITTEN|_ERR|_SCF|_WRITE|_UNBUF)
+
+static
+oslow(c)
+{
+    putc(c,code);
+    olim = (code->_flag & FASTMASK) == (_INIT|_WRITTEN|_WRITE)
+                ? code->_end - 1 : 0;
+}
+#else
+#define IRGET()     getc(in)
+#define OPUT(c)     putc(c,code)
+#endif
 
 static
 get1()
 {
-    return getc(in);
+    return IRGET();
 }
 
+/* 2 bytes, high first, as a signed number: on the 6809 put together
+ * without a shift (a library loop there) */
 static
 get2()
 {
+#ifdef _OS9
+    union { int i; char c[2]; } u;
+
+    u.c[0] = IRGET();
+    u.c[1] = IRGET();
+    return u.i;
+#else
     register int h;
 
     h = getc(in);
     return (short) ((h << 8) | getc(in));
+#endif
+}
+
+/* a number in a tree or symbol: 1, 2 or 3 bytes (ir.h) */
+static
+getv()
+{
+    register int c;
+
+    if ((c = get1()) < 0x80) return c;
+    if (c == 0xff) return get2();
+#ifdef _OS9
+    {
+        union { int i; char c[2]; } u;
+
+        u.c[0] = c - 0x80;
+        u.c[1] = IRGET();
+        return u.i;
+    }
+#else
+    return ((c - 0x80) << 8) | get1();
+#endif
 }
 
 static
 getstr(s)
 register char *s;
 {
-    while (*s++ = getc(in))
+    while (*s++ = IRGET())
         ;
 }
 
 static
 mapl(id)
 {
-    return id ? labmap[id] : 0;
+    return id ? ((unsigned *) bank_ptr(labdir[id / LABCHUNK]))[id % LABCHUNK]
+              : 0;
 }
 
 static
 newlab()
 {
-    if (++nlab >= maxlab) {
-        maxlab = maxlab ? maxlab * 2 : 512;
-        if ((labmap = (unsigned *) realloc(labmap,maxlab * sizeof *labmap))
-                == NULL)
-            fatal(M_OUT_OF_MEMORY);
-    }
-    labmap[nlab] = getlabel();
+    register int c;
+
+    if ((c = ++nlab / LABCHUNK) >= LABDIRS) fatal(M_OUT_OF_MEMORY);
+    if (labdir[c] == 0) labdir[c] = bank_alloc(LABCHUNK * sizeof(unsigned));
+    ((unsigned *) bank_ptr(labdir[c]))[nlab % LABCHUNK] = getlabel();
 }
 
-/* our symbol for pass 1's handle h, with the fields pass 2 uses */
+/* our symbol for pass 1's handle h */
 static SYM
-symfor(h)
+symlook(h)
+{
+    register SYM s;
+
+    for (s = symhash[h & 127]; s; s = SG_HLINK(s))
+        if (SG_DOWN(s) == h) break;
+    return s;
+}
+
+/* OP_SYMDEF: pass 1's handle h and the fields pass 2 uses */
+static
+symdef()
 {
     register SYM s;
     register symrec *p;
     char name[NAMESIZE+1];
-    int type, storage, offset;
+    int h, type, storage, offset;
 
-    type = get2();
-    storage = get2();
-    offset = get2();
+    h = get2() & 0xffff;
+    type = getv();
+    storage = getv();
+    offset = getv();
     getstr(name);
 
-    for (s = symhash[h & 127]; s; s = SG_HLINK(s))
-        if (SG_DOWN(s) == h) break;
-    if (s == 0) {
+    if ((s = symlook(h)) == 0) {
         s = bank_alloc(S_NFIELDS * sizeof(FIELD) + NAMESIZE + 1);
         p = SYMP(s);
         memset(p,0,S_NFIELDS * sizeof(FIELD));
@@ -99,41 +167,45 @@ symfor(h)
         p->hlink = symhash[h & 127];
         symhash[h & 127] = s;
     }
+    /* the label's number first: mapl() maps its chunk, and on the 6809
+     * that moves the window away from the symbol (bank.c) */
+    if (storage == STATIC || storage == STATICD) offset = mapl(offset);
     p = SYMP(s);
     p->type = type;
     p->storage = storage;
-    p->offset = (storage == STATIC || storage == STATICD) ? mapl(offset)
-                                                          : offset;
+    p->offset = offset;
     strcpy(p->name,name);
-    return s;
 }
 
 static expnode *
 gettree()
 {
     register expnode *n;
-    int op, type, size, lno, col, sux, modifier, k;
+    int flags, op, type, size, lno, col, sux, modifier, k;
     expnode *left, *right;
     INTP val;
 
-    if (get1() == 0) return NULL;
-    op = get2();
-    type = get2();
-    size = get2();
-    lno = get2();
-    col = get2();
-    sux = get2();
-    modifier = get2();
+    if ((flags = get1()) == 0) return NULL;
+    op = get1();
+    type = getv();
+    size = (flags & TF_SIZE) ? getv() : 0;
+    lno = (flags & TF_LNO) ? getv() : lineno;
+    col = (flags & TF_COL) ? getv() : -1;
+    sux = (flags & TF_SUX) ? getv() : 0;
+    modifier = (flags & TF_MOD) ? getv() : 0;
     switch (op) {
         case NAME:
-            val = (k = get2() & 0xffff) ? symfor(k) : 0;
+            val = (k = get2() & 0xffff) ? symlook(k) : 0;
             break;
         case LCONST:
             {
                 register long *lp = (long *) grab(sizeof(long));
 
                 *lp = (long) get2() << 16;
-                *lp |= get2() & 0xffff;
+                *lp |= get2() & 0xffffL;   /* not 0xffff: on the 6809
+                                            * that is -1, and a low word
+                                            * of $8000 up spread into the
+                                            * high one */
                 val = (INTP) lp;
             }
             break;
@@ -151,10 +223,10 @@ gettree()
             break;
 #endif
         case STRING:
-            val = mapl(get2());
+            val = mapl((flags & TF_VAL) ? getv() : 0);
             break;
         default:
-            val = get2();
+            val = (flags & TF_VAL) ? getv() : 0;
     }
     left = gettree();
     right = gettree();
@@ -293,8 +365,9 @@ request(op)
             getstr(filename);
             break;
         case OP_LINE:
+            strcpy(lastline,line);
             getstr(line);
-            getstr(lastline);
+            if (get1()) getstr(lastline);
             break;
         case OP_POS:
             lineno = get2();
@@ -352,6 +425,7 @@ request(op)
                 if (n == PP_FATERR) errexit();
             }
             break;
+        case OP_SYMDEF:     symdef(); break;
         case OP_FATAL:
             a = get2();
             fflush(code);
@@ -522,12 +596,12 @@ char **argv;
             fatal(M_CANT_OPEN_INPUT_FILE);
     }
 
-    while ((c = getc(in)) != EOF) {
+    while ((c = IRGET()) != EOF) {
         if (c == IR_LREF) {
             c = get2();
             olbl(mapl(c));
         } else if (c == IR_REQ) request(get1());
-        else putc(c,code);
+        else OPUT(c);
     }
 
     /* pass 1 ended without its last request */
