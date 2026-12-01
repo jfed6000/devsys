@@ -49,7 +49,11 @@ do_label (ZILCH)
     if (*SrcChar == ':')
     {
         ++SrcChar;
-        LblTyp |= CODENT;
+
+        if ( ! LwasmMode)
+        {
+            LblTyp |= CODENT;   /* RMA: "label:" is global; lwasm: a label */
+        }
     }
 
     if (LwasmMode && sec_export (AltLbl))

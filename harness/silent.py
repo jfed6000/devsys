@@ -13,7 +13,8 @@ proof for the native chain (native.py cc builds and runs longret.c).
               errno, 0 for "bad -D value".
   3. wcpp     wcpp out of memory (16 pages, in the model) writes its
               fatal record, and wcc68 then reports it and exits non-zero,
-              so wcc stops. No fix was needed; this keeps it so.
+              so wcc stops. No fix was needed; this keeps it so. Natively
+              that is wcc68p1, the pass that reads wcpp's output (D74).
   4. macros   two was runs in one directory don't share a macro file
               ("rma.tmp"): four at once, three times, each must equal a
               run on its own.
@@ -33,12 +34,18 @@ proof for the native chain (native.py cc builds and runs longret.c).
               a module is written raw without its references, and was
               dropped them, leaving 0 and exit status 0, where lwasm says
               "Undefined symbol". In code, fdb/fcb and an indexed operand.
+  9. export   lwasm's export and extern directives (D76): was took
+              "sym export" for a label at the current address, and made
+              "label:" global. harness/native/export.asm: was's globals
+              must be lwasm's exports (lwobjdump), and exporting a symbol
+              never defined must fail.
 
   python3 harness/silent.py [--keep]
 """
 import argparse
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -152,17 +159,35 @@ def check_undef():
     return p.returncode != 0 and len(named) == 3, f"status {p.returncode}, {len(named)} of 3 named"
 
 
+def check_export():
+    d = os.path.join(WORK, "export")
+    os.makedirs(d)
+    src = os.path.join(HERE, "native", "export.asm")
+    p = run([LAS, "-o=e.r", src], d)
+    dump = run([sys.executable, os.path.join(HERE, "rofdump.py"), "e.r"], d).stdout.decode()
+    ours = set(re.findall(r"^    (\w+) +(?:code|const)", dump, re.M)) - {"__lwsec"}
+    run([lwdiff.DEFAULT_LWASM, "--format=obj", "--output=e.o", src], d)
+    lw = run([os.path.join(os.path.dirname(lwdiff.DEFAULT_LWASM), "lwobjdump"), "e.o"], d)
+    text = lw.stdout.decode().split("Exported symbols")[1:]
+    theirs = set(re.findall(r"^\s+(\w+)=", text[0].split("Incomplete")[0], re.M)) if text else set()
+    open(os.path.join(d, "u.asm"), "w").write(" export nosuch\n section code\n rts\n endsect\n")
+    u = run([LAS, "-o=u.r", "u.asm"], d)
+    ok = p.returncode == 0 and ours and ours == theirs and u.returncode != 0
+    return ok, (f"{len(ours)} globals, lwasm {len(theirs)} exports, "
+                f"{'same' if ours == theirs else 'DIFFERENT'}; undefined export status {u.returncode}")
+
+
 def check_dcpp():
     d = os.path.join(WORK, "wcpp")
     os.makedirs(os.path.join(d, "CMDS"))
     objs = run(["make", "-s", "-f", "GNUmakefile", "print-wcpp"], NATIVE).stdout.decode().split()
     have = [os.path.join(NATIVE, "obj", "wcpp", o + ".r") for o in objs]
     if not objs or not all(os.path.exists(f) for f in have) or \
-            not os.path.exists(os.path.join(NATIVE, "bin", "wcc68")):
+            not os.path.exists(os.path.join(NATIVE, "bin", "wcc68p1")):
         return False, "build native/ first (make -f GNUmakefile there)"
     run([LLINK, "-o=CMDS/dcpp16", "-n=dcpp16", "-M=16", os.path.join(LIB, "cstart.r")] + have +
         ["-l=" + os.path.join(LIB, "sys.l"), "-l=" + os.path.join(LIB, "clib.l")], d)
-    shutil.copy(os.path.join(NATIVE, "bin", "wcc68"), os.path.join(d, "CMDS"))
+    shutil.copy(os.path.join(NATIVE, "bin", "wcc68p1"), os.path.join(d, "CMDS"))
     for f in glob.glob(os.path.join(CINCLUDE, "**", "*"), recursive=True):
         if os.path.isfile(f):
             cr_copy(f, os.path.join(d, "DEFS", os.path.relpath(f, CINCLUDE)))
@@ -172,11 +197,11 @@ def check_dcpp():
     out = os.path.join(d, "src", "lex.i")
     p1 = os9run(d, "src", os.path.join(d, "CMDS/dcpp16"), ["lex.c"], out)
     record = b"out of memory" in open(out, "rb").read() if os.path.exists(out) else False
-    p2 = os9run(d, "src", os.path.join(d, "CMDS/wcc68"), ["lex.i", "-o=lex.a"],
+    p2 = os9run(d, "src", os.path.join(d, "CMDS/wcc68p1"), ["lex.i", "-o=lex.w"],
                 os.path.join(d, "c68"))
     ok = record and p2.returncode != 0
     return ok, (f"wcpp status {p1.returncode} (by design), error record "
-                f"{'written' if record else 'MISSING'}; wcc68 status {p2.returncode}")
+                f"{'written' if record else 'MISSING'}; wcc68p1 status {p2.returncode}")
 
 
 def check_macros():
@@ -216,7 +241,8 @@ def main():
     for name, check in (("longret", check_longret), ("errexit", check_errexit),
                         ("wcpp", check_dcpp), ("macros", check_macros),
                         ("regwidth", check_regwidth), ("unsgn", check_unsgn),
-                        ("cstr", check_cstr), ("undef", check_undef)):
+                        ("cstr", check_cstr), ("undef", check_undef),
+                        ("export", check_export)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

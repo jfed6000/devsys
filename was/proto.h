@@ -115,6 +115,7 @@ void sec_pass(void);
 int do_section(void);
 int do_endsect(void);
 int sec_export(char *name);
+int lw_names(int kind, char *lbl);
 int sec_org(void);
 int sec_rmb(void);
 /* module.c */
@@ -332,6 +333,7 @@ void sec_pass();
 int do_section();
 int do_endsect();
 int sec_export();
+int lw_names();
 int sec_org();
 int sec_rmb();
 /* module.c */

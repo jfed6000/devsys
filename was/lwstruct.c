@@ -26,6 +26,10 @@
  *                                                                  *
  * The types are made in pass 1 and kept (getmem) for pass 2, which *
  * defines the same symbols again with the same values.             *
+ *                                                                  *
+ * st_line also takes lwasm's export, .globl, extern, external and  *
+ * import lines, whose label is not a label (lw_names, lwobj.c):    *
+ * they share its split of the line, as the struct lines do.        *
  * **************************************************************** */
 
 #define NEED_CTYPE
@@ -275,6 +279,19 @@ st_line (ZILCH)
     {
         mult = -2;
     }
+    else if (st_kw (op, "export"))      /* lw_names (lwobj.c) */
+    {
+        mult = -4;
+    }
+    else if (st_kw (op, ".globl"))
+    {
+        mult = -5;
+    }
+    else if (st_kw (op, "extern") || st_kw (op, "external") ||
+             st_kw (op, "import"))
+    {
+        mult = -6;
+    }
     else if ( ! InStruct)
     {
         return -1;
@@ -393,6 +410,13 @@ st_line (ZILCH)
         Adrs_Ptr = &CodeAddrs;
 
         if ( ! st_define (Cur, Cur->st_name, 0, (SYMH) 0))
+        {
+            return 0;
+        }
+    }
+    else if (mult < -3)                 /* export, extern */
+    {
+        if ( ! lw_names (mult, lbl))
         {
             return 0;
         }

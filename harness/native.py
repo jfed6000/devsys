@@ -195,6 +195,9 @@ def suite_las(dsk):
         f.write(f"--pragma={SETTLE_PRAGMAS}\n-o=settle\n")
     put(argf, f"{dsk},T/AS/args", text=True)
     lines += ["chd /dd/T/AS", "was settle.asm --args=args >lst >>err"]
+    # lwasm's export and extern (D76), in an object file
+    put(EXPORT, f"{dsk},T/AS/export.asm", text=True)
+    lines.append("was export.asm -o=export.r >elst >>eerr")
 
     def check():
         bad = 0
@@ -207,6 +210,13 @@ def suite_las(dsk):
                 and open(out, "rb").read() == open(ref, "rb").read()):
             bad += 1
             print(f"  was settle.asm: differs or missing {(os9_text(f'{dsk},T/AS/err') or '').strip()[:200]}")
+        out = os.path.join(WORK, "was", "export.r")
+        subprocess.run([REF, EXPORT, "-o=" + out + ".ref"], env=lwdiff.clean_env(),
+                       capture_output=True)
+        if not (get(f"{dsk},T/AS/export.r", out) and os.path.exists(out + ".ref")
+                and rof_equal(open(out, "rb").read(), open(out + ".ref", "rb").read())):
+            bad += 1
+            print(f"  was export.asm: differs or missing {(os9_text(f'{dsk},T/AS/eerr') or '').strip()[:200]}")
         for t, b in files:
             out = os.path.join(WORK, "was", t, b + ".r")
             os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -217,8 +227,8 @@ def suite_las(dsk):
             bad += 1
             err = os9_text(f"{dsk},T/A{t}/{b}.err") or ""
             print(f"  was {t}/{b}: {'differs' if ok else 'no output'} {err.strip()[:200]}")
-        print(f"was: {len(files) + 1 - bad} of {len(files) + 1} ROF files and settle.asm "
-              f"identical to host was")
+        print(f"was: {len(files) + 2 - bad} of {len(files) + 2} ROF files, settle.asm and "
+              f"export.asm identical to host was")
         return bad == 0
     return lines, check
 
@@ -274,6 +284,7 @@ def lwdiff_order(tool):
 
 HELLO = os.path.join(HERE, "native", "hello.c")
 SETTLE = os.path.join(HERE, "native", "settle.asm")
+EXPORT = os.path.join(HERE, "native", "export.asm")
 SETTLE_PRAGMAS = "pcaspcr,nosymbolcase,condundefzero,undefextern,dollarnotlocal,noforwardrefmax"
 # The cc suite's programs: source, and the line each must print. longret
 # checks long and double results returned in X (step 14, D43); clibtest

@@ -48,8 +48,10 @@ was_MEM		:= 8
 # No stack checks (-s) in these: they don't recurse, and every call into
 # them comes from a checked function. The symbol accessors are was's
 # hottest calls, and the 6-byte check per function is room was needs: the
-# module must stay at most 48,384 bytes (6 blocks ending by $FD00, D37)
-was_NOCHECK	:= symtab bank defsimg module preload findcmd
+# module must stay at most 48,384 bytes (6 blocks ending by $FD00, D37).
+# labels, sizing and macros joined for lwasm's export/extern (D76): none
+# asks more than 32 bytes beyond the check's 64-byte margin
+was_NOCHECK	:= symtab bank defsimg module preload findcmd labels sizing macros
 
 wlink_DIR	:= $(DEVSYS)/wlink
 wlink_OBJS	:= rlink_main globals rl_02 rl_03 misc rl_05 util lwsel bigbuf

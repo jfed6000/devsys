@@ -28,7 +28,8 @@
  * With the export pragma, every non-local label defined inside a   *
  * section is exported (do_label), as lwasm does. Symbols that are  *
  * never defined become external references, which RMA already      *
- * does in a psect (lwasm's undefextern).                           *
+ * does in a psect (lwasm's undefextern). lw_names handles lwasm's  *
+ * export (.globl) and extern (external, import) directives.        *
  * **************************************************************** */
 
 #define NEED_CTYPE
@@ -457,4 +458,82 @@ sec_rmb (ZILCH)
     }
 
     return 1;
+}
+
+/* ******************************************************************** *
+ * lw_names() - lwasm's "export" (kind -4), ".globl" (-5) and "extern", *
+ *          "external", "import" (-6), outside a module, for st_line    *
+ *          (lwstruct.c), which has split the line: "sym export" (the   *
+ *          label is the symbol, not defined here; the operand is       *
+ *          ignored) or "export a,b,...". Export sets the global bit a  *
+ *          ':' label gets in RMA (CODENT), before or after the         *
+ *          definition; pass 2 reports one never defined. Extern only   *
+ *          names: an undefined symbol is already external.             *
+ * ******************************************************************** */
+
+int
+#ifdef __STDC__
+lw_names (int kind, char *lbl)
+#else
+lw_names (kind, lbl)
+     int kind;
+     char *lbl;
+#endif
+{
+    char name[SYMLEN];
+    register SYMH s;
+    char *p;
+    int m;
+
+    if (InModule || (Label && ((kind == -5) || ! *lbl)))
+    {
+        return e_report (InModule ? "not in a module" : "bad label");
+    }
+
+    for (;;)
+    {
+        if (Label)
+        {
+            p = lbl;
+        }
+        else if (MovLbl (p = name) == 0)
+        {
+            return e_report ("symbol name expected");
+        }
+
+        if (kind != -6)
+        {
+            s = sym_find (p);
+
+            if (PASS1)
+            {
+                if ( ! s)
+                {
+                    s = sym_add (p);
+                }
+
+                if ( ! ((m = sym_msk (s)) & CODENT))
+                {
+                    sym_setmsk (s, m |= CODENT);
+
+                    if ((m & 0xc6) == (RELATIVE | CODENT | DIRENT))
+                    {
+                        ++GlobCnt;      /* as do_label counts a global */
+                    }
+                }
+            }
+            else if ( ! s || ! (sym_msk (s) & RELATIVE))
+            {
+                e_report ("exported symbol not defined");
+            }
+        }
+
+        if (Label || (*SrcChar != ','))
+        {
+            return 1;
+        }
+
+        ++SrcChar;
+        SkipSpac ();
+    }
 }

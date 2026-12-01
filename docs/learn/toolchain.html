@@ -379,11 +379,13 @@ main: ...
 <tr><td>Variables go here</td><td><code>section bss</code></td><td><code>vsect</code></td></tr>
 <tr><td>Program starts here</td><td>label named <code>__start</code></td><td>last field of the <code>psect</code> line</td></tr>
 <tr><td>Other files may use this name</td><td><code>export</code></td><td><code>label:</code> (trailing colon)</td></tr>
+<tr><td>This name comes from another file</td><td><code>extern</code> (or <code>external</code>, <code>import</code>)</td><td>nothing: any name not defined in the <code>psect</code></td></tr>
 <tr><td>Object file</td><td><code>.o</code> (LWOBJ)</td><td><code>.r</code> (ROF)</td></tr>
 <tr><td>Library</td><td><code>.a</code> (lwar)</td><td><code>.l</code></td></tr>
 <tr><td>Linker</td><td><code>lwlink</code></td><td><code>rlink</code></td></tr>
 </tbody></table></div>
 <p>The two binary formats can't be mixed: lwlink can't read ROF and rlink can't read LWOBJ.</p>
+<p class="why"><code>was</code> reads both vocabularies and always writes ROF. In an lwasm-style file it takes <code>export</code> in either of its forms, <code>_putc export</code> (the label names the symbol) or <code>export _putc,_puts</code>, and <code>extern</code> just lists names it would have treated as external anyway. One trap goes the other way: in lwasm a trailing colon is only punctuation, so <code>loop:</code> stays private, while in RMA source the same colon would export it. Until December 2026 <code>was</code> gave the colon its RMA meaning everywhere, which is why c3's <code>putstr.s</code> came out exporting its loop labels <code>psl</code> and <code>psd</code> (DESIGN.md D76).</p>
 
 <h3>Which one is better?</h3>
 <p>Neither. They suit different jobs.</p>
