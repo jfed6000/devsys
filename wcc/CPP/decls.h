@@ -59,6 +59,7 @@ extern int scan();
 extern char *setfile();
 extern int setline();
 extern int skipsp();
+extern int stamp();
 extern int supergch();
 extern char *sysdrive();
 extern int unstack();

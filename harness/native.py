@@ -298,7 +298,11 @@ CC_PROGS = [("hello", HELLO, "hello from wcc on the F256: 45"),
             ("regwidth", os.path.join(HERE, "native", "regwidth.c"), "regwidth: all right"),
             ("unsgn", os.path.join(HERE, "native", "unsgn.c"), "unsgn: all right"),
             ("proto", os.path.join(HERE, "native", "proto.c"), "proto: all right"),
-            ("c89", os.path.join(HERE, "native", "c89.c"), "c89: all right")]
+            ("c89", os.path.join(HERE, "native", "c89.c"), "c89: all right"),
+            ("datetime", os.path.join(HERE, "native", "datetime.c"), "datetime: all right")]
+# programs whose bytes depend on when they are compiled (__DATE__): only
+# what they print is checked
+CC_DATED = ("datetime",)
 
 
 def suite_cc(dsk):
@@ -324,7 +328,8 @@ def suite_cc(dsk):
             out = os.path.join(WORK, "cc", name)
             os.makedirs(os.path.dirname(out), exist_ok=True)
             ok = get(f"{dsk},CMDS/{name}", out)
-            same = ok and open(out, "rb").read() == open(ref, "rb").read()
+            same = ok and (name in CC_DATED
+                           or open(out, "rb").read() == open(ref, "rb").read())
             printed = (os9_text(f"{dsk},T/C/{name}.run") or "").strip()
             print(f"  {name} printed: " + (printed or "(nothing)"))
             same = same and printed == want

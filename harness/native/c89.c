@@ -1,8 +1,8 @@
 /* c89.c - C89 features in wcc68 other than prototypes (docs/DESIGN.md
- * D78, D79, step 34 stage 2): constant suffixes (u, l in either order,
- * f), '\a', const and volatile, enum, void (D80). Each test fails if wcc68 reads
- * the source the K&R way: -1 < 10U is false in C89 (an unsigned
- * compare), 40000U is an unsigned int, not a long. */
+ * D78-D81, step 34 stage 2): constant suffixes (u, l in either order,
+ * f), '\a', const and volatile, enum, void, *"abc". Each test fails if
+ * wcc68 reads the source the K&R way: -1 < 10U is false in C89 (an
+ * unsigned compare), 40000U is an unsigned int, not a long. */
 
 #include <stdio.h>
 
@@ -60,6 +60,7 @@ main ()
     (void) shade(RED);
     if (x != 4 || pick(1, vp, cp) != vp || sizeof(void *) != 2)
         { printf ("void wrong\n"); ++bad; }
+    if (*"abc" != 'a' || "abc"[0] != 'a') { printf ("*\"abc\" wrong\n"); ++bad; }
     if (bad)
         printf ("c89: %d wrong\n", bad);
     else

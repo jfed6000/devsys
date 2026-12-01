@@ -897,6 +897,8 @@ register expnode *node;
                 node->modifier = lhs->modifier;
 fix:            node->val.sp = lhs->val.sp;
                 break;
+            case STRING:    /* *"abc", "abc"[0]: devsys (step 34), was
+                             * "compiler error - indirection" */
             case DREG:
                 gen(LOAD,XREG,NODE,lhs);
 #ifdef REGCONTS

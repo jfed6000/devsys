@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <time.h>
 
 extern int iftop;
 #if defined(OSK) || defined(unix) || defined(vms)
@@ -95,6 +96,9 @@ char **argv;
 
 	/* the current filename macro */
 	(macfile = addmac("__FILE__",""))->macdef->md_elem = mfilename;
+
+	/* C89's date and time of the compile (step 34) */
+	stamp();
 
 	/* process the arguments */
 	while (--argc > 0) {
@@ -318,3 +322,37 @@ sysdrive()
 	return DEFNAME;
 }
 #endif
+
+
+/* __DATE__ ("Mmm dd yyyy", the day space-padded) and __TIME__
+ * ("hh:mm:ss"), C89's (step 34). On Linux with SOURCE_DATE_EPOCH set
+ * (reproducible-builds.org) that time in UTC, as was does, so a build
+ * gives the same bytes every time; otherwise the local time. */
+stamp()
+{
+	static char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+	char date[32], tim[32];
+	register struct tm *tm;
+#ifdef __STDC__
+	char *e = getenv("SOURCE_DATE_EPOCH");
+	time_t t;
+
+	if (e && *e) {
+		t = (time_t) strtol(e, NULL, 10);
+		tm = gmtime(&t);
+	} else {
+		t = time(0);
+		tm = localtime(&t);
+	}
+#else
+	long t = time(0);
+
+	tm = localtime(&t);
+#endif
+	sprintf(date, "\"%.3s %2d %d\"", months + 3 * tm->tm_mon,
+		tm->tm_mday, tm->tm_year + 1900);
+	sprintf(tim, "\"%02d:%02d:%02d\"", tm->tm_hour, tm->tm_min,
+		tm->tm_sec);
+	addmac("__DATE__", date);
+	addmac("__TIME__", tim);
+}

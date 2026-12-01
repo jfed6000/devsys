@@ -49,6 +49,8 @@ proof for the native chain (native.py cc builds and runs longret.c).
  12. voiderr  C89's void rules (D80): harness/native/voiderr.c must get
               an error on each line marked "error" and no other, and
               none at all with -k (K&R: void is an int).
+ 13. datetime wcpp's __DATE__ and __TIME__ (D81): harness/native/
+              datetime.c, built and run like longret.
 
   python3 harness/silent.py [--keep]
 """
@@ -151,6 +153,10 @@ def check_voiderr():
             rb":(\d+): \*\*\*", r.stdout + r.stderr))))
     ok = got[0] == want and got[1] == []
     return ok, f"errors on lines {got[0]} (want {want}); with -k {got[1]}"
+
+
+def check_datetime():
+    return build_and_run("datetime")
 
 
 def check_errexit():
@@ -277,7 +283,8 @@ def main():
                         ("regwidth", check_regwidth), ("unsgn", check_unsgn),
                         ("cstr", check_cstr), ("undef", check_undef),
                         ("export", check_export), ("proto", check_proto),
-                        ("c89", check_c89), ("voiderr", check_voiderr)):
+                        ("c89", check_c89), ("voiderr", check_voiderr),
+                        ("datetime", check_datetime)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")
