@@ -14,6 +14,7 @@
 #include <errno.h>
 
 #include "cj.h"
+#include "ir.h"
 
 #define GBLB ':'    /* global asm declarator */
 #define LCLB ' '    /* local asm declarator */
@@ -34,7 +35,7 @@ epilogue()
 locstat(l,size,area)
 {
      vsect(area);
-     olbl(l);
+     IR_DOLBL(l);
      fprintf(code," rmb %d\n",size);
      endsect();
 }

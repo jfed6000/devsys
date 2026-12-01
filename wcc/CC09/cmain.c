@@ -6,6 +6,7 @@
 
 #define MAIN
 #include "cj.h"
+#include "ir.h"
 #include <signal.h>
 
 
@@ -108,7 +109,7 @@ char **argv;
         while(sym!=EOF)
                 extdef();          /* go do it!!! */
 
-        epilogue();
+        IR_EPILOGUE();
 
         if(ferror(code))
                 fatal(M_ERROR_WRITING_ASSEMBLY);

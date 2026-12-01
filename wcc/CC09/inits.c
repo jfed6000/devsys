@@ -7,6 +7,7 @@
 */
 
 #include "cj.h"
+#include "ir.h"
 static ilist();
 static defobject();
 static datdef();
@@ -44,7 +45,7 @@ register SYM ptr;
             nlabel(p,0);        /* local to file */
         }
     } else {
-        olbl(SG_OFFSET(ptr));  /* function local */
+        IR_DOLBL(SG_OFFSET(ptr));  /* function local */
         nl();
     }
 
@@ -209,9 +210,7 @@ err:
             case DIRECT:
             case EXTERND:
                 defword();
-                datflag = 1;
-                deref(NODE,p2,addon);
-                datflag = 0;
+                IR_DATAREF(p2,addon);
                 nl();
         }
     else switch (p->op) {
@@ -231,7 +230,7 @@ err:
                 break;
             case STRING:
                 defword();
-                label(p->val.num);
+                IR_DLABEL(p->val.num);
                 break;
             default:
                 done = 0;

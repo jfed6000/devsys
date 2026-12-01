@@ -8,6 +8,7 @@
 */
 
 #include "cj.h"
+#include "ir.h"
 #define  MPOINT 1
 
 #ifdef USE_YREG
@@ -266,7 +267,7 @@ blkdef()
                 break;
             case STATICD:
             case STATIC:
-                SP_OFFSET(ptr,getlabel());
+                SP_OFFSET(ptr,IR_NEWLAB());
         }
 
         if (sym == ASSIGN) {
@@ -363,7 +364,7 @@ SYM fptr;
 #endif
 
     blklev = 1;
-    callflag = reguse = stlev = maxpush = sp = 0;
+    IR_FUNCINIT(reguse,stlev);
 
     while (sym != LBRACE) argdef();
 
@@ -371,7 +372,7 @@ SYM fptr;
 
 #ifdef PROF
     /* make the profiler function name string */
-    if (pflag) profname(cp,prlab=getlabel());
+    if (pflag) IR_PROFNAME(cp,prlab=IR_NEWLAB());
 #endif
 
     paramlev = 0;
@@ -391,9 +392,9 @@ SYM fptr;
 # endif
                 /* generate register save & stack checking */
 # ifdef PROF
-                startfunc(cp,(sclass != STATIC),0,prlab);
+                IR_STARTFUNC(cp,(sclass != STATIC),0,prlab);
 # else
-                startfunc(cp,(sclass != STATIC),0);
+                IR_STARTFUNC(cp,(sclass != STATIC),0);
 # endif
                 break;
             default:
@@ -403,18 +404,18 @@ SYM fptr;
                     case YREG:
 #endif
 # ifdef PROF
-                        startfunc(cp,(sclass != STATIC),SG_STORAGE(p1),prlab);
+                        IR_STARTFUNC(cp,(sclass != STATIC),SG_STORAGE(p1),prlab);
 # else
-                        startfunc(cp,(sclass != STATIC),SG_STORAGE(p1));
+                        IR_STARTFUNC(cp,(sclass != STATIC),SG_STORAGE(p1));
 # endif
                         break;
                     case ARG:
                         SP_STORAGE(p1,AUTO);
                     case AUTO:
 # ifdef PROF
-                        startfunc(cp,(sclass != STATIC),DREG,prlab);
+                        IR_STARTFUNC(cp,(sclass != STATIC),DREG,prlab);
 # else
-                        startfunc(cp,(sclass != STATIC),DREG);
+                        IR_STARTFUNC(cp,(sclass != STATIC),DREG);
 # endif
                         SP_OFFSET(p1,(paramlev -= 2));
                         if (SG_TYPE(p1) == CHAR || SG_TYPE(p1) == UCHAR)
@@ -427,20 +428,20 @@ SYM fptr;
         }
     } else {
 # ifdef PROF
-        startfunc(cp,(sclass != STATIC),prlab);
+        IR_STARTFUNC(cp,(sclass != STATIC),prlab);
 # else
-        startfunc(cp,(sclass != STATIC));
+        IR_STARTFUNC(cp,(sclass != STATIC));
 # endif
     }
 #else   /* !REGPARMS */
 # ifdef PROF
-    startfunc(cp,(sclass != STATIC),prlab);
+    IR_STARTFUNC(cp,(sclass != STATIC),prlab);
 # else
-    startfunc(cp,(sclass != STATIC));
+    IR_STARTFUNC(cp,(sclass != STATIC));
 # endif
 #endif
 
-    stlev = sp = paramlev;
+    IR_STLEVSP(stlev,paramlev);
     offset = 2 + (MAXREG * 2);
     while (p1) {
         int size;
@@ -471,7 +472,7 @@ SYM fptr;
 #ifdef USE_YREG
             case YREG:
 #endif
-                gen(stemp,offset-sp);
+                IR_REGPARM(stemp,offset);
                 break;
             case ARG:
                 p->storage = AUTO;
@@ -483,17 +484,16 @@ SYM fptr;
     arglist = 0;
 
 #ifdef REGCONTS
-    clrconts();         /* clear register contents */
+    IR_CLRCONTS();         /* clear register contents */
 #endif
     block(-paramlev);
 
     clear(&p2);
     clear(&labelist);
-    if (lastst != RETURN) gen(RETURN,0,0);
-    lastst = 0;
+    IR_FUNCRET();
 
     /* generate stack reservation */
-    endfunc();
+    IR_ENDFUNC();
 
     blklev = 0;
     if (sym == EOF) error(M_FUNCTION_UNFINISHED);
@@ -516,15 +516,14 @@ int stkadj;
     savlev = stlev + stkadj;
 
     while (issclass() || istype()) blkdef();
-    if (maxpush > stlev) maxpush = stlev;
-    sp = modstk(stlev);
+    IR_BLOCKSTART(stlev);
 
     while (initlist) {
         i = initlist;
         p = i->initp;
         p = newnode(NAME,0,0,i->initname,p->lno,p->pnt);
         p = newnode(ASSIGN,p,i->initp,0,p->lno,p->pnt);
-        reltree(tranexp(optim(p)));
+        reltree(IR_EXPR(optim(p)));
         i = i->initnext;
         initlist->initnext = initfree;
         initfree = initlist;
@@ -534,7 +533,7 @@ int stkadj;
     while (sym != RBRACE && sym != EOF) statement();
 
 #ifdef REGCONTS
-    if (vlist) clrconts();
+    if (vlist) IR_CLRCONTS();
 #endif
      clear(&vlist);
      vlist = varlist;
@@ -545,7 +544,7 @@ int stkadj;
           sp=modstk(savlev);
      else sp=savlev;
 */
-     sp = (lastst != RETURN) ? modstk(savlev) : savlev;
+     IR_BLOCKEND(savlev);
 }
 
 

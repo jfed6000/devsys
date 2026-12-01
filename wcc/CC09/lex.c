@@ -15,6 +15,7 @@
  *************************************************/
 
 #include "cj.h"
+#include "ir.h"
 
 static DBLETYPE normaliz();
 
@@ -675,7 +676,7 @@ qstr()
                 putc('l',sfile);
                 putw(symval = getlabel(),sfile);
 #else
-                fprintf(sfile,"%c%d",UNIQUE,symval = getlabel());
+                fprintf(sfile,"%c%d",UNIQUE,symval = IR_NEWLAB());
 #endif
         }
         getch();
