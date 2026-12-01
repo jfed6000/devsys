@@ -1,8 +1,9 @@
 /* c89.c - C89 features in wcc68 other than prototypes (docs/DESIGN.md
- * D78-D81, step 34 stage 2): constant suffixes (u, l in either order,
- * f), '\a', const and volatile, enum, void, *"abc". Each test fails if
- * wcc68 reads the source the K&R way: -1 < 10U is false in C89 (an
- * unsigned compare), 40000U is an unsigned int, not a long. */
+ * D78-D81, D84, step 34 stages 2 and 4): constant suffixes (u, l in
+ * either order, f), '\a', const and volatile, enum, void, *"abc",
+ * value-preserving promotion. Each test fails if wcc68 reads the source
+ * the K&R way: -1 < 10U is false in C89 (an unsigned compare), 40000U is
+ * an unsigned int, not a long, an unsigned char is an int in arithmetic. */
 
 #include <stdio.h>
 
@@ -61,6 +62,14 @@ main ()
     if (x != 4 || pick(1, vp, cp) != vp || sizeof(void *) != 2)
         { printf ("void wrong\n"); ++bad; }
     if (*"abc" != 'a' || "abc"[0] != 'a') { printf ("*\"abc\" wrong\n"); ++bad; }
+    {
+        unsigned char uc = 200;     /* an int in arithmetic (C89) */
+
+        if (!((uc - 201) < 0) || uc / -2 != -100 || !(-uc < 0)
+                || (uc >> 1) != 100 || (uc - 300) / 2 != -50
+                || uc / 2 != 100 || uc / 4 != 50 || (uc >> 3) != 25)
+            { printf ("promotion wrong\n"); ++bad; }
+    }
     if (bad)
         printf ("c89: %d wrong\n", bad);
     else

@@ -313,6 +313,11 @@ expnode *node;
             if (rhs->op == CONST) {
                 s = rhs->val.num;
 doshift:        if ((unsigned)s <= 4) {
+                    /* an unsigned char made an int (C89's promotion,
+                     * step 34): zero-extended, so a byte's shift must be
+                     * lsrb; K&R typed it unsigned, so it came as USHR */
+                    int fromuc = (lhs->op == UTOI);
+
                     /* bytes of code in-line <= setting up for
                      * call of library routine
                      */
@@ -324,7 +329,8 @@ doshift:        if ((unsigned)s <= 4) {
                                 gen(IDOUBLE);
                                 break;
                             case SHR:
-                                gen ((lhs->size == 1) ? CHALVE : HALVE);
+                                gen ((lhs->size == 1) ? (fromuc ? UCHALVE
+                                                        : CHALVE) : HALVE);
                                 break;
                             case USHR:
                                 gen ((lhs->size == 1) ? UCHALVE : UHALVE);

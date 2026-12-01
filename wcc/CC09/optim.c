@@ -527,7 +527,7 @@ strcommon:
             chkstrct(lhs);
             switch (lhs->type) {
                 case CHAR: cvt(lhs,INT); break;
-                case UCHAR: cvt(lhs,UNSIGN); break;
+                case UCHAR: cvt(lhs,kflag ? UNSIGN : INT); break;
 #ifdef  DOFLOATS
                 case FLOAT: cvt(lhs,DOUBLE); break;
 #endif
@@ -716,8 +716,8 @@ do_cht:
                             node->left = lhs->left;
                             release(lhs);
                             lhs = node->left;
-                            if (t == UCHAR) t = UNSIGN;
-                            else t = INT;
+                            if (t == UCHAR && kflag) t = UNSIGN;
+                            else t = INT;   /* C89: as usual() */
                         }
                         if (node->op == op + (PLUS - ASSPLUS)) node->op = op;
                 }
@@ -798,7 +798,11 @@ register expnode *node;
     chkdecl(node);
     switch (t = node->type) {
         case CHAR:  cvt(node,t = INT); break;
-        case UCHAR: cvt(node,t = UNSIGN); break;
+        /* C89 (step 34, stage 4): an unsigned char becomes an int, which
+         * holds all its values ("value preserving"); K&R (-k) kept it
+         * unsigned ("unsigned preserving"). The bits are the same, the
+         * type decides signed or unsigned compares, divisions, shifts */
+        case UCHAR: cvt(node,t = kflag ? UNSIGN : INT); break;
 #ifdef  DOFLOATS
         case FLOAT: cvt(node,t = DOUBLE); break;
         case DOUBLE:
