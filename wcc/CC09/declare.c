@@ -88,14 +88,15 @@ extdef()
                                                         : EXTDEF) : sclass;
 
         if (SG_TYPE(ptr) != UNDECL) {
-            if (check_same(ptr,temp,eptr)) ;
+            if (check_same(ptr,temp,eptr,tdp)) ;
             else if (tsc != EXTERN) {
                 p = SYMP(ptr);
                 if (p->storage != EXTERN && p->storage != EXTERND)
                     multidef();
                 else {
                     p->storage = tsc;
-                    p->dims = tdp;
+                    if (isftn(temp)) tdp = p->dims;   /* check_same chose */
+                    else p->dims = tdp;
                     p->x = eptr;
                     goto onlist;
                 }
@@ -244,7 +245,7 @@ blkdef()
                 p->blklev = 0;
                 p->x = eptr;
                 sizeup(ptr,tdp,size);
-            } else check_same(ptr,temp,eptr);
+            } else check_same(ptr,temp,eptr,tdp);
             goto next;
         }
         stemp = chkreg(sclass,temp);
@@ -308,18 +309,50 @@ next:
 }
 
 
-check_same(ptr,type,eptr)
+check_same(ptr,type,eptr,dims)
 register SYM ptr;
 register int type;
 register CELL eptr;
+CELL dims;
 {
      register symrec *p = SYMP(ptr);
+     CELL old, new;
 
      if (p->type != type || (type == STRUCT && p->x != eptr)) {
           error(M_DECLARATION_MISMATCH);
           return TRUE;
      }
+     /* a function declared again (step 34, C89): two prototypes must
+      * agree; a prototype is kept when a later declaration has none, and
+      * taken when an earlier one had none */
+     if (isftn(type)) {
+          old = SG_DIMS(ptr);
+          old = old ? car(old) : 0;
+          new = dims ? car(dims) : 0;
+          if (old && new && !protoeq(old,new)) {
+               error(M_DECLARATION_MISMATCH);
+               return TRUE;
+          }
+          if (new && !old) SP_DIMS(ptr,dims);
+     }
      return FALSE;
+}
+
+
+/* two prototypes' header cells: the same parameter types and "..." */
+protoeq(a,b)
+CELL a, b;
+{
+     register CELL x, y;
+     SYM s, t;
+
+     if (cdr(a) != cdr(b)) return FALSE;
+     for (x = car(a), y = car(b); x && y; x = cdr(x), y = cdr(y)) {
+          s = car(x);
+          t = car(y);
+          if (SG_TYPE(s) != SG_TYPE(t)) return FALSE;
+     }
+     return x == y;
 }
 
 
@@ -944,23 +977,28 @@ next:
 }
 
 
-/* A declarator's dimension list holds a cell for each of its own array
- * levels, outermost first, then the list it was given for the base type
- * (a typedef's). devsys: the cells used to be appended to the base list,
- * in its last cell: "typedef int T[5]; T x[3];" gave x [5,3], so x[1]
- * was 6 bytes on, not 10, and T itself became [5,3]. Now the declarator
- * builds its own list (decl1, inner declarator first) and links the base
- * list after it, unchanged. */
+/* A declarator's levels come first, outermost first, then the base
+ * type's (a typedef's): in the type word and in the dimension list (a
+ * cell for each array or function level). devsys (step 34), two fixes:
+ * the declarator's levels were shifted in *inside* the typedef's, so
+ * "typedef char *STR; STR list[10];" was a pointer to an array (2 bytes,
+ * and list[3] read through it); and its cells were appended to the base
+ * list, in that list's last cell: "typedef int T[5]; T x[3];" put x[1]
+ * 6 bytes on, not 10, and changed T. Now decl1 builds the declarator's
+ * levels on the basic type and its own list (inner declarator first),
+ * and the base type's levels and list follow, unchanged. */
 declarator(ptr,dptr,bastype)
 SYM *ptr;
 CELL *dptr;
 {
     register CELL base, c;
-    int t;
+    int t, x, sh;
 
     base = *dptr;
     *dptr = 0;
-    t = decl1(ptr,dptr,bastype);
+    t = decl1(ptr,dptr,btype(bastype));
+    for (x = t, sh = 0; x & XTYPE; x >>= 2) sh += 2;
+    t += (bastype & ~BASICT) << sh;
     if ((c = *dptr) == 0) *dptr = base;
     else if (base) {
         while (cdr(c)) c = cdr(c);

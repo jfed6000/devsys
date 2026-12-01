@@ -52,6 +52,9 @@ register expnode *tree;
             tptr = lhs->left;
             tptr->type = tree->type;
             tptr->size = tree->size;
+            tptr->dimptr = tree->dimptr;    /* devsys (step 34): it kept its
+                                             * own, and (*tab[1])(x) lost
+                                             * the prototype */
             release(tree);
             release(lhs);
             tree=tptr;
@@ -442,7 +445,11 @@ strcommon:
                 release (lhs);
                 t = decref(eptr->type);
             } else if (isftn(t)) t = decref(t);
-            else if (t == UNDECL) {
+            else if (isptr(t) && isftn(decref(t))) {
+                /* fp(x) for (*fp)(x) (step 34, C89): the same tree */
+                node->left = lhs = chtype(newnode(STAR,lhs,0,0,lhs->lno,lhs->pnt));
+                t = decref(lhs->type);
+            } else if (t == UNDECL) {
                 rp = SYMP(sptr = lhs->val.sp);
                 rp->type = INT | FUNCTION;
                 rp->size = INTSIZE;
@@ -1038,15 +1045,14 @@ CELL h;
             case FLOAT: pt = DOUBLE; break;
 #endif
         }
+        /* as an assignment to the parameter: a pointer and a number
+         * other than an integer don't mix; otherwise converted, a long
+         * to a pointer by its low word, as "p = l" does */
         e = a->left;
-        if (isptr(pt) || isptr(e->type) || pt == e->type) continue;
-        switch (pt) {
-            case INT: case UNSIGN: case LONG: case ULONG:
-#ifdef DOFLOATS
-            case DOUBLE:
-#endif
-                cvt(e,pt);
-        }
+        if ((isptr(pt) && !isptr(e->type) && !isint(e->type))
+                || (isptr(e->type) && !isptr(pt) && !isint(pt)))
+            terror(e,M_TYPE_MISMATCH);
+        else if (pt != e->type) cvt(e,pt);
     }
 }
 

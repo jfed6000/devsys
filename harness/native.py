@@ -290,12 +290,14 @@ SETTLE_PRAGMAS = "pcaspcr,nosymbolcase,condundefzero,undefextern,dollarnotlocal,
 # checks long and double results returned in X (step 14, D43); clibtest
 # what step 18 fixed in the C library and in wcc68's constants (D52);
 # regwidth that wcc68's register tracking keeps char and int apart (D53);
-# unsgn that an unsigned comparison with 0 tests no stale carry (D59)
+# unsgn that an unsigned comparison with 0 tests no stale carry (D59);
+# proto C89 prototypes (D77)
 CC_PROGS = [("hello", HELLO, "hello from wcc on the F256: 45"),
             ("longret", os.path.join(HERE, "native", "longret.c"), "longret: all right"),
             ("clibtest", os.path.join(HERE, "native", "clibtest.c"), "clibtest: all right"),
             ("regwidth", os.path.join(HERE, "native", "regwidth.c"), "regwidth: all right"),
-            ("unsgn", os.path.join(HERE, "native", "unsgn.c"), "unsgn: all right")]
+            ("unsgn", os.path.join(HERE, "native", "unsgn.c"), "unsgn: all right"),
+            ("proto", os.path.join(HERE, "native", "proto.c"), "proto: all right")]
 
 
 def suite_cc(dsk):

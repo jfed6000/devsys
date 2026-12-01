@@ -169,6 +169,7 @@ extern int preinit();
 extern expnode *primary();
 extern int profname();
 extern int protoargs();
+extern int protoeq();
 extern int prtree();
 extern int pstr();
 extern int ptree();

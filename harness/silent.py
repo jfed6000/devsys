@@ -39,6 +39,10 @@ proof for the native chain (native.py cc builds and runs longret.c).
               "label:" global. harness/native/export.asm: was's globals
               must be lwasm's exports (lwobjdump), and exporting a symbol
               never defined must fail.
+ 10. proto    C89 prototypes in wcc68 (D77): arguments converted to their
+              parameters' types, "...", (void), fp(x), prototypes in
+              typedefs and arrays of function pointers, a typedef'd array
+              indexed. harness/native/proto.c, built and run like longret.
 
   python3 harness/silent.py [--keep]
 """
@@ -117,6 +121,10 @@ def check_regwidth():
 
 def check_unsgn():
     return build_and_run("unsgn")
+
+
+def check_proto():
+    return build_and_run("proto")
 
 
 def check_errexit():
@@ -242,7 +250,7 @@ def main():
                         ("wcpp", check_dcpp), ("macros", check_macros),
                         ("regwidth", check_regwidth), ("unsgn", check_unsgn),
                         ("cstr", check_cstr), ("undef", check_undef),
-                        ("export", check_export)):
+                        ("export", check_export), ("proto", check_proto)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")
