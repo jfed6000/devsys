@@ -264,6 +264,7 @@ symrec *symp();
 #define SYMP(s)           ((symrec *) bank_ptr(s))
 #endif
 char *bank_ptr();
+int bank_ok();
 
 SYM lookup(), symanon();
 CELL cons();
@@ -662,6 +663,14 @@ global char line[LINESIZE],     /* input line buffer */
 extern  char    strname[];      /* string file name */
 
 /*  label state structure  */
+#ifdef WPASS1
+/* pass 1 of the split wcc68: the object lives in pass 2 (ir.h); pass 1
+ * keeps its id, and the label id it last gave it, which it reads back */
+typedef struct {
+    int     labid,
+            labnum;
+} labstruc;
+#else
 typedef struct {
     int     labnum,
             labsp;
@@ -670,6 +679,7 @@ typedef struct {
             *labxreg;
 #endif
 } labstruc;
+#endif
 
 
 #include "msgs.h"

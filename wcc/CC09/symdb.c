@@ -120,6 +120,7 @@ SYM s;
     return strcpy(name,SYMP(s)->name);
 }
 
+#ifndef WPASS2	/* pass 2 of the split wcc68 keeps its own (ir2.c) */
 SYM
 lookup(name)
 char name[];
@@ -164,6 +165,7 @@ char name[];
 
     return s;
 }
+#endif
 
 SYM
 symanon()

@@ -142,6 +142,21 @@ def defs_files():
     return files + [os.path.join(N9, "recipes/wildbits/l2/defsfile")]
 
 
+def local_uses(src):
+    """The files a command source uses from its own directory (main's
+    level1/cmds/attr.asm: "use rbfguard.asm", 2026-11-13), which go beside
+    it in /dd/DEVSYS/G. defsfile is the card's own (-i=, the recipe's), so
+    level1/cmds/defsfile is left out."""
+    d = os.path.dirname(src)
+    names = []
+    for line in open(src, errors="replace"):
+        f = line.split()
+        if (len(f) >= 2 and f[0].lower() == "use" and f[1] != "defsfile"
+                and os.path.isfile(os.path.join(d, f[1]))):
+            names.append(os.path.join(d, f[1]))
+    return names
+
+
 def cmd_jobs(n):
     """The 8 commands selftest assembles, from main's level1/cmds."""
     want = {j["id"]: j for j in n["jobs"] if j["format"] == "os9"
@@ -184,7 +199,8 @@ def host_layout(n, root):
     for name, path in n["libs"]:
         shutil.copyfile(path, os.path.join(root, "LIB", name + ".l"))
     for j in cmd_jobs(n):
-        shutil.copyfile(j["source"], os.path.join(root, D, "G", os.path.basename(j["source"])))
+        for f in [j["source"]] + local_uses(j["source"]):
+            shutil.copyfile(f, os.path.join(root, D, "G", os.path.basename(f)))
     shutil.copyfile(os.path.join(INSTALL, "examples", "hello.asm"),
                     os.path.join(root, D, "EX", "hello.asm"))
     shutil.copyfile(obj_job(n)["source"], os.path.join(root, D, "EX", OBJPROG + ".as"))
@@ -232,7 +248,8 @@ def build(image, out, platform, extra=()):
         put(f, f"{out},{D}/{name}", text=native.is_text(f))
     cmds = cmd_jobs(n)
     for j in cmds:
-        put(j["source"], f"{out},{D}/G/{os.path.basename(j['source'])}", text=True)
+        for f in [j["source"]] + local_uses(j["source"]):
+            put(f, f"{out},{D}/G/{os.path.basename(f)}", text=True)
 
     r, ex = f"/dd/{D}/R", f"/dd/{D}/EX"
     mod, obj = "--args=/dd/SYS/n9mod.opt", "--args=/dd/SYS/n9obj.opt"

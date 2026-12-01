@@ -289,11 +289,16 @@ expnode *node;
             t = rp->type;
             dptr = rp->dims;
             if (btype(t) == USTRUCT) {
-                /* an incomplete struct's size field holds its tag */
+                /* an incomplete struct's size field holds its tag; after
+                 * an error with its size (reported) it may hold anything,
+                 * and reading that crashed the Linux wcc68 (devsys,
+                 * step 34) */
                 register SYM p = SG_SIZE(sptr);
-                t = modtype(t,SG_TYPE(p));
-                SP_TYPE(sptr,t);
-                sizeup(sptr,dptr,SG_SIZE(p));
+                if (bank_ok(p) && SG_STORAGE(p) == STRTAG) {
+                    t = modtype(t,SG_TYPE(p));
+                    SP_TYPE(sptr,t);
+                    sizeup(sptr,dptr,SG_SIZE(p));
+                }
             }
             size = SG_SIZE(sptr);
             if (isary(t) || isftn(t)) {
@@ -577,6 +582,12 @@ dblerr:         terror(node,M_BOTH_MUST_BE_INTEGRAL);
                         size = getsize(t,size,dptr);
                         if (size != 1) {
                             xtype = 2;
+                            /* devsys (step 34): the byte difference is an
+                             * int; its type and size were never set, so
+                             * tranexp read a recycled node's, and a stale
+                             * size 1 halved only B (asrb) */
+                            node->type = INT;
+                            node->size = INTSIZE;
                             eptr = newnode(CONST,0,0,size,0,0);
                             node = newnode(DIV,node,eptr,0,
                                                         node->lno,node->pnt);

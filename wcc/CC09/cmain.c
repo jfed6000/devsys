@@ -104,6 +104,9 @@ char **argv;
                 getkeys();
 #endif
 
+#ifdef WPASS1
+        ir_header();
+#endif
         preinit();
         getsym();
         while(sym!=EOF)
@@ -115,10 +118,12 @@ char **argv;
                 fatal(M_ERROR_WRITING_ASSEMBLY);
         fflush(stdout);
 
+#ifndef WPASS1   /* pass 2 has the count (ir2.c) */
         if (errcount) {
                 fprintf(stderr,"errors: %d\n",errcount);
                 errexit();
         }
+#endif
         symdone();
         exit(0);
 }

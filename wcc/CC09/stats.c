@@ -114,6 +114,8 @@ doif()
     labstruc tl,fl;
     register int et;
 
+    IR_LABNEW(tl);
+    IR_LABNEW(fl);
     getsym();
     ptr = getptest();
 
@@ -156,6 +158,8 @@ dowhile()
     labstruc brk,cnt,*savbreak,*savcont;
     register int tlab;
 
+    IR_LABNEW(brk);
+    IR_LABNEW(cnt);
     savbreak = breakptr;
     savcont = contptr;
     breakptr = LABREF(brk);
@@ -200,6 +204,7 @@ doswitch()
     casnode *savcase,*savlast,*cptr,*temp;
     int savdef,tests;
 
+    IR_LABNEW(brk);
     getsym();
     ++swflag;
 
@@ -323,6 +328,8 @@ dodo()
     labstruc brk,cnt,*savbreak,*savcont;
     int looptop;
 
+    IR_LABNEW(brk);
+    IR_LABNEW(cnt);
     savbreak = breakptr;
     savcont = contptr;
     breakptr = LABREF(brk);
@@ -356,6 +363,9 @@ dofor()
     int slab;
     register expnode *tptr = 0, *uptr = 0;
 
+    IR_LABNEW(brk);
+    IR_LABNEW(cnt);
+    IR_LABNEW(tst);
     savbreak = breakptr;
     savcont = contptr;
     breakptr = LABREF(brk);
@@ -424,6 +434,9 @@ doreturn()
             chkdecl(ptr);
             chkstrct(ptr);
             cvt(ptr,isptr(ftype) ? INT : ftype);
+#ifdef  WPASS1
+            ir_tree(OP_RETVAL,ptr);
+#else
 #ifdef  SPLIT
             pass2(RETURN,ptr,ftype);
 #else
@@ -460,12 +473,12 @@ common:
                     lddexp(ptr);
             }
 #endif
+#endif
             reltree(ptr);
         }
     }
 
-    xmodstk(0,ftype);       /* devsys: see xmodstk (codgen.c) */
-    gen(RETURN,0,0);
+    IR_RETEND();       /* devsys: see xmodstk (codgen.c) */
     IR_LASTST(RETURN);
 }
 
@@ -488,12 +501,14 @@ docont()
 }
 
 
+#ifndef WPASS1	/* pass 1 asks pass 2 (ir.h) */
 modnjmp(labptr)
 register labstruc *labptr;
 {
     modstk(labptr->labsp);
     gen(JMP,setlabel(labptr),0);
 }
+#endif
 
 
 dogoto()
@@ -618,6 +633,7 @@ gettest()
 }
 
 
+#ifndef WPASS1	/* pass 1 asks pass 2 (ir.h) */
 dotest(ptr,tl,fl,nj)
 register expnode *ptr;
 labstruc *tl,*fl;
@@ -627,3 +643,4 @@ labstruc *tl,*fl;
         reltree(ptr);
     }
 }
+#endif

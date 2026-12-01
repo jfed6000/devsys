@@ -676,7 +676,7 @@ qstr()
                 putc('l',sfile);
                 putw(symval = getlabel(),sfile);
 #else
-                fprintf(sfile,"%c%d",UNIQUE,symval = IR_NEWLAB());
+                IR_STRLAB(sfile);
 #endif
         }
         getch();

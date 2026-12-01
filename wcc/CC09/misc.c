@@ -8,6 +8,7 @@
 /* miscellaneous routines for the c compiler */
 
 #include "cj.h"
+#include "ir.h"
 
 
 /* byte move by count
@@ -120,6 +121,9 @@ doerr(n,errstr,lno)
 register int n;
 char errstr[];
 {
+#ifdef WPASS1
+    ir_error(n,errstr,lno);    /* pass 2 prints it, in order (ir1.c) */
+#else
     eprintf("%s:%d: *** %s ***\n", filename, lno, msg(errstr));
     if (lno == lineno) {
         eputs(line);
@@ -135,6 +139,7 @@ dopoint:
         eputs("too many errors");
         tidy();
     }
+#endif
 }
 
 
@@ -302,6 +307,7 @@ CELL dptr;
 }
 
 
+#ifndef WPASS2	/* the parser's: not in pass 2 of the split wcc68 */
 need(key)
 {
     static char ptr[] = "x expected";
@@ -336,9 +342,10 @@ junk()
 {
     while (sym != SEMICOL && sym != RBRACE && sym != EOF) getsym();
 }
+#endif
 
 
-#ifdef PTREE
+#if defined(PTREE) && !defined(WPASS2)
 getkeys()
 {
     char kname[20];
