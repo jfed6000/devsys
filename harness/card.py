@@ -4,14 +4,14 @@
   card.py build [--image FILE] [--out FILE] [--platform k2|jr2] [--add FILE]
       A copy of the boot image (default boot/wildbits/l2/l2_wildbits_devsysk2.dsk,
       D44) with devsys installed (D47):
-        /dd/CMDS        las, llink, dcc, dcpp, dcc68, dco68, make
+        /dd/CMDS        was, wlink, wcc, wcpp, wcc68, wco68, make
         /dd/LIB         devsys's C libraries (clib/, step 18); NitrOS9
                         main's alib.l, net.l and wildbitsl2.l (assembled
-                        by the host las)
+                        by the host was)
         /dd/DEFS        CoCoC's C headers, devsys's os9defs.a
         /dd/DEFS/NITROS9  NitrOS9 main's defs/ and its recipe's defsfile
-        /dd/SYS         make.default; dcc68.msg (dcc68's messages);
-                        n9mod.opt and n9obj.opt (las options for NitrOS9
+        /dd/SYS         make.default; wcc68.msg (wcc68's messages);
+                        n9mod.opt and n9obj.opt (was options for NitrOS9
                         sources); help entries in helpmsg
         /dd/DEVSYS      README, EX (examples), G (selftest's sources), selftest
       --add FILE (repeatable) also puts FILE in /dd/DEVSYS, a text file
@@ -32,12 +32,12 @@
 What selftest does, from the installed files only, timed with date -t
 between steps (mfree before and after, so check can report free RAM and
 blocks not given back; mmap last):
-  1. dcc builds hello.c and runs it; dcc -w checks it
-  2. las assembles 8 commands of NitrOS9 main's level1/cmds without a defs
+  1. wcc builds hello.c and runs it; wcc -w checks it
+  2. was assembles 8 commands of NitrOS9 main's level1/cmds without a defs
      image, then with n9mod.opt (records /dd/SYS/n9mod.img, then loads it)
-  3. las assembles EX/hello.asm with n9mod.opt (struct, mode detection),
+  3. was assembles EX/hello.asm with n9mod.opt (struct, mode detection),
      twice to the same file, and runs it
-  4. las assembles main's grep.as with n9obj.opt, llink links it with
+  4. was assembles main's grep.as with n9obj.opt, wlink links it with
      main's libraries, and it runs
   5. make builds EX/M (C and RMA-style assembly) and the program runs
 """
@@ -68,7 +68,7 @@ CMDS = ["echo", "date", "attr", "copy", "dir", "list", "free", "dump"]
 D = "DEVSYS"
 NDEFS = "DEFS/NITROS9"
 OBJPROG = "grep"
-HEY = "hello from las on the F256"
+HEY = "hello from was on the F256"
 MKDEMO = "mkdemo: 5 42"
 
 
@@ -76,7 +76,7 @@ MKDEMO = "mkdemo: 5 42"
 
 def n9(platform):
     """NitrOS9 main's l2 build for platform, read from its recipe (lwdiff's
-    dry run): its jobs, the libraries assembled by the host las and joined
+    dry run): its jobs, the libraries assembled by the host was and joined
     as lwar would, and the options its modules and objects are built with."""
     work = os.path.join(WORK, f"n9-{platform}")
     os.makedirs(work, exist_ok=True)
@@ -96,7 +96,7 @@ def n9(platform):
     if len(consts) != 1:
         sys.exit(f"card: wanted one constants library, found {consts}")
     libs.sort(key=lambda nm: nm[0] not in consts)            # constants first
-    lasdir, libdir = os.path.join(work, "las"), os.path.join(work, "lib")
+    lasdir, libdir = os.path.join(work, "was"), os.path.join(work, "lib")
     os.makedirs(lasdir, exist_ok=True)
     os.makedirs(libdir, exist_ok=True)
     cdefs, built = [], []
@@ -104,7 +104,7 @@ def n9(platform):
         for j in members:
             r = lwdiff.run_las(j, native.REF, lasdir, gen, cdefs)
             if r["rc"] != 0:
-                sys.exit(f"card: las failed on {j['source']}: {r['stderr'][:300]}")
+                sys.exit(f"card: was failed on {j['source']}: {r['stderr'][:300]}")
         path = os.path.join(libdir, name + ".l")
         with open(path, "wb") as f:
             for j in members:
@@ -124,9 +124,9 @@ def n9(platform):
 
 
 def opts(n, kind, defs, libdir, sysdir):
-    """An options file's lines (las --args=): NitrOS9 main's settings for a
+    """An options file's lines (was --args=): NitrOS9 main's settings for a
     module (kind "mod") or object ("obj") source, the defs directory, the
-    constants library for objects, and the defs image. No --lwasm: las
+    constants library for objects, and the defs image. No --lwasm: was
     picks the mode from the source (D40)."""
     a = n[kind] + [f"-i={defs}"]
     if kind == "obj":
@@ -240,8 +240,8 @@ def build(image, out, platform, extra=()):
     lines = ["-x", "* devsys selftest: results in /dd/DEVSYS/R", f"mfree >{r}/M0",
              f"date -t >{r}/T0",
              # 1. C
-             f"chd {ex}", f"dcc hello.c -f={r}/hello >{r}/CO >>{r}/CE",
-             f"{r}/hello >{r}/HO >>{r}/HE", f"dcc hello.c -w >{r}/WO >>{r}/WE",
+             f"chd {ex}", f"wcc hello.c -f={r}/hello >{r}/CO >>{r}/CE",
+             f"{r}/hello >{r}/HO >>{r}/HE", f"wcc hello.c -w >{r}/WO >>{r}/WE",
              f"date -t >{r}/T1", f"chd /dd/{D}/G"]
     # 2. NitrOS9 commands, without an image (an options file without
     # --defsimg), then with n9mod.opt
@@ -251,26 +251,26 @@ def build(image, out, platform, extra=()):
     put(noimg, f"{out},{D}/G/P", text=True)
     for k, j in enumerate(cmds):
         src = os.path.basename(j["source"])
-        lines.append(f"las {src} --args=P -o={r}/P{k} >{r}/LP{k} >>{r}/EP{k}")
+        lines.append(f"was {src} --args=P -o={r}/P{k} >{r}/LP{k} >>{r}/EP{k}")
     lines.append(f"date -t >{r}/T2")
     for k, j in enumerate(cmds):
         src = os.path.basename(j["source"])
-        lines.append(f"las {src} {mod} -o={r}/I{k} >{r}/LI{k} >>{r}/EI{k}")
+        lines.append(f"was {src} {mod} -o={r}/I{k} >{r}/LI{k} >>{r}/EI{k}")
     lines.append(f"date -t >{r}/T3")
-    # 3. a module of our own, assembled twice to the same file (las must
+    # 3. a module of our own, assembled twice to the same file (was must
     # replace it), then run
     lines += [f"chd {ex}",
-              f"las hello.asm {mod} -o={r}/hey >{r}/AL >>{r}/AE",
-              f"las hello.asm {mod} -o={r}/hey >{r}/AL2 >>{r}/AE2",
+              f"was hello.asm {mod} -o={r}/hey >{r}/AL >>{r}/AE",
+              f"was hello.asm {mod} -o={r}/hey >{r}/AL2 >>{r}/AE2",
               f"attr {r}/hey e pe", f"{r}/hey >{r}/AO >>{r}/AOE",
               # 4. an object program with main's libraries
-              f"las {OBJPROG}.as {obj} -o={r}/{OBJPROG}.o >{r}/GL >>{r}/GE",
-              f"llink {r}/{OBJPROG}.o {libs} -o={r}/{OBJPROG} >{r}/KL >>{r}/KE",
+              f"was {OBJPROG}.as {obj} -o={r}/{OBJPROG}.o >{r}/GL >>{r}/GE",
+              f"wlink {r}/{OBJPROG}.o {libs} -o={r}/{OBJPROG} >{r}/KL >>{r}/KE",
               f'{r}/{OBJPROG} -n "selftest" /dd/{D}/README >{r}/GO >>{r}/GOE',
               f"date -t >{r}/T4",
               # 5. make
               f"chd {ex}/M", f"make >{r}/MK >>{r}/MKE", f"mkdemo >{r}/MO >>{r}/MOE",
-              f"date -t >{r}/T5", f"help las >{r}/HL"]
+              f"date -t >{r}/T5", f"help was >{r}/HL"]
     # free RAM after: less than before means a tool kept blocks (F$DelRAM)
     lines += [f"mfree >{r}/M1", f"mmap >{r}/MM", f"echo done >{r}/DONE"]
     if max(len(l) for l in lines) > 199:
@@ -320,7 +320,7 @@ def check(dsk, platform, n=None):
     ref = native.host_cc("hello", native.HELLO)
     same = fetch("hello") == open(ref, "rb").read()
     printed = (text(f"{r}/HO") or "").strip()
-    ok = same and printed == "hello from dcc on the F256: 45"
+    ok = same and printed == "hello from wcc on the F256: 45"
     bad += not ok
     print(f"  C: hello {'identical to the host passes' if same else 'DIFFERS or missing'};"
           f" printed {printed!r}")
@@ -328,11 +328,11 @@ def check(dsk, platform, n=None):
         print("    " + err("CE", "HE"))
     werr = (text(f"{r}/WE") or "").strip()
     wlast = werr.splitlines()[-1] if werr else ""
-    wok = wlast.strip().startswith("dcc68:") and "-o=/nil" in wlast
+    wok = wlast.strip().startswith("wcc68:") and "-o=/nil" in wlast
     bad += not wok
-    print(f"  C: dcc -w {'checks through /nil' if wok else 'FAILS: ' + werr[:200]}")
+    print(f"  C: wcc -w {'checks through /nil' if wok else 'FAILS: ' + werr[:200]}")
 
-    # the host las on the same files and options (Linux paths)
+    # the host was on the same files and options (Linux paths)
     host = os.path.join(WORK, "host")
     host_layout(n, host)
     hdefs, hlib = os.path.join(host, NDEFS), os.path.join(host, "LIB")
@@ -342,9 +342,9 @@ def check(dsk, platform, n=None):
         a = opts(n, kind, hdefs, hlib, host)[:-1]        # no image: it only changes speed
         subprocess.run([native.REF, src] + a + ["-o=" + o], cwd=cwd,
                        env=lwdiff.clean_env(), capture_output=True)
-        return open(o, "rb").read() if os.path.exists(o) else b"(host las failed)"
+        return open(o, "rb").read() if os.path.exists(o) else b"(host was failed)"
 
-    # 2. NitrOS9 commands: the host las, and lwasm as main's build runs it
+    # 2. NitrOS9 commands: the host was, and lwasm as main's build runs it
     lwref = os.path.join(n["work"], "lwasm")
     os.makedirs(lwref, exist_ok=True)
     for k, j in enumerate(cmd_jobs(n)):
@@ -374,10 +374,10 @@ def check(dsk, platform, n=None):
     said = (text(f"{r}/AO") or "").strip()
     ok = got == want and said == HEY and not err("AE", "AE2")
     bad += not ok
-    print(f"  hello.asm: {'identical to the host las' if got == want else 'DIFFERS or missing'}"
+    print(f"  hello.asm: {'identical to the host was' if got == want else 'DIFFERS or missing'}"
           f" (assembled twice); printed {said!r}" + ("" if ok else f" {err('AE', 'AE2', 'AOE')}"))
 
-    # 4. grep: las, then llink with main's libraries, against the host chain
+    # 4. grep: was, then wlink with main's libraries, against the host chain
     want = host_las(OBJPROG + ".as", "obj", OBJPROG + ".o", exdir)
     got = fetch(OBJPROG + ".o")
     ook = got is not None and (native.rof_equal(got, want) or native.only_dtb(got[12:], want[12:]))
@@ -402,7 +402,7 @@ def check(dsk, platform, n=None):
     ok = ook and kok and gok and lw_link
     bad += not ok
     print(f"  {OBJPROG}.as: object {'ok' if ook else 'DIFFERS'}; linked "
-          f"{'identical to host llink' if kok else 'DIFFERS'}"
+          f"{'identical to host wlink' if kok else 'DIFFERS'}"
           f" (host = lwlink's build: {'yes' if lw_link else 'NO'});"
           f" found {len(found)} line(s), {'right' if gok else 'WRONG'}"
           f" (numbered {[m.group(0) for m in nums if m]})")
@@ -421,7 +421,7 @@ def check(dsk, platform, n=None):
     hl = text(f"{r}/HL") or ""
     ok = "devsys assembler" in hl
     bad += not ok
-    print(f"  help las: {'devsys entry' if ok else 'MISSING: ' + hl[:100]!r}")
+    print(f"  help was: {'devsys entry' if ok else 'MISSING: ' + hl[:100]!r}")
 
     times = [(text(f"{r}/T{k}") or "").strip() for k in range(6)]
     try:
@@ -452,7 +452,7 @@ def check(dsk, platform, n=None):
 
 
 def lwdiff_link(n, ours):
-    """True if lwlink links main's program as the host llink did (ours):
+    """True if lwlink links main's program as the host wlink did (ours):
     the real build, with lwasm's objects and lwar's libraries."""
     work = os.path.join(n["work"], "lw")
     os.makedirs(os.path.join(work, ".lib"), exist_ok=True)

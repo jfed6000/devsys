@@ -12,4 +12,4 @@ Opts  : -b  = don't use built in rules
         -t  = update the dates without executing the commands
         -u  = do the make whether it needs it or not
         -z[=<path>] get list of files to make from stdin or path
-Rules : /dd/sys/make.default (dcc for .c, las for .a)
+Rules : /dd/sys/make.default (wcc for .c, was for .a)

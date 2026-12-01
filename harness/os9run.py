@@ -3,7 +3,7 @@
 
 A small model of one OS-9 process: the module, its data area and the
 system calls a CoCoC-compiled C program makes (files, memory, time,
-F$Fork/F$Wait for the dcc driver), answered from a host directory that
+F$Fork/F$Wait for the wcc driver), answered from a host directory that
 stands for the disk. The CPU is harness/cpu6809.py.
 
 It is a debugging aid for phase 7, not the proof: MAME (harness/native.py)
@@ -21,7 +21,7 @@ instruction counts).
   --stderr FILE   path 2 (default: the terminal)
   --mem N         extra data memory in bytes, like OS-9's "#N" modifier
   --trace         print every system call to stderr
-  --map FILE      llink's link map (-m) of the module: names for addresses
+  --map FILE      wlink's link map (-m) of the module: names for addresses
   --break NAME    each time NAME is entered, print the calls on the stack
                   (NAME+HEX: each time that address inside NAME is reached)
                   (needs --map; repeatable)
@@ -158,7 +158,7 @@ class Disk:
 
 
 def crc_byte(acc, b):
-    """One byte of OS-9's module CRC (as las module.c crc_byte)."""
+    """One byte of OS-9's module CRC (as was module.c crc_byte)."""
     b ^= acc[0]
     acc = [acc[1], acc[2], 0]
     acc[1] ^= b >> 7
@@ -175,8 +175,8 @@ def crc_byte(acc, b):
 
 
 def read_map(path):
-    """llink -m -s output -> sorted [(module offset, name)] of code symbols.
-    Static functions come from each object's las listing (-l -s), found
+    """wlink -m -s output -> sorted [(module offset, name)] of code symbols.
+    Static functions come from each object's was listing (-l -s), found
     next to its .r file, at the section's code base from the map."""
     import re
     syms = []
@@ -425,7 +425,7 @@ class Process:
             # intercept routine with the registers stacked as for an
             # interrupt, B the signal and U as F$Icpt gave it; with no
             # intercept the process ends with the signal as its status.
-            # (dcc68's tidy() exits with errno, which _rpterr set.)
+            # (wcc68's tidy() exits with errno, which _rpterr set.)
             if c.a == self.pid:
                 handler = getattr(self, "icpt", None)
                 if not handler or not handler[0]:
@@ -665,7 +665,7 @@ class Process:
                         syms=self.syms if module == self.module else None)
         # A mapped block is shared RAM, but this model keeps a copy in the
         # slot: write the parent's copies back before the child runs and
-        # read them again after (las's sizing trial shares a block, D38)
+        # read them again after (was's sizing trial shares a block, D38)
         for sl, n in self.mapped.items():
             RAM[n][0][:] = m[sl * 0x2000:(sl + 1) * 0x2000]
         status = child.run()

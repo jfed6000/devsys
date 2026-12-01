@@ -8,41 +8,41 @@ shell runs `startup`, and the outputs are copied back off the image and
 compared with what the host tools produce from the same inputs.
 
 Suites (default: all):
-  las   native las assembles every .a file of the cross-build (the DCC
-        output for las, llink and DCC's own C sources); each ROF must equal
-        the host las's, apart from the assembly date
-  link  native llink links each tool from the host's .r files; each module
-        must equal the host llink's (native/bin)
-  cc    native dcc compiles and links a small C program (native/hello.c)
-        with the whole native chain (dcpp, dcc68, dco68, las, llink); the
+  was   native was assembles every .a file of the cross-build (the DCC
+        output for was, wlink and DCC's own C sources); each ROF must equal
+        the host was's, apart from the assembly date
+  link  native wlink links each tool from the host's .r files; each module
+        must equal the host wlink's (native/bin)
+  cc    native wcc compiles and links a small C program (native/hello.c)
+        with the whole native chain (wcpp, wcc68, wco68, was, wlink); the
         module must equal the one the host passes build from the same
-        source, and it must run. dcc's llink puts it in /dd/CMDS
+        source, and it must run. wcc's wlink puts it in /dd/CMDS
 
-  self  step 17: every tool built on the F256 by make (dcc, native
-        llink); each object must equal the host passes', each module the
+  self  step 17: every tool built on the F256 by make (wcc, native
+        wlink); each object must equal the host passes', each module the
         cross-built one (native/bin). --only TOOL for some. Not in the
         default set
-  lw    native las assembles NitrOS9 module sources from the Level 2
+  lw    native was assembles NitrOS9 module sources from the Level 2
         build (lwdiff's jobs.json; run harness/lwdiff.py first). Each
-        module must equal the host las's (with ,pcr sizing, D38)
+        module must equal the host was's (with ,pcr sizing, D38)
         on the same files. Slow: about 40 s of wall time per file
         (--shard to split it over several MAMEs). Not in
         the default set; --only TEXT picks files whose id contains TEXT
-  obj   phase 10: native las assembles the 90 object-format sources (the
+  obj   phase 10: native was assembles the 90 object-format sources (the
         libraries' and the .as programs'), merge builds libwildbitsl2,
-        libnet and libalib, and native llink --lwlink links the build's 13
-        programs. Objects must equal the host las's, programs the host
-        llink's from those objects. Not in the default set
+        libnet and libalib, and native wlink --lwlink links the build's 13
+        programs. Objects must equal the host was's, programs the host
+        wlink's from those objects. Not in the default set
   img   phase 9: the 57 commands of level1/cmds (one directory, one
         configuration, as the real build has them) assembled twice by
-        native las: without a defs image, then with --defsimg (the first
+        native was: without a defs image, then with --defsimg (the first
         records it, the others load it). Every module both times must
-        equal the host las's; the emulated clock (date -t) is read
+        equal the host was's; the emulated clock (date -t) is read
         before and after each round. Not in the default set
 
-  python3 harness/native.py                  # las, link, cc
+  python3 harness/native.py                  # was, link, cc
   python3 harness/native.py lw --only scfg   # one NitrOS9 file
-  python3 harness/native.py las --keep       # keep the image for inspection
+  python3 harness/native.py was --keep       # keep the image for inspection
   python3 harness/native.py --image FILE     # another Jr2 image to start from
 
 MAME (DESIGN.md "Phase 7 test plan"): ~/projects/wild/mame/mame, machine
@@ -64,6 +64,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
+CINCLUDE = os.path.join(DEVSYS, "clib", "include")   # the wcc library's C headers (step 33)
 HOME = os.path.expanduser("~")
 sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
@@ -81,7 +82,7 @@ NATIVE = os.path.join(DEVSYS, "native")
 IMAGE = os.path.join(DEVSYS, "boot/wildbits/l2/l2_wildbits_devsysjr2.dsk")
 WORK = os.path.join(HERE, "out", "native")
 PAD = 128 * 1024 * 1024         # 2^27 bytes: a block count MAME accepts
-TOOLS = ["las", "llink", "dcc", "dcpp", "dcc68", "dco68", "make"]
+TOOLS = ["was", "wlink", "wcc", "wcpp", "wcc68", "wco68", "make"]
 LINKABLE = TOOLS
 MARKER = "MARKER"
 
@@ -130,14 +131,14 @@ def make_image(src, dsk, dirs=("LIB", "TMP", "T")):
     os9("makdir", f"{dsk},SYS", check=False)
     os9("del", f"{dsk},SYS/make.default", check=False)
     put(os.path.join(DEVSYS, "make", "make.default"), f"{dsk},SYS/make.default", text=True)
-    # dcc68's messages (step 17): /dd/sys/dcc68.msg
-    os9("del", f"{dsk},SYS/dcc68.msg", check=False)
-    put(os.path.join(DEVSYS, "dcc", "CC09", "dcc68.msg"), f"{dsk},SYS/dcc68.msg", text=True)
+    # wcc68's messages (step 17): /dd/sys/wcc68.msg
+    os9("del", f"{dsk},SYS/wcc68.msg", check=False)
+    put(os.path.join(DEVSYS, "wcc", "CC09", "wcc68.msg"), f"{dsk},SYS/wcc68.msg", text=True)
     for f in ("cstart.r", "clib.l", "sys.l"):
         put(os.path.join(CLIB, f), f"{dsk},LIB/{f}")
     for f in ("level1.patterns", "level2.patterns"):
-        put(os.path.join(DEVSYS, "dcc/COpt", f), f"{dsk},LIB/{f}", text=True)
-    defs = os.path.join(COCOC, "Defs")
+        put(os.path.join(DEVSYS, "wcc/COpt", f), f"{dsk},LIB/{f}", text=True)
+    defs = CINCLUDE
     for root, dirs, files in os.walk(defs):
         rel = os.path.relpath(root, defs)
         target = "DEFS" if rel == "." else "DEFS/" + rel
@@ -182,7 +183,7 @@ def suite_las(dsk):
         for a in objs:
             b = os.path.splitext(os.path.basename(a))[0]
             put(a, f"{dsk},T/A{t}/{b}.a", text=True)
-            lines.append(f"las -o={b}.r {b}.a >{b}.lst >>{b}.err")
+            lines.append(f"was -o={b}.r {b}.a >{b}.lst >>{b}.err")
             files.append((t, b))
 
     # lwasm-mode features the corpus lacks (D46): settling, the zero register
@@ -193,11 +194,11 @@ def suite_las(dsk):
     with open(argf, "w") as f:
         f.write(f"--pragma={SETTLE_PRAGMAS}\n-o=settle\n")
     put(argf, f"{dsk},T/AS/args", text=True)
-    lines += ["chd /dd/T/AS", "las settle.asm --args=args >lst >>err"]
+    lines += ["chd /dd/T/AS", "was settle.asm --args=args >lst >>err"]
 
     def check():
         bad = 0
-        out = os.path.join(WORK, "las", "settle")
+        out = os.path.join(WORK, "was", "settle")
         ref = out + ".ref"
         os.makedirs(os.path.dirname(out), exist_ok=True)
         subprocess.run([REF, SETTLE, "--pragma=" + SETTLE_PRAGMAS, "-o=" + ref],
@@ -205,9 +206,9 @@ def suite_las(dsk):
         if not (get(f"{dsk},T/AS/settle", out) and os.path.exists(ref)
                 and open(out, "rb").read() == open(ref, "rb").read()):
             bad += 1
-            print(f"  las settle.asm: differs or missing {(os9_text(f'{dsk},T/AS/err') or '').strip()[:200]}")
+            print(f"  was settle.asm: differs or missing {(os9_text(f'{dsk},T/AS/err') or '').strip()[:200]}")
         for t, b in files:
-            out = os.path.join(WORK, "las", t, b + ".r")
+            out = os.path.join(WORK, "was", t, b + ".r")
             os.makedirs(os.path.dirname(out), exist_ok=True)
             ok = get(f"{dsk},T/A{t}/{b}.r", out)
             ref = open(os.path.join(NATIVE, "obj", t, b + ".r"), "rb").read()
@@ -215,9 +216,9 @@ def suite_las(dsk):
                 continue
             bad += 1
             err = os9_text(f"{dsk},T/A{t}/{b}.err") or ""
-            print(f"  las {t}/{b}: {'differs' if ok else 'no output'} {err.strip()[:200]}")
-        print(f"las: {len(files) + 1 - bad} of {len(files) + 1} ROF files and settle.asm "
-              f"identical to host las")
+            print(f"  was {t}/{b}: {'differs' if ok else 'no output'} {err.strip()[:200]}")
+        print(f"was: {len(files) + 1 - bad} of {len(files) + 1} ROF files and settle.asm "
+              f"identical to host was")
         return bad == 0
     return lines, check
 
@@ -239,11 +240,11 @@ def suite_link(dsk):
         for o in order:
             put(os.path.join(NATIVE, "obj", t, o + ".r"), f"{dsk},T/L{t}/{o}.r")
         # A full -o path: on OS-9 a bare name goes to the execution
-        # directory (llink opens it with mode "x"), i.e. into /dd/CMDS
+        # directory (wlink opens it with mode "x"), i.e. into /dd/CMDS
         mem = subprocess.run(["make", "-s", "-f", "GNUmakefile", f"printmem-{t}"],
                              cwd=NATIVE, capture_output=True, text=True).stdout.strip()
         lines += [f"chd /dd/T/L{t}",
-                  f"llink -o=/dd/T/L{t}/{t} -n={t} {'-M=' + mem + ' ' if mem else ''}"
+                  f"wlink -o=/dd/T/L{t}/{t} -n={t} {'-M=' + mem + ' ' if mem else ''}"
                   f"-m -z=names -l=/dd/lib/sys.l -l=/dd/lib/clib.l >map >>err"]
         tools.append(t)
 
@@ -259,7 +260,7 @@ def suite_link(dsk):
             bad += 1
             err = os9_text(f"{dsk},T/L{t}/err") or ""
             print(f"  link {t}: {'differs' if ok else 'no output'} {err.strip()[:200]}")
-        print(f"link: {len(tools) - bad} of {len(tools)} modules identical to host llink")
+        print(f"link: {len(tools) - bad} of {len(tools)} modules identical to host wlink")
         return bad == 0
     return lines, check
 
@@ -276,10 +277,10 @@ SETTLE = os.path.join(HERE, "native", "settle.asm")
 SETTLE_PRAGMAS = "pcaspcr,nosymbolcase,condundefzero,undefextern,dollarnotlocal,noforwardrefmax"
 # The cc suite's programs: source, and the line each must print. longret
 # checks long and double results returned in X (step 14, D43); clibtest
-# what step 18 fixed in the C library and in dcc68's constants (D52);
-# regwidth that dcc68's register tracking keeps char and int apart (D53);
+# what step 18 fixed in the C library and in wcc68's constants (D52);
+# regwidth that wcc68's register tracking keeps char and int apart (D53);
 # unsgn that an unsigned comparison with 0 tests no stale carry (D59)
-CC_PROGS = [("hello", HELLO, "hello from dcc on the F256: 45"),
+CC_PROGS = [("hello", HELLO, "hello from wcc on the F256: 45"),
             ("longret", os.path.join(HERE, "native", "longret.c"), "longret: all right"),
             ("clibtest", os.path.join(HERE, "native", "clibtest.c"), "clibtest: all right"),
             ("regwidth", os.path.join(HERE, "native", "regwidth.c"), "regwidth: all right"),
@@ -287,7 +288,7 @@ CC_PROGS = [("hello", HELLO, "hello from dcc on the F256: 45"),
 
 
 def suite_cc(dsk):
-    """dcc on the F256 builds each CC_PROGS program and runs it; the host
+    """wcc on the F256 builds each CC_PROGS program and runs it; the host
     passes build the reference."""
     os9("makdir", f"{dsk},T/C", check=False)
     # every redirection needs a new file: the shell's > and >> create,
@@ -295,11 +296,11 @@ def suite_cc(dsk):
     lines = ["chd /dd/T/C"]
     for name, src, _ in CC_PROGS:
         put(src, f"{dsk},T/C/{name}.c", text=True)
-        lines += [f"dcc {name}.c -f={name} >{name}.out >>{name}.err",
+        lines += [f"wcc {name}.c -f={name} >{name}.out >>{name}.err",
                   f"{name} >{name}.run >>{name}.rerr"]
-    # The devsys disk's pipes and /nil (D44): dcc -w sends dcc68's output
+    # The devsys disk's pipes and /nil (D44): wcc -w sends wcc68's output
     # to /nil; a shell pipeline needs PipeMan, Piper and Pipe
-    lines += ["dcc hello.c -w >w.out >>w.err", "echo w done >w.ok",
+    lines += ["wcc hello.c -w >w.out >>w.err", "echo w done >w.ok",
               "echo through a pipe ! tee pipe.tee >pipe.out"]
 
     def check():
@@ -317,16 +318,16 @@ def suite_cc(dsk):
                 print(f"  cc {name}: {'differs' if ok else 'no output'}")
                 print("  " + (os9_text(f"{dsk},T/C/{name}.err") or "").strip().replace("\n", "\n  "))
             good += same
-        print(f"cc: {good} of {len(CC_PROGS)} programs built by native dcc identical to "
+        print(f"cc: {good} of {len(CC_PROGS)} programs built by native wcc identical to "
               f"the host passes, and printed what they should")
         werr = (os9_text(f"{dsk},T/C/w.err") or "").strip()
-        # success: dcc68's line is the last thing dcc -w printed (on a disk
+        # success: wcc68's line is the last thing wcc -w printed (on a disk
         # without /nil, "can't open /nil" follows it)
         wlast = werr.splitlines()[-1] if werr else ""
-        wok = wlast.strip().startswith("dcc68:") and "-o=/nil" in wlast
+        wok = wlast.strip().startswith("wcc68:") and "-o=/nil" in wlast
         piped = (os9_text(f"{dsk},T/C/pipe.tee") or "").strip()
         pok = piped == "through a pipe"
-        print(f"cc: dcc -w through /nil {'works' if wok else 'FAILS'}; "
+        print(f"cc: wcc -w through /nil {'works' if wok else 'FAILS'}; "
               f"a pipe {'works' if pok else 'FAILS'}" + ("" if wok else f" ({werr[:120]!r})"))
         return good == len(CC_PROGS) and wok and pok
     return lines, check
@@ -378,11 +379,11 @@ def suite_make(dsk):
 
 
 def host_cc(name, src):
-    """One C program through the host passes, the way dcc runs them natively."""
+    """One C program through the host passes, the way wcc runs them natively."""
     d = os.path.join(WORK, "cc-host")
     os.makedirs(d, exist_ok=True)
     env = lwdiff.clean_env()
-    dcc = os.path.join(DEVSYS, "dcc")
+    wcc = os.path.join(DEVSYS, "wcc")
     lib = CLIB
 
     def run(argv, **kw):
@@ -390,23 +391,23 @@ def host_cc(name, src):
         if p.returncode:
             sys.exit(f"host {argv[0]}: {p.stderr.decode(errors='replace')}")
         return p
-    pre = run([os.path.join(dcc, "CPP/dcpp"), "-I=" + os.path.join(COCOC, "Defs"), src])
+    pre = run([os.path.join(wcc, "CPP/wcpp"), "-I=" + CINCLUDE, src])
     open(os.path.join(d, name + ".i"), "wb").write(pre.stdout)
-    run([os.path.join(dcc, "CC09/dcc68"), name + ".i", f"-o={name}.raw.a"])
+    run([os.path.join(wcc, "CC09/wcc68"), name + ".i", f"-o={name}.raw.a"])
     with open(os.path.join(d, name + ".raw.a"), "rb") as fin:
-        opt = run([os.path.join(dcc, "COpt/dco68")], stdin=fin)
+        opt = run([os.path.join(wcc, "COpt/wco68")], stdin=fin)
     open(os.path.join(d, name + ".a"), "wb").write(opt.stdout)
-    run([os.path.join(DEVSYS, "las/build/unix/las"), f"-o={name}.r", name + ".a"])
-    run([os.path.join(DEVSYS, "llink/llink"), f"-o={name}", f"-n={name}",
+    run([os.path.join(DEVSYS, "was/build/unix/was"), f"-o={name}.r", name + ".a"])
+    run([os.path.join(DEVSYS, "wlink/wlink"), f"-o={name}", f"-n={name}",
          os.path.join(lib, "cstart.r"), name + ".r", "-l=" + os.path.join(lib, "clib.l")])
     return os.path.join(d, name)
 
 
 JOBS = os.path.join(HERE, "out", "l2-jr2", "jobs.json")
 GEN = os.path.join(HERE, "out", "l2-jr2", "generated")
-# The reference for native lwasm-mode output: the host las, ",pcr" sizing
-# included (step 13; until then las/build/nosz, DESIGN.md D21)
-REF = os.path.join(DEVSYS, "las/build/unix/las")
+# The reference for native lwasm-mode output: the host was, ",pcr" sizing
+# included (step 13; until then was/build/nosz, DESIGN.md D21)
+REF = os.path.join(DEVSYS, "was/build/unix/was")
 ONLY = []
 SHARD = [0, 1]                  # this run's index, number of runs
 
@@ -478,10 +479,10 @@ def stage_lw(fmt="os9"):
 
 
 def lw_args(j, flag=True):
-    """The job's las options. Natively they go in a file read with
-    --args= (las file_io.c): the shell takes 200 characters a line, and
+    """The job's was options. Natively they go in a file read with
+    --args= (was file_io.c): the shell takes 200 characters a line, and
     cstart would split a --pragma= list at its commas. flag=False leaves
-    out --lwasm, so las decides the mode from the source (D40)."""
+    out --lwasm, so was decides the mode from the source (D40)."""
     a = (["--lwasm"] if flag else []) + [f"-D{d}" for d in j["defines"]]
     if j["pragmas"]:
         a.append("--pragma=" + ",".join(j["pragmas"]))
@@ -508,11 +509,11 @@ def suite_lw(dsk):
         src = os.path.basename(j["source"])
         argfile = os.path.join(WORK, "args.tmp")
         with open(argfile, "w") as f:
-            # no --lwasm: native las detects the mode (D40); the host
+            # no --lwasm: native was detects the mode (D40); the host
             # reference below keeps the flag, so both must agree
             f.write("\n".join(lw_args(j, flag=False) + ["-i=/dd/T/S", "-o=M"]) + "\n")
         put(argfile, f"{dsk},{jd}/src/A", text=True)
-        lines += [f"chd /dd/{jd}/src", f"las {src} --args=A >L >>E"]
+        lines += [f"chd /dd/{jd}/src", f"was {src} --args=A >L >>E"]
         work.append((n, j, files))
     # the shell reads at most 200 characters of a line; the rest becomes
     # another (broken) command
@@ -524,7 +525,7 @@ def suite_lw(dsk):
         bad = 0
         hostroot = os.path.join(WORK, "lwhost")
         for n, j, files in work:
-            # the same layout on Linux, assembled by the host las
+            # the same layout on Linux, assembled by the host was
             jd = os.path.join(hostroot, f"J{n}")
             os.makedirs(os.path.join(jd, "src"), exist_ok=True)
             os.makedirs(os.path.join(hostroot, "S"), exist_ok=True)
@@ -546,7 +547,7 @@ def suite_lw(dsk):
             bad += 1
             err = (os9_text(f"{dsk},T/J{n}/src/E") or "").strip()
             print(f"  lw {j['id']}: {'differs' if ok else 'no output'} {err[:150]}")
-        print(f"lw: {len(work) - bad} of {len(work)} NitrOS9 modules identical to the host las")
+        print(f"lw: {len(work) - bad} of {len(work)} NitrOS9 modules identical to the host was")
         return bad == 0
     return lines, check
 
@@ -589,7 +590,7 @@ def suite_img(dsk):
                                   + extra) + "\n")
             put(argfile, f"{dsk},T/G/src/{'AB'[r]}{n}", text=True)
             # the shell won't redirect into an existing file (#218)
-            rounds[r].append(f"las {src} --args={'AB'[r]}{n} >/dd/T/G/L{sub}{n} >>/dd/T/G/E{sub}{n}")
+            rounds[r].append(f"was {src} --args={'AB'[r]}{n} >/dd/T/G/L{sub}{n} >>/dd/T/G/E{sub}{n}")
     lines = ["chd /dd/T/G/src", "date -t >/dd/T/T0"] + rounds[0] + \
             ["date -t >/dd/T/T1"] + rounds[1] + ["date -t >/dd/T/T2"]
 
@@ -633,7 +634,7 @@ def suite_img(dsk):
         except (ValueError, IndexError):
             pass
         total = 2 * (len(staged) - skipped)
-        print(f"img: {total - bad} of {total} modules identical to the host las"
+        print(f"img: {total - bad} of {total} modules identical to the host was"
               + (f" ({skipped} sources that fail on Linux too left out)" if skipped else ""))
         return bad == 0
     return lines, check
@@ -667,8 +668,8 @@ def link_cmds():
 def suite_obj(dsk):
     """Phase 10: the object-format sources (lib/, the .as programs)
     assembled natively, the three libraries built from them with merge,
-    and the build's 13 programs linked natively with llink --lwlink. The
-    reference is the same chain on Linux with the host las and llink."""
+    and the build's 13 programs linked natively with wlink --lwlink. The
+    reference is the same chain on Linux with the host was and wlink."""
     staged = stage_lw("obj")
     libs, links = link_cmds()
     consts = [j["id"] for j, _ in staged if lwdiff.is_constants_object(j)]
@@ -694,7 +695,7 @@ def suite_obj(dsk):
         with open(argfile, "w") as f:
             f.write("\n".join(lw_args(j) + defs + ["-i=/dd/T/S", f"-o=/dd/T/O/{j['id']}"]) + "\n")
         put(argfile, f"{dsk},{jd}/src/A", text=True)
-        lines += [f"chd /dd/{jd}/src", f"las {os.path.basename(j['source'])} --args=A >L >>E"]
+        lines += [f"chd /dd/{jd}/src", f"was {os.path.basename(j['source'])} --args=A >L >>E"]
         work.append((n, j, files))
     # a library is its members one after another: merge them in groups
     # that fit the shell's line, then merge the groups
@@ -708,7 +709,7 @@ def suite_obj(dsk):
     lines.append("chd /dd/T/K")
     for name, seq in links:
         args = " ".join(f"-l=/dd/T/O/{v}.l" if k == "lib" else f"/dd/T/O/{v}" for k, v in seq)
-        lines.append(f"llink --lwlink {args} -o=/dd/T/K/{name} -n={name} >>{name}.e")
+        lines.append(f"wlink --lwlink {args} -o=/dd/T/K/{name} -n={name} >>{name}.e")
     longest = max(len(l) for l in lines)
     if longest > 199:
         sys.exit(f"a startup line is {longest} characters (the shell takes 200)")
@@ -748,7 +749,7 @@ def suite_obj(dsk):
             bad += 1
             err = (os9_text(f"{dsk},T/J{n}/src/E") or "").strip()
             print(f"  obj {j['id']}: {'differs' if ok else 'no output'} {err[:150]}")
-        print(f"obj: {len(work) - bad} of {len(work)} objects identical to the host las")
+        print(f"obj: {len(work) - bad} of {len(work)} objects identical to the host was")
         # libraries: the native merge must equal the native members joined
         badlib = 0
         for lib, members in libs:
@@ -788,7 +789,7 @@ def suite_obj(dsk):
             badlink += 1
             err = (os9_text(f"{dsk},T/K/{name}.e") or "").strip()
             print(f"  link {name}: {'differs' if ok else 'no output'} {err[:150]}")
-        print(f"link: {len(links) - badlink} of {len(links)} programs identical to host llink")
+        print(f"link: {len(links) - badlink} of {len(links)} programs identical to host wlink")
         return bad == 0 and badlib == 0 and badlink == 0
     return lines, check
 
@@ -802,32 +803,32 @@ def native_var(name):
 
 
 def host_ref(tool, o, defs, cc, srcdir=None):
-    """One C file of a devsys tool through the host passes as native dcc
+    """One C file of a devsys tool through the host passes as native wcc
     runs them: the .r, in WORK/ref/TOOL. srcdir: the sources (default
-    DEVSYS/TOOL). (Until D51 the F256's dco68 held 300 instructions and
-    the host's the whole file, so this ran dco68 -i300.)"""
+    DEVSYS/TOOL). (Until D51 the F256's wco68 held 300 instructions and
+    the host's the whole file, so this ran wco68 -i300.)"""
     d = os.path.join(WORK, "ref", tool)
     os.makedirs(d, exist_ok=True)
     src = os.path.join(srcdir or os.path.join(DEVSYS, tool), o + ".c")
     env = lwdiff.clean_env()
-    dcc = os.path.join(DEVSYS, "dcc")
-    pre = subprocess.run([os.path.join(dcc, "CPP/dcpp")] + defs +
-                         ["-I=" + os.path.dirname(src), "-I=" + os.path.join(COCOC, "Defs"), src],
+    wcc = os.path.join(DEVSYS, "wcc")
+    pre = subprocess.run([os.path.join(wcc, "CPP/wcpp")] + defs +
+                         ["-I=" + os.path.dirname(src), "-I=" + CINCLUDE, src],
                          cwd=d, env=env, capture_output=True).stdout
     open(os.path.join(d, o + ".i"), "wb").write(pre)
-    subprocess.run([os.path.join(dcc, "CC09/dcc68")] + cc + [o + ".i", f"-o={o}.raw.a"],
+    subprocess.run([os.path.join(wcc, "CC09/wcc68")] + cc + [o + ".i", f"-o={o}.raw.a"],
                    cwd=d, env=env, capture_output=True)
     with open(os.path.join(d, o + ".raw.a"), "rb") as fin, \
             open(os.path.join(d, o + ".a"), "wb") as fout:
-        subprocess.run([os.path.join(dcc, "COpt/dco68"), "-2"], stdin=fin,
+        subprocess.run([os.path.join(wcc, "COpt/wco68"), "-2"], stdin=fin,
                        stdout=fout, env=env)
-    subprocess.run([os.path.join(DEVSYS, "las/build/unix/las"), f"-o={o}.r", o + ".a"],
+    subprocess.run([os.path.join(DEVSYS, "was/build/unix/was"), f"-o={o}.r", o + ".a"],
                    cwd=d, env=env, capture_output=True)
     return os.path.join(d, o + ".r")
 
 
 def self_flags(tool, o):
-    """A source's defines and dcc68 flags, as native/GNUmakefile has them."""
+    """A source's defines and wcc68 flags, as native/GNUmakefile has them."""
     defs = native_var(f"{tool}_DEFS")
     cc = native_var(f"{tool}_CC")
     if o in native_var(f"{tool}_NOCHECK") and "-s" not in cc:
@@ -836,11 +837,11 @@ def self_flags(tool, o):
 
 
 def host_link(tool, rels, out):
-    """The host llink's module from the given objects, linked as
+    """The host wlink's module from the given objects, linked as
     native/GNUmakefile links TOOL."""
     mem = native_var(f"{tool}_MEM")
     lib = CLIB
-    p = subprocess.run([os.path.join(DEVSYS, "llink/llink"), f"-o={out}", f"-n={tool}"]
+    p = subprocess.run([os.path.join(DEVSYS, "wlink/wlink"), f"-o={out}", f"-n={tool}"]
                        + ([f"-M={mem[0]}"] if mem else [])
                        + [os.path.join(lib, "cstart.r")] + rels
                        + [f"-l={lib}/sys.l", f"-l={lib}/clib.l"],
@@ -850,12 +851,12 @@ def host_link(tool, rels, out):
 
 def suite_self(dsk):
     """Step 17, self-hosting: every devsys tool (--only TOOL for some) built
-    on the F256 by make with the native tools: dcc compiles each source,
-    the native llink links the module. (Until step 20 las, llink and dcc
-    needed header images, D50: dcc68's symbols are banked now.) Each object must equal the host passes'
-    (host_ref), each module the host llink's link of those objects, and
+    on the F256 by make with the native tools: wcc compiles each source,
+    the native wlink links the module. (Until step 20 was, wlink and wcc
+    needed header images, D50: wcc68's symbols are banked now.) Each object must equal the host passes'
+    (host_ref), each module the host wlink's link of those objects, and
     the cross-built one (native/bin): the F256 builds its own tools
-    byte for byte (step 17's goal; D51 made dco68 hold the whole file
+    byte for byte (step 17's goal; D51 made wco68 hold the whole file
     natively, as on Linux)."""
     tools = [t for t in TOOLS if not ONLY or t in ONLY]
     os9("makdir", f"{dsk},T/S", check=False)
@@ -871,13 +872,13 @@ def suite_self(dsk):
                 put(os.path.join(src, f), f"{dsk},{d}/{f}", text=True)
         mk = [f"* native.py's self suite: {tool} built on the F256", ""]
         mk += [f"{tool}.mod: {' '.join(o + '.r' for o in objs)}",
-               f"    llink /dd/LIB/cstart.r -z=objs -l=/dd/LIB/sys.l -l=/dd/LIB/clib.l "
+               f"    wlink /dd/LIB/cstart.r -z=objs -l=/dd/LIB/sys.l -l=/dd/LIB/clib.l "
                f"-o=/dd/{d}/{tool}.mod -n={tool}" + (f" -M={mem[0]}" if mem else "")
                + f" -m >{tool}.map", ""]
         for o in objs:
             defs, cc = self_flags(tool, o)
             mk += [f"{o}.r: {o}.c",
-                   f"    dcc -2 {' '.join('-d' + x[2:] for x in defs)} {' '.join(cc)} "
+                   f"    wcc -2 {' '.join('-d' + x[2:] for x in defs)} {' '.join(cc)} "
                    f"-r {o}.c", ""]
         mkf = os.path.join(WORK, "self.makefile")
         open(mkf, "w").write("\n".join(mk))
@@ -934,8 +935,8 @@ def suite_self(dsk):
 
 
 # Step 23: jfed's own F256 programs (~/projects/f256/jfed, outside devsys;
-# a program whose source is missing is skipped). C: name, source, dcc
-# options; built by native dcc, compared with the host passes.
+# a program whose source is missing is skipped). C: name, source, wcc
+# options; built by native wcc, compared with the host passes.
 JFED = os.path.expanduser("~/projects/f256/jfed")
 PROG_C = [("te", "te/te/te.c", "-m=2k"),
           ("dev", "dev-cc/dev.c", "-m=2k"),
@@ -946,7 +947,7 @@ PROG_C = [("te", "te/te/te.c", "-m=2k"),
           ("keytest", "textedit/keytest.c", ""),
           ("tedm", "textedit/texteditMv2046.c", "-m=2k")]
 # Assembly: name, source, defs (a NitrOS9 tree, or None: the source's own
-# directory has them); built by native las, compared with the host las
+# directory has them); built by native was, compared with the host was
 # (and lwasm, by lwdiff's rules, on the host)
 N9MAIN = os.path.expanduser("~/projects/wild/main/nitros9")
 N9TEXT = os.path.expanduser("~/projects/wild/newtextclutaddr/nitros9")   # SS.MTXTBLK
@@ -958,35 +959,35 @@ PROG_PRAGMAS = "pcaspcr,nosymbolcase,condundefzero,undefextern,dollarnotlocal,no
 
 
 def host_prog_c(name, src, opts):
-    """A C program through the host passes as dcc runs them, from a copy
-    named NAME.c (dcc68 names the psect after the file)."""
+    """A C program through the host passes as wcc runs them, from a copy
+    named NAME.c (wcc68 names the psect after the file)."""
     d = os.path.join(WORK, "progs-host")
     os.makedirs(d, exist_ok=True)
     shutil.copy(src, os.path.join(d, name + ".c"))
     env = lwdiff.clean_env()
-    dcc = os.path.join(DEVSYS, "dcc")
+    wcc = os.path.join(DEVSYS, "wcc")
 
     def run(argv, **kw):
         p = subprocess.run(argv, cwd=d, env=env, capture_output=True, **kw)
         if p.returncode:
             sys.exit(f"host {argv[0]} ({name}): {p.stderr.decode(errors='replace')[-500:]}")
         return p
-    pre = run([os.path.join(dcc, "CPP/dcpp"), "-I=" + os.path.dirname(src),
-               "-I=" + os.path.join(COCOC, "Defs"), name + ".c"])
+    pre = run([os.path.join(wcc, "CPP/wcpp"), "-I=" + os.path.dirname(src),
+               "-I=" + CINCLUDE, name + ".c"])
     open(os.path.join(d, name + ".i"), "wb").write(pre.stdout)
-    run([os.path.join(dcc, "CC09/dcc68"), name + ".i", f"-o={name}.raw.a"])
+    run([os.path.join(wcc, "CC09/wcc68"), name + ".i", f"-o={name}.raw.a"])
     with open(os.path.join(d, name + ".raw.a"), "rb") as fin:
-        opt = run([os.path.join(dcc, "COpt/dco68")], stdin=fin)
+        opt = run([os.path.join(wcc, "COpt/wco68")], stdin=fin)
     open(os.path.join(d, name + ".a"), "wb").write(opt.stdout)
     run([REF, f"-o={name}.r", name + ".a"])
     mem = [o.replace("-m=", "-M=") for o in opts.split() if o.startswith("-m=")]
-    run([os.path.join(DEVSYS, "llink/llink"), f"-o={name}"] + mem +
+    run([os.path.join(DEVSYS, "wlink/wlink"), f"-o={name}"] + mem +
         [os.path.join(CLIB, "cstart.r"), name + ".r", "-l=" + os.path.join(CLIB, "clib.l")])
     return os.path.join(d, name)
 
 
 def prog_asm_args(defs, srcdir, root):
-    """las options for one assembly program: the include path is the
+    """was options for one assembly program: the include path is the
     source's directory, then the tree's defs and level2/wildbits (where
     defsfile is), each under root (a host or an OS-9 path)."""
     inc = ["-I=" + root("src", srcdir)]
@@ -997,7 +998,7 @@ def prog_asm_args(defs, srcdir, root):
 
 
 def suite_progs(dsk):
-    """Step 23: jfed's programs built on the F256 (dcc for C, las for
+    """Step 23: jfed's programs built on the F256 (wcc for C, was for
     assembly), each compared with the same build by the host tools.
     Times come from date -t around each build."""
     os9("makdir", f"{dsk},T/P", check=False)
@@ -1010,7 +1011,7 @@ def suite_progs(dsk):
         if not os.path.exists(src) or (ONLY and not any(o in name for o in ONLY)):
             continue
         put(src, f"{dsk},T/P/{name}.c", text=True)
-        lines += [stamp(name, 0), f"dcc {name}.c {opts} -f=/dd/T/P/{name} >{name}.out >>{name}.err",
+        lines += [stamp(name, 0), f"wcc {name}.c {opts} -f=/dd/T/P/{name} >{name}.out >>{name}.err",
                   stamp(name, 1)]
         cprogs.append((name, src, opts))
     staged, dirmap = set(), {}     # each directory once, as T/P/D/<n>
@@ -1036,7 +1037,7 @@ def suite_progs(dsk):
         opt = os.path.join(WORK, name + ".opt")
         open(opt, "w").write("\n".join(args + [f"-o=/dd/T/P/{name}"]) + "\n")
         put(opt, f"{dsk},T/P/{name}.opt", text=True)
-        lines += [stamp(name, 0), f"las {name}.asm --args={name}.opt >{name}.out >>{name}.err",
+        lines += [stamp(name, 0), f"was {name}.asm --args={name}.opt >{name}.out >>{name}.err",
                   stamp(name, 1)]
         aprogs.append((name, src, defs))
 
@@ -1076,7 +1077,7 @@ def suite_progs(dsk):
             ok = get(f"{dsk},T/P/{name}", out)
             same = ok and p.returncode == 0 and open(out, "rb").read() == open(ref, "rb").read()
             print(f"  {name}: {os.path.getsize(out) if ok else 0} bytes, "
-                  f"{'identical to the host las' if same else 'DIFFERS' if ok else 'NOT BUILT'}, "
+                  f"{'identical to the host was' if same else 'DIFFERS' if ok else 'NOT BUILT'}, "
                   f"{elapsed(name)}")
             if not same:
                 print("    " + (os9_text(f"{dsk},T/P/{name}.out") or "").strip()[-600:]
@@ -1090,17 +1091,17 @@ def suite_progs(dsk):
 
 # D69: tools padded (harness/padmod.py) so their module ends below $E000
 # and leaves slot 7 free, so the first F$MapBlk window is at $E000, where
-# a block is RAM only to $FCFF. dco68 and llink must give the same output;
-# las and dcc68 can't get there under 48,385 bytes, and padded past it
+# a block is RAM only to $FCFF. wco68 and wlink must give the same output;
+# was and wcc68 can't get there under 48,385 bytes, and padded past it
 # their module and data may fill all 8 slots, so F$Fork may refuse them
 # (D25): the suite reports what the kernel does.
-TOPWIN = [("dco68", 24200), ("llink", 24200)]
-TOPBIG = [("las", 48600), ("dcc68", 48600)]
+TOPWIN = [("wco68", 24200), ("wlink", 24200)]
+TOPBIG = [("was", 48600), ("wcc68", 48600)]
 
 
 def suite_topwin(dsk):
-    """D69: te built with dco68 and llink padded into CMDS (every window
-    starts at $E000), and las and dcc68 padded, run from /dd/T/W/X beside
+    """D69: te built with wco68 and wlink padded into CMDS (every window
+    starts at $E000), and was and wcc68 padded, run from /dd/T/W/X beside
     the usual ones. Run it on its own: the padded tools replace CMDS's."""
     import padmod
     pads = os.path.join(WORK, "topwin")
@@ -1122,28 +1123,28 @@ def suite_topwin(dsk):
         padded(tool, size, f"{dsk},T/W/X/{tool}")
     src = os.path.join(JFED, "te/te/te.c")
     put(src, f"{dsk},T/W/te.c", text=True)
-    # te preprocessed and compiled on the host, for las and dcc68 alone
+    # te preprocessed and compiled on the host, for was and wcc68 alone
     host = os.path.join(pads, "host")
     os.makedirs(host, exist_ok=True)
     env = lwdiff.clean_env()
-    pre = subprocess.run([os.path.join(DEVSYS, "dcc/CPP/dcpp"), "-I=" + os.path.dirname(src),
-                          "-I=" + os.path.join(COCOC, "Defs"), src],
+    pre = subprocess.run([os.path.join(DEVSYS, "wcc/CPP/wcpp"), "-I=" + os.path.dirname(src),
+                          "-I=" + CINCLUDE, src],
                          env=env, capture_output=True, check=True).stdout
     open(os.path.join(host, "te.i"), "wb").write(pre)
-    subprocess.run([os.path.join(DEVSYS, "dcc/CC09/dcc68"), "te.i", "-o=te.raw.a"],
+    subprocess.run([os.path.join(DEVSYS, "wcc/CC09/wcc68"), "te.i", "-o=te.raw.a"],
                    cwd=host, env=env, capture_output=True, check=True)
     with open(os.path.join(host, "te.raw.a"), "rb") as fin:
-        opt = subprocess.run([os.path.join(DEVSYS, "dcc/COpt/dco68")], stdin=fin,
+        opt = subprocess.run([os.path.join(DEVSYS, "wcc/COpt/wco68")], stdin=fin,
                              env=env, capture_output=True, check=True).stdout
     open(os.path.join(host, "te.a"), "wb").write(opt)
     put(os.path.join(host, "te.i"), f"{dsk},T/W/te.i", text=True)
     put(os.path.join(host, "te.a"), f"{dsk},T/W/te.a", text=True)
     lines = ["chd /dd/T/W",
-             "las -o=ref.r te.a >lr.out >>lr.err",
-             "/dd/T/W/X/las -o=big.r te.a >lb.out >>lb.err",
-             "dcc68 te.i -o=ref.a >dr.out >>dr.err",
-             "/dd/T/W/X/dcc68 te.i -o=big.a >db.out >>db.err",
-             "dcc te.c -m=2k -f=/dd/T/W/te >te.out >>te.err",
+             "was -o=ref.r te.a >lr.out >>lr.err",
+             "/dd/T/W/X/was -o=big.r te.a >lb.out >>lb.err",
+             "wcc68 te.i -o=ref.a >dr.out >>dr.err",
+             "/dd/T/W/X/wcc68 te.i -o=big.a >db.out >>db.err",
+             "wcc te.c -m=2k -f=/dd/T/W/te >te.out >>te.err",
              "echo topwin done >w.ok"]
 
     def check():
@@ -1161,9 +1162,9 @@ def suite_topwin(dsk):
         te = fetch("te")
         ok = te is not None and te == open(ref, "rb").read()
         good &= ok
-        print(f"  te with dco68 and llink padded ({TOPWIN[0][1]:,} bytes, windows from $E000): "
+        print(f"  te with wco68 and wlink padded ({TOPWIN[0][1]:,} bytes, windows from $E000): "
               + ("identical to the host build" if ok else "DIFFERS or missing: " + err("te.err")))
-        for tool, ext, rname in (("las", "r", "lb.err"), ("dcc68", "a", "db.err")):
+        for tool, ext, rname in (("was", "r", "lb.err"), ("wcc68", "a", "db.err")):
             a, b = fetch("big." + ext), fetch("ref." + ext)
             if a is None:
                 print(f"  {tool} padded to {dict(TOPBIG)[tool]:,} bytes: didn't run ({err(rname) or 'no output'})")
@@ -1178,11 +1179,11 @@ def suite_topwin(dsk):
     return lines, check
 
 
-SUITES = {"las": suite_las, "link": suite_link, "cc": suite_cc, "make": suite_make,
+SUITES = {"was": suite_las, "las": suite_las, "link": suite_link, "cc": suite_cc, "make": suite_make,
           "progs": suite_progs,
           "self": suite_self, "lw": suite_lw,
           "obj": suite_obj, "img": suite_img, "topwin": suite_topwin}
-DEFAULT = ["las", "link", "cc", "make"]
+DEFAULT = ["was", "link", "cc", "make"]
 
 
 # ------------------------------------------------------------------ MAME
@@ -1236,7 +1237,7 @@ def run_mame(dsk, seconds):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("suites", nargs="*", help="las, link, cc (default: all)")
+    ap.add_argument("suites", nargs="*", help="was, link, cc (default: all)")
     ap.add_argument("--image", default=IMAGE, help="Jr2 disk image to copy")
     ap.add_argument("--seconds", type=int, default=7200,
                     help="emulated seconds before giving up")

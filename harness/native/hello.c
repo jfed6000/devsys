@@ -1,5 +1,5 @@
 /* hello.c - harness/native.py "cc" suite: compiled and linked on the F256 by
- * the native dcc, and on Linux by the host passes; both must agree.
+ * the native wcc, and on Linux by the host passes; both must agree.
  * Uses a name longer than 8 characters and a CoCoC library call. */
 
 #include <stdio.h>
@@ -18,6 +18,6 @@ int limit;
 
 main ()
 {
-    printf ("hello from dcc on the F256: %d\n", count_upwards (10));
+    printf ("hello from wcc on the F256: %d\n", count_upwards (10));
     exit (0);
 }

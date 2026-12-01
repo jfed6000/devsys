@@ -1,0 +1,79 @@
+# devsys - build everything with make, a C compiler and the shell
+# (step 33, DESIGN.md D72). No Python, no MAME, no CoCoC tree.
+#
+#   make                 the Linux tools, then the F256 tools and C libraries
+#   make check           build the F256 ones from scratch with a fixed date
+#                        and compare their SHA-256 sums with check/sums
+#   make sums            the same build, writing check/sums (after a change
+#                        to the tools or the libraries, on the reference host)
+#   make HOSTARCH=-m32   32-bit Linux tools (a test build; make clean first
+#                        when switching width)
+#   make decls           regenerate the tools' decls.h (needs gcc and Python:
+#                        after adding a function or changing a return type)
+#
+# The Linux tools are the passes the F256 build runs on Linux: was, wlink,
+# wcpp, wcc68, wco68 and the wcc driver. native/GNUmakefile then compiles,
+# assembles and links the seven F256 tools (native/bin) and clib/GNUmakefile
+# the C libraries (clib/lib). make check passes on any host whose tools
+# give the bytes devsys tested on the F256.
+
+HOSTARCH ?=
+HOSTDIRS := was/build/unix wlink wcc/CPP wcc/CC09 wcc/COpt wcc/DCC
+# The time every ROF header gets in make check and make sums (was reads
+# SOURCE_DATE_EPOCH): 2000-01-01 00:00 UTC
+EPOCH	:= 946684800
+
+.PHONY: all host native check sums clean decls
+
+all: native
+
+host:
+	@for d in $(HOSTDIRS); do \
+	    $(MAKE) -C $$d -f GNUmakefile HOSTARCH=$(HOSTARCH) || exit 1; \
+	done
+
+native: host
+	$(MAKE) -C native -f GNUmakefile
+
+# A clean F256 build with the fixed date and no topslot.py (Python)
+fresh: host
+	rm -rf native/obj native/bin clib/obj clib/lib
+	SOURCE_DATE_EPOCH=$(EPOCH) $(MAKE) -C native -f GNUmakefile TOPSLOT=
+.PHONY: fresh
+
+check: fresh
+	@sh check/sums.sh >check/sums.new
+	@if cmp -s check/sums check/sums.new; then \
+	    echo "make check: identical: the F256 tools and C libraries are the tested ones"; \
+	    rm -f check/sums.new; \
+	else \
+	    echo "make check: DIFFERENT (expected, then this host):"; \
+	    diff check/sums check/sums.new; \
+	    exit 1; \
+	fi
+
+sums: fresh
+	sh check/sums.sh >check/sums
+	@echo "check/sums written"
+
+clean:
+	@for d in $(HOSTDIRS); do $(MAKE) -C $$d -f GNUmakefile clean; done
+	rm -rf native/obj native/bin clib/obj clib/lib check/sums.new
+
+# Every function each tool defines, declared (harness/mkdecls.py, D72).
+# The flags are the tool's Linux ones that decide what it compiles.
+MKDECLS	= python3 $(CURDIR)/harness/mkdecls.py
+decls:
+	cd wcc/CPP && : >decls.h && $(MKDECLS) decls.h "wcpp, the preprocessor" -- \
+	    -fsigned-char -Dunix -DUNIX -DDCC -DDEBUG -- \
+	    scan.c dues.c eval.c history.c lex.c macros.c main.c misc.c parse.c
+	cd wcc/CC09 && : >decls.h && $(MKDECLS) decls.h "wcc68, the compiler pass" -- \
+	    -fsigned-char -DFUNCNAME -DUNIX -DPTREE -DPROF -DREGCONTS -- \
+	    bool.c build.c cmain.c codgen.c declare.c floats.c get.c inits.c lex.c \
+	    local.c longs.c misc.c optim.c prtree.c regscont.c stats.c tb.c \
+	    tranexp.c fp6809.c:FP6809 symdb.c bank.c
+	cd wcc/COpt && : >decls.h && $(MKDECLS) decls.h "wco68, the optimiser" -- \
+	    -fsigned-char -DUNIX -DDEBUG -DCONFDIR=\"x\" -- \
+	    main.c parse.c labels.c inst.c optim.c match.c misc.c ctype.c bank.c
+	cd wcc/DCC && : >decls.h && $(MKDECLS) decls.h "wcc, the compiler driver" -- \
+	    -fsigned-char -- dcc.c

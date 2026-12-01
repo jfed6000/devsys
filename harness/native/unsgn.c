@@ -1,8 +1,8 @@
 /* unsgn.c - an unsigned comparison with 0 must not test a stale carry
- * (docs/DESIGN.md D59). dco68 dropped "cmpd #0" after "ldd": a load sets
+ * (docs/DESIGN.md D59). wco68 dropped "cmpd #0" after "ldd": a load sets
  * N and Z as the compare does but leaves C alone, so "while (n > 0)"
  * (bhi, which tests C and Z) went by whatever carry the instruction
- * before had left. Here that is "n - 8192", which sets it: llink's
+ * before had left. Here that is "n - 8192", which sets it: wlink's
  * bigbuf.c counted 1 block where a 31K psect needs 4. */
 
 #include <stdio.h>

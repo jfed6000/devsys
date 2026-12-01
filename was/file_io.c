@@ -1,0 +1,1413 @@
+
+/* ******************************************************************** *
+ * part 8 - for RMA                                                     $
+ * This deals with input/output.. both printing/listing and the rof,    $
+ *                          symbol table etc..                          $
+ *                                                                      $
+ * $Id::                                                                $
+ * ******************************************************************** */
+
+#include <time.h>
+#ifndef COCO
+#include <stdlib.h>
+#endif
+#include "rma.h"
+
+#ifndef COCO
+/* The time las writes into ROF headers, listings and dtb/dts. With
+ * SOURCE_DATE_EPOCH set (reproducible-builds.org) it is that time, in UTC,
+ * so a build gives the same bytes every time (make check, step 33, D72);
+ * without it, the local time as before. */
+struct tm *
+nowtm (ZILCH)
+{
+    char *e = getenv ("SOURCE_DATE_EPOCH");
+    time_t t;
+
+    if (e && *e)
+    {
+        t = (time_t) strtol (e, NULL, 10);
+        return gmtime (&t);
+    }
+    t = time (0);
+    return localtime (&t);
+}
+#endif
+
+#define BEGIN 0                 /* fseek "place" */
+#define DO_FF putc( 0x0c, PrtPth );
+#define DO_CR putc ( '\n', PrtPth );
+
+/* A 16-bit value, high byte first. (The 6809 build used to fwrite the
+ * value's first two bytes, which for a long - a common's address - is
+ * the high half.) */
+#define PUTINT(i,c) (putc (((i) >> 8) & 0xff, c), putc ((i) & 0xff, c))
+
+static long CurFPos = 0;
+
+static struct binhead
+{                               /* header structure */
+#ifdef COCO
+    long h_sync;                /* d03e0 */
+    _ushort h_tylan;            /* d03e4 */
+#else
+    char h_sync[4];
+    char h_tylan[2];
+#endif
+    char h_valid,                                      /* d03e6 */
+         h_date[5],                                    /* d03e7 */
+         h_edit,                                       /* d03ec */
+         h_spare;                                      /* d03ed */
+#ifdef COCO
+    _ushort h_udata,    /* Uninit NDP data size */
+            h_udpd,     /* Uninit DP data size  */
+            h_idata,    /* Init NDP data size   */
+            h_idpd,     /* Init DP data size    */
+            h_ocode,    /* Code size            */
+            h_stack,    /* Stack size           */
+      h_entry;          /* Program entry point  */
+} RofHdr = {
+    0x62cd2387, 0, 0,
+   {0, 0, 0, 0, 0},
+    0, 1, 0, 0, 0, 0, 0, 0, 0
+};
+#else
+    char h_udata[2],
+         h_udpd[2],
+         h_idata[2],
+         h_idpd[2],
+         h_ocode[2],
+         h_stack[2],
+         h_entry[2];
+} RofHdr =
+{
+    {'\x62', '\xcd', '\x23', '\x87'},
+    { 0, 0},
+    0,
+    {0, 0, 0, 0, 0},
+    0, 1,
+    {0, 0},
+    {0, 0},
+    {0, 0},
+    {0, 0},
+    {0, 0},
+    {0, 0},
+    {0, 0}
+};
+
+#endif
+
+static void do_reflist (
+#ifdef __STDC__
+    REFH parm
+#endif
+);
+
+static int DecSFil ();
+
+static void PrtSmbl (
+#ifdef __STDC__
+    SYMH smbl
+#endif
+);
+
+static void wrtxtrn (
+#ifdef __STDC__
+    SYMH parm1
+#endif
+);
+
+static void wrt_global (
+#ifdef __STDC__
+    SYMH parm
+#endif
+);
+
+static void ck_xtrnl();
+
+/* ******************************************************** *
+ * GetOpts - Parse command line for options.                *
+ *          This uses the same routine that interprets      *
+ *          inline options (read from source file)          *
+ * ******************************************************** */
+
+/* ******************************************************** *
+ * set_pragmas() - lwasm's --pragma=a,b,c. The ones las     *
+ *          implements change its behaviour; the rest are   *
+ *          accepted and ignored, so lwasm command lines    *
+ *          work unchanged.                                 *
+ * ******************************************************** */
+
+static void
+#ifdef __STDC__
+set_pragmas (char *list)
+#else
+set_pragmas (list)
+     char *list;
+#endif
+{
+    char name[32];
+    register int n;
+
+    while (*list)
+    {
+        for (n = 0; *list && (*list != ',') && (n < 31); ++list)
+        {
+            name[n++] = _tolower (*list);
+        }
+
+        name[n] = '\0';
+
+        if (*list == ',')
+        {
+            ++list;
+        }
+
+        if (strcmp (name, "nosymbolcase") == 0)
+        {
+            PragNoCase = 1;
+        }
+        else if (strcmp (name, "condundefzero") == 0)
+        {
+            PragUndefZero = 1;
+        }
+        else if (strcmp (name, "export") == 0)
+        {
+            PragExport = 1;
+        }
+    }
+}
+
+/* -DNAME[=value] definitions from the command line (lwasm's -D) */
+
+static char *Defines[32];
+static int DefCount;
+
+/* ******************************************************** *
+ * do_defines() - Create a "set" symbol for each -D option, *
+ *          as if the source began with "NAME set value".   *
+ *          The value defaults to 1 and may be decimal,     *
+ *          $hex or 0x hex, like lwasm's.                   *
+ * ******************************************************** */
+
+void
+do_defines (ZILCH)
+{
+    int i;
+
+    for (i = 0; i < DefCount; ++i)
+    {
+        char name[SYMLEN];
+        register char *p = Defines[i];
+        register int n = 0;
+        long val = 1;
+        SYMH sym;
+
+        while (*p && (*p != '=') && (n < SYMLEN - 1))
+        {
+            name[n++] = *p++;
+        }
+
+        name[n] = '\0';
+
+        if (*p == '=')
+        {
+            int base = 10;
+
+            ++p;
+
+            if (*p == '$')
+            {
+                base = 16;
+                ++p;
+            }
+            else if ((p[0] == '0') && ((p[1] == 'x') || (p[1] == 'X')))
+            {
+                base = 16;
+                p += 2;
+            }
+
+            for (val = 0; *p; ++p)
+            {
+                int d = ((*p >= '0') && (*p <= '9')) ? (*p - '0')
+                      : ((*p >= 'a') && (*p <= 'f')) ? (*p - 'a' + 10)
+                      : ((*p >= 'A') && (*p <= 'F')) ? (*p - 'A' + 10) : 99;
+
+                if (d >= base)
+                {
+                    errexit ("bad -D value");
+                }
+
+                val = val * base + d;
+            }
+        }
+
+        if (n == 0)
+        {
+            errexit ("bad -D option");
+        }
+
+        if ( ! (sym = sym_find (name)))
+        {
+            sym = sym_add (name);
+        }
+
+        sym_settyp (sym, CODENT | INIENT);     /* a "set" symbol */
+        /* defined, a plain number. Keep LOC1BYT: it is the symbol
+         * table tree's "real right child" flag (symtab.c), and this runs
+         * again before pass 2 when the symbol may have children. */
+
+        sym_setmsk (sym, (sym_msk (sym) & LOC1BYT) | RELATIVE | DIRENT);
+        sym_setval (sym, val);
+    }
+}
+
+static void one_arg ();
+static char ModeSet;    /* --lwasm or --rma was given */
+
+/* ******************************************************************** *
+ * guess_mode() - With neither --lwasm nor --rma, the source decides:   *
+ *                the first "psect" means RMA, the first "section" or   *
+ *                "mod" means lwasm. Only the source files themselves   *
+ *                are read (not use files), and only a line's operation *
+ *                field counts. No such line: lwasm, as RMA can't put   *
+ *                code or data outside a psect (raw data files, fonts). *
+ *                Read a character at a time: las's data is one 8K      *
+ *                block (D37)                                           *
+ * ******************************************************************** */
+
+static void
+#ifdef __STDC__
+guess_mode (void)
+#else
+guess_mode ()
+#endif
+{
+    const char **src;
+    FILE *f;
+    char word[8];
+    int c, n, found = 0;
+
+    for (src = SrcNam; src < LastSrc; ++src)
+    {
+        if ( ! (f = fopen (*src, "r")))
+        {
+            return;     /* the assembly itself reports it */
+        }
+
+        c = getc (f);
+
+        while ((c != EOF) && ! found)
+        {
+            /* 0x0d and 0x0a, not '\n': on OS-9 '\n' is CR */
+
+            if ((c != '*') && (c != ';'))       /* not a comment line */
+            {
+                while ((c != EOF) && (c != ' ') && (c != '\t') &&
+                       (c != 0x0d) && (c != 0x0a))
+                {
+                    c = getc (f);       /* the label, if any */
+                }
+
+                while ((c == ' ') || (c == '\t'))
+                {
+                    c = getc (f);
+                }
+
+                n = 0;
+
+                while ((c != EOF) && (c != ' ') && (c != '\t') &&
+                       (c != 0x0d) && (c != 0x0a))
+                {
+                    if (n < (int) sizeof (word) - 1)
+                    {
+                        word[n] = _tolower (c);
+                    }
+
+                    ++n;
+                    c = getc (f);
+                }
+
+                if (n < (int) sizeof (word))
+                {
+                    word[n] = '\0';
+
+                    if (strcmp (word, "psect") == 0)
+                    {
+                        found = 1;      /* RMA, the default */
+                    }
+                    else if ((strcmp (word, "section") == 0) ||
+                             (strcmp (word, "mod") == 0))
+                    {
+                        LwasmMode = found = 1;
+                    }
+                }
+            }
+
+            while ((c != EOF) && (c != 0x0d) && (c != 0x0a))
+            {
+                c = getc (f);
+            }
+
+            c = getc (f);
+        }
+
+        fclose (f);
+
+        if (found)
+        {
+            return;
+        }
+    }
+
+    LwasmMode = 1;
+}
+
+/* ******************************************************************** *
+ * args_file() - --args=FILE: more arguments, read from FILE, separated *
+ *               by spaces, tabs or line ends. The OS-9 shell takes at  *
+ *               most 200 characters a line, and NitrOS9 builds need    *
+ *               longer las commands than that.                         *
+ * ******************************************************************** */
+
+static void
+#ifdef __STDC__
+args_file (char *name)
+#else
+args_file (name)
+     char *name;
+#endif
+{
+    FILE *f;
+    char word[256];
+    int c, n;
+
+    if ( ! (f = fopen (name, "r")))
+    {
+        errexit ("can't open --args file");
+    }
+
+    do
+    {
+        n = 0;
+
+        /* 0x0d and 0x0a, not '\n': on OS-9 '\n' is CR */
+
+        while (((c = getc (f)) != EOF) && (c != ' ') && (c != '\t') &&
+               (c != 0x0d) && (c != 0x0a))
+        {
+            if (n < (int) sizeof (word) - 1)
+            {
+                word[n++] = c;
+            }
+        }
+
+        if (n)
+        {
+            char *a = (char *) getmem (n + 1);
+
+            word[n] = '\0';
+            strcpy (a, word);
+            one_arg (a);
+        }
+    } while (c != EOF);
+
+    fclose (f);
+}
+
+/* ******************************************************************** *
+ * one_arg() - Handle one command-line argument.                        *
+ * ******************************************************************** */
+
+static void
+#ifdef __STDC__
+one_arg (char *arg)
+#else
+one_arg (arg)
+     char *arg;
+#endif
+{
+    char var;
+
+    if (strncmp (arg, "--pragma=", 9) == 0)
+    {
+        set_pragmas (arg + 9);
+    }
+    else if (strcmp (arg, "--lwasm") == 0)
+    {
+        LwasmMode = ModeSet = 1;
+    }
+    else if (strcmp (arg, "--rma") == 0)
+    {
+        LwasmMode = 0;
+        ModeSet = 1;
+    }
+    else if (strncmp (arg, "--defs=", 7) == 0)
+    {
+        preload_add (arg + 7);   /* preload.c */
+    }
+    else if (strncmp (arg, "--args=", 7) == 0)
+    {
+        args_file (arg + 7);
+    }
+    else if (strncmp (arg, "--defsimg=", 10) == 0)
+    {
+        ImgName = arg + 10;     /* defsimg.c */
+    }
+    else if ((*arg == '-') && (arg[1] == 'D'))
+    {
+        /* -D is case-sensitive: lower-case -d is the page depth */
+
+        if (DefCount >= 32)
+        {
+            errexit ("too many -D options");
+        }
+
+        Defines[DefCount++] = arg + 2;
+    }
+    else if (*arg == '-')
+    {
+        SrcChar = arg + 1;
+        set_opts ();        /* Check to see if SrcChar must be passed */
+
+        if ((OFlg) && ((var = _toupper (SrcChar[-1])) != '\0') &&
+            (var == 'O') && (*SrcChar == '='))
+        {
+            if (O_Nam)
+            {
+                errexit ("too many object files");
+            }
+            else
+            {
+                O_Nam = ++SrcChar;
+            }
+        }
+
+        if (_toupper(*SrcChar) == 'I')
+        {
+            char *p = ++SrcChar;
+
+            if (*p == '=')
+            {
+                p++;
+            }
+
+            incdirs[inccount++] = p;
+        }
+    }
+    else
+    {
+        if (LastSrc > &SrcNam[31])
+        {
+            errexit ("too many input files");
+        }
+
+        *(LastSrc++) = arg;
+    }
+}
+
+void
+#ifdef __STDC__
+GetOpts (unsigned _argc, char **_argv)  /* parse parameter line */
+#else
+GetOpts (_argc, _argv)
+     unsigned _argc;
+     char **_argv;
+#endif
+{
+    SrcFile = OutFile = 0;
+    PrtPth = stdout;
+    ++_argv;
+
+    while (--_argc)
+    {
+        one_arg (*_argv);
+        ++_argv;
+    }
+
+    if (LastSrc == SrcNam)
+    {
+        errexit ("no input file");
+    }
+
+    if ( ! ModeSet)
+    {
+        guess_mode ();
+    }
+
+    if ( ! O_Nam)
+    {
+        O_Nam = "output.r";
+    }
+}
+
+FILE *
+#ifdef __STDC__
+f_opn (const char *fna, char *fmo)
+#else
+f_opn (fna, fmo)
+     char *fna,
+      *fmo;
+#endif
+{
+    FILE *fptr;
+
+    if ( ! (fptr = fopen (fna, fmo)) )
+    {
+        fprintf (stderr, "\"%s\" - ", fna);
+
+        errexit ("can't open file");
+    }
+
+    return fptr;
+}
+
+/* Find and open a use-file: the name as given, else in each include
+ * directory. Returns the FILE * (UsePath is the path opened), or 0.
+ */
+
+char UsePath[128];
+
+FILE *
+#ifdef __STDC__
+u_find(char *fna, char *fmo)
+#else
+u_find(fna, fmo)
+    char *fna,
+         *fmo;
+#endif
+{
+     FILE           *fptr;
+     int            i;
+
+    /* First try the raw entry */
+
+    strncpy(UsePath, fna, sizeof (UsePath) - 1);
+
+    if ((fptr = fopen(UsePath, fmo)) != 0)
+    {
+        return fptr;
+    }
+
+    /* Try each include-path to open the use-file */
+
+    for (i = 0; i < inccount; i++)
+    {
+        /* Prepend include dirs in front */
+
+        sprintf(UsePath, "%s/%s", incdirs[i], fna);
+
+        if ((fptr = fopen(UsePath, fmo)) != 0)
+        {
+            return fptr;
+        }
+    }
+
+    return 0;
+}
+
+/* Open a use-file; it is an error if it can't be found */
+
+FILE *
+#ifdef __STDC__
+u_opn(char *fna, char *fmo)
+#else
+u_opn(fna, fmo)
+    char *fna,
+         *fmo;
+#endif
+{
+     FILE           *fptr;
+
+    if ((fptr = u_find(fna, fmo)) != 0)
+    {
+        return fptr;
+    }
+
+    fprintf(stderr, "\"%s\" - ", fna);
+    errexit("can't open file");
+    return 0;  /* Doesn't happen but it does keep gcc quiet */
+}
+
+/* ******************************************************************** *
+ * pagehdr() - If we're not on Pass 2 and not listing, do nothing.      *
+ *             If anything has been printed, first eject the page.      *
+ *             Print header with current time, set list_line to 2       *
+ * ******************************************************************** */
+
+void
+pagehdr (ZILCH)
+    /*  Prints header for listing */
+{
+#ifdef COCO
+    long now;
+    struct sgtbuf tm;
+#else
+    struct tm *tm;
+#endif
+
+    if (Pass2 && doList)
+    {
+        if (list_lin)
+        {
+            if (ff_flg)
+            {
+                DO_FF;
+            }
+            else
+            {
+                while (list_lin < PgDepth)
+                {
+                    DO_CR;
+                    ++list_lin;
+                }
+            }
+        }
+
+#ifdef COCO
+        getime (&tm);
+#else
+        tm = nowtm ();
+#endif
+        printf ("%s  %02d/%02d/%02d  %02d:%02d", "was 0.1 (from Microware RMA V2.0)",
+#ifdef COCO
+                tm.t_month, tm.t_day, tm.t_year + 1900,
+                tm.t_hour, tm.t_minute
+#else
+                tm->tm_mon + 1, tm->tm_mday, tm->tm_year + 1900,
+                tm->tm_hour, tm->tm_min
+#endif
+            );
+
+        printf ("   %-22s Page %03d\n", SrcNam[0], ++ListPag);
+        printf ("%s - %s\n\n", _nam, _ttl);
+        list_lin = 3;
+    }
+}
+
+/* **************************************************************** *
+ * newline() - Does a newline to listing.                           *
+ *             Ejects page and prints header if needed.             *
+ * **************************************************************** */
+
+void
+newline (ZILCH)
+{
+    if (Pass2 && doList)
+    {
+        if ((PgDepth - 3) < list_lin)
+        {
+            pagehdr ();
+        }
+
+        DO_CR;
+        ++list_lin;
+    }
+}
+
+/* ******************************************************************** *
+ * getsrcline() - Retrieve a line from a source.  The source line will  *
+ *                come from either the current source file, or the      *
+ *                macro file if we're reading a macro.                  *
+ * Returns: 1 on successful read of either sourcefile or macro          *
+ *          0 on end of sourcefile(s)                                   *
+ * ******************************************************************** */
+
+/* stdio's read buffer: CoCoC's FILE and glibc's (getsrcline) */
+
+#ifdef COCO
+char *lncopy ();
+#define BUFPTR(f) ((f)->_ptr)
+#define BUFEND(f) ((f)->_end)
+#else
+#ifdef __GLIBC__
+#define BUFPTR(f) ((f)->_IO_read_ptr)
+#define BUFEND(f) ((f)->_IO_read_end)
+#endif
+#endif
+
+int
+getsrcline (ZILCH)
+{
+    char _curchr;
+    register char *_dest;
+
+    /* If we are in a macro, get it from macro file,
+     * else get it from sourcefile
+     */
+
+    if (getmacline () == 0)
+    {
+        do
+        {
+            if (d00c4 && (ThisFile == FrstFil))
+            {
+                printf ("Asm:");
+            }
+
+            _dest = SrcChar = InpBuf;
+
+            /* Read up to end of line, EOF, or read error. A line may end
+             * with LF (Unix), CR (OS-9) or CR LF (DOS/Windows); the codes
+             * are written as numbers because '\n' is CR on OS-9. A line
+             * longer than InpBuf is cut short rather than overrunning it,
+             * and a last line with no line ending still counts.
+             */
+
+            for (;;)
+            {
+#ifdef BUFPTR
+                /* Ordinary characters straight from stdio's buffer (D64):
+                 * the same characters getc would return, without a call
+                 * each; getc below takes over at a line end, a character
+                 * that reads as EOF ((char)-1), or the end of the buffer. */
+
+#ifdef COCO
+                /* in assembly below (step 27) */
+                _dest = lncopy (SrcFile, _dest, &InpBuf[sizeof (InpBuf) - 1]);
+#else
+                register char *_p = BUFPTR (SrcFile);
+                char *_end = BUFEND (SrcFile),
+                     *_lim = &InpBuf[sizeof (InpBuf) - 1];
+
+                while (_p < _end)
+                {
+                    /* One test passes every ordinary character: below it
+                     * are 0x00-0x0d and (char)-1 */
+
+                    if (((unsigned char)((_curchr = *_p) + 1) <= 0x0e) &&
+                        ((_curchr == 0x0a) || (_curchr == 0x0d) ||
+                         (_curchr == -1)))
+                    {
+                        break;
+                    }
+
+                    if (_dest < _lim)
+                    {
+                        *(_dest++) = _curchr;
+                    }
+
+                    ++_p;
+                }
+
+                BUFPTR (SrcFile) = _p;
+#endif
+#endif
+                if ((_curchr = getc (SrcFile)) == -1)
+                {
+                    break;
+                }
+
+                if ((_curchr == 0x0a) || (_curchr == 0x0d))
+                {
+                    if (_curchr == 0x0d)
+                    {
+                        int _next = getc (SrcFile);
+
+                        if ((_next != 0x0a) && (_next != -1))
+                        {
+                            ungetc (_next, SrcFile);
+                        }
+                    }
+
+                    *_dest = '\0';
+                    ++ListLin;
+                    return 1;
+                }
+
+                if (_dest < &InpBuf[sizeof (InpBuf) - 1])
+                {
+                    *(_dest++) = _curchr;
+                }
+            }
+
+            if (_dest != InpBuf)    /* last line had no line ending */
+            {
+                *_dest = '\0';
+                ++ListLin;
+                return 1;
+            }
+        } while (DecSFil ());
+
+        return 0;
+    }
+    else
+    {
+        return 1;
+    }
+}
+
+/* ************************************************************ *
+ * DecSFil() - Close current input file, decrements file stack  *
+ *             and points SrcFile to previous file in stack     *
+ * Returns: 0 when all sourcefiles are exhausted                *
+ *          1 otherwise                                         *
+ * ************************************************************ */
+
+static int
+DecSFil (ZILCH)
+{
+    if (ThisFile == FrstFil)
+    {
+        return 0;
+    }
+
+    if (fclose (SrcFile))
+    {
+        e_report ("file close error");
+    }
+
+    SrcFile = *(--ThisFile);
+
+    if (ThisFile == ImgBase)
+    {
+        img_end ();             /* the use defsimg.c records has ended */
+    }
+
+    return 1;
+}
+
+/* ******************************************** *
+ * DoSymTbl() - Print Symbol table to stdout    *
+ * ******************************************** */
+
+void
+DoSymTbl (ZILCH)
+{
+    printf ("\nSymbol Table\n");
+    PgWidth -= 24;
+    sym_walk (PrtSmbl);
+
+    if (SColumn > 0)
+    {
+        printf ("\n");
+    }
+
+    printf ("\n");
+}
+
+/* ************************************************************ *
+ * PrtSmbl() - Called by sym_walk() to format and print symbol   *
+ *             description to stdout for symbol defined in      *
+ *             symbol passed in the parameter           *
+ * ************************************************************ */
+
+static void
+#ifdef __STDC__
+PrtSmbl (SYMH smbl)
+#else
+PrtSmbl (smbl)
+     SYMH smbl;
+#endif
+{
+    register SYMH sblptr = smbl;
+
+    if (SColumn > 0)
+    {
+        printf ("  |");
+    }
+
+    printf ("  %-9s %02x %02x %04x", sym_name (sblptr),
+                                     sym_typ (sblptr),
+                                     (sym_msk (sblptr)) & 0xff,
+                                     sym_val (sblptr));
+
+    if (((SColumn += 25) > PgWidth) || NarrowList)
+    {
+        printf ("\n");
+        SColumn = 0;
+    }
+}
+
+/* ******************************************************************** *
+ * do_psect() - Interprets the psect line and sets up the ROF header    *
+ *              Also, on Pass 2, establishes some of the file positions *
+ *              in the output file if there is an output file           *
+ *              and writes Global data                                  *
+ * ******************************************************************** */
+
+void
+do_psect (ZILCH)
+{
+    char rof_nam[16];
+    register char *destptr;
+#ifdef COCO
+    long now;
+    struct sgtbuf tm;
+#else
+    struct tm *tm;
+#endif
+
+    if (*SrcChar != '\0')
+    {
+        int _namlen;
+        destptr = rof_nam;
+        _namlen = 16;
+
+        /* move psect name to local rof_nam */
+
+        while ((_namlen--) && (*SrcChar != '\0') && (*SrcChar != ','))
+        {
+            *(destptr++) = *(SrcChar++);
+        }
+
+        *destptr = '\0';
+
+        /* Type */
+
+        if (iscomma ())
+        {
+            getNmbr ();
+            ck_xtrnl ();
+#ifdef COCO
+            RofHdr.h_tylan = NmbrInt << 8;
+#else
+            RofHdr.h_tylan[0] = NmbrInt & 0xff;
+#endif
+            /* Language */
+
+            if (iscomma ())
+            {
+                getNmbr ();
+                ck_xtrnl ();
+#ifdef COCO
+                RofHdr.h_tylan |= NmbrInt;
+#else
+                RofHdr.h_tylan[1] = NmbrInt & 0xff;
+#endif
+                /* Edition */
+
+                if (iscomma ())
+                {
+                    getNmbr ();
+                    ck_xtrnl ();
+                    RofHdr.h_edit = NmbrInt;
+
+                    /* Stack size */
+
+                    if (iscomma ())
+                    {
+                        getNmbr ();
+                        ck_xtrnl ();
+#ifdef COCO
+                        RofHdr.h_stack = NmbrInt;
+#else
+                        storInt (RofHdr.h_stack, NmbrInt);
+#endif
+                        /* Code entry address */
+
+                        if (iscomma ())
+                        {
+                            getNmbr ();
+                            ck_xtrnl ();
+#ifdef COCO
+                            RofHdr.h_entry = NmbrInt;
+#else
+                            storInt (RofHdr.h_entry, NmbrInt);
+#endif
+                        }
+                    }
+                }
+            }
+        }
+    }
+    else
+    {
+        strcpy (rof_nam, "program");
+    }
+
+#ifdef COCO
+    getime (&tm);
+    _strass (RofHdr.h_date, &tm, 5);
+#else
+    tm = nowtm ();
+    RofHdr.h_date[0] = (tm->tm_year) & 0xff;
+    RofHdr.h_date[1] = (tm->tm_mon) & 0xff;
+    RofHdr.h_date[2] = (tm->tm_mday) & 0xff;
+    RofHdr.h_date[3] = (tm->tm_hour) & 0xff;
+    RofHdr.h_date[4] = (tm->tm_min) & 0xff;
+#endif
+    RofHdr.h_valid = HadError;
+    RofHdr.h_spare = rversion;
+#ifdef COCO
+    RofHdr.h_udata = U_data;
+    RofHdr.h_udpd = U_dpd;
+    RofHdr.h_idata = I_data;
+    RofHdr.h_idpd = I_dpd;
+    RofHdr.h_ocode = CodeSize;
+#else
+    storInt (RofHdr.h_udata, U_data);
+    storInt (RofHdr.h_udpd, U_dpd);
+    storInt (RofHdr.h_idata, I_data);
+    storInt (RofHdr.h_idpd, I_dpd);
+    storInt (RofHdr.h_ocode, CodeSize);
+#endif
+
+    /* If applicable:
+     * Write ROF header and write Global data info
+     * Initialize file positions for begin of code, idpd, and idat
+     */
+
+    if (Pass2 && OutFile)
+    {
+        RofHdLoc = ftell (OutFile);     /*  ?? OutFile assumed */
+        fwrite (&RofHdr, sizeof (RofHdr), 1, OutFile);
+        fputs (rof_nam, OutFile);
+        putc ('\0', OutFile);
+        /*fwrite( &GlobCnt, 2, 1, OutFile ); */
+        PUTINT (GlobCnt, OutFile);
+
+        if (GlobCnt)
+        {
+            sym_walk (wrt_global);
+        }
+
+        O_idatBegin = (O_idpdBegin = (OCodeBegin = CurFPos = ftell (OutFile)) +
+                 (long) CodeSize) + (long) I_dpd;
+    }
+}
+
+static void
+ck_xtrnl (ZILCH)
+{
+    if (Pass2 && RefExtern)
+    {
+        e_report ("no external allowed");
+    }
+}
+
+
+void
+wrtvalid (ZILCH)                 /* Write Valid into ROF header */
+{
+    unsigned hd_sz = (unsigned) (INTP) (&(RofHdr.h_valid)) - (unsigned) (INTP) (&RofHdr);
+
+    if ((OutFile == 0) || (OFlg <= 0))
+    {
+        return;
+    }
+
+    fseek (OutFile, (RofHdLoc + (long) hd_sz), BEGIN);
+    putc (HadError, OutFile);
+    CurFPos = RofHdLoc + (long) hd_sz + 1;
+}
+
+
+void
+#ifdef __STDC__
+w_ocod (char *_codaddr, int _codlen)
+#else
+w_ocod (_codaddr, _codlen)
+     char *_codaddr;
+     int _codlen;
+#endif
+{
+    register long *_filpos;
+
+    if (S_Addrs && _codlen)
+    {
+        *S_Addrs += _codlen;
+
+        if (InModule || InTop)
+        {
+            mod_write (_codaddr, _codlen);
+            return;
+        }
+
+        if ( (Pass2) && (DLocField & DIRENT) && (OutFile) && (OFlg > 0) )
+        {
+            if (WhereLoc & CODENT)
+            {
+                _filpos = &OCodeBegin;
+            }
+            else
+            {
+                if (WhereLoc & DIRENT)
+                {
+                    _filpos = &O_idpdBegin;
+                }
+                else
+                {               /* INIENT (clear/init data) */
+                    _filpos = &O_idatBegin;
+                }
+            }
+
+            if (CurFPos != *_filpos)
+            {
+                fseek (OutFile, *_filpos, BEGIN);
+            }
+
+            fwrite (_codaddr, _codlen, 1, OutFile);
+            CurFPos = *_filpos = *_filpos + (long) _codlen;
+        }
+    }
+}
+
+/* **************************************************************** *
+ * wrt_refs() - Write all external, local, dp, non-dp refs          *
+ *              and common symbols if applicable                    *
+ * **************************************************************** */
+
+void
+wrt_refs (ZILCH)
+{
+    if (OutFile)
+    {
+        fseek (OutFile, O_idatBegin, BEGIN);
+
+        /* Write external references */
+
+        PUTINT (ref_cnt, OutFile);
+
+        if (ref_cnt)
+        {
+            sym_walk (wrtxtrn);
+        }
+
+        /* Write local count */
+
+        PUTINT (locl_cnt, OutFile);
+
+        if (locl_cnt)                   /* Write locals, if any */
+        {
+            if (sym_refs (LRefs_Code))              /* refs to code */
+            {
+                do_reflist (sym_refs (LRefs_Code));
+            }
+
+            if (sym_refs (LRefs_DPD))              /* refs to dp data */
+            {
+                do_reflist (sym_refs (LRefs_DPD));
+            }
+
+            if (sym_refs (LRefs_NonDPdat))              /* refs to non-dp data */
+            {
+                do_reflist (sym_refs (LRefs_NonDPdat));
+            }
+        }
+
+        /* Write commons if rof version > 0 */
+
+        if (rversion)
+        {
+            /*fwrite( &comn_cnt, 2, 1, OutFile ); */
+            PUTINT (comn_cnt, OutFile);
+
+            if (comn_cnt)
+            {
+                sym_walk (wrtCmmns);
+            }
+        }
+    }
+}
+
+/* ************************************************************ *
+ * wrt_global() - sym_walk function.                             *
+ *                Writes an entry contained in the symblstr     *
+ *                passed as a parameter, into the ROF file      *
+ * ************************************************************ */
+
+static void
+#ifdef __STDC__
+wrt_global (SYMH parm)
+#else
+wrt_global (parm)
+     SYMH parm;
+#endif
+{
+    register SYMH reg = parm;
+
+    short sbloffst;
+    char styp;
+
+    /* if bit for 0x40 (NEGMASK) NOT SET */
+
+    if ( (sym_msk (reg) & 0xc6) == (RELATIVE | CODENT | DIRENT) &&
+         (sym_typ (reg) != (CODENT | DIRENT | INIENT)) )
+    {
+        fputs (sym_name (reg), OutFile);
+        putc ('\0', OutFile);           /* Null-termiat name */
+
+        /* write symbol type (8-bit), offset (16-bit) */
+
+        styp = sym_typ (reg);
+        sbloffst = sym_val (reg);
+
+        /* llink only accepts a constant for a plain value; an exported
+         * "set" symbol's final value is just that (lwasm mode, where the
+         * export pragma exports set symbols too) */
+
+        if (LwasmMode && ((styp & 0x0f) == (CODENT | INIENT)))
+        {
+            styp = (styp & 0xf0) | CODENT | DIRENT;
+        }
+#ifdef COCO
+        fwrite( &styp, 3, 1, OutFile );
+#else
+        putc (styp, OutFile);
+        PUTINT (sbloffst, OutFile);
+#endif
+    }
+}
+
+/* ******************************************************** *
+ * CountRfs() : counts references and apparently reverses   *
+ *              the direction ->NxtRef points in the line   *
+ * Used for externals and commons                           *
+ * ******************************************************** */
+
+
+static int
+CountRfs
+#ifdef __STDC__
+    (SYMH smbls)
+#else
+    (smbls)
+    SYMH smbls;
+#endif
+{
+    register REFH _curnt;
+    REFH next;
+    int _refcount;
+
+    _refcount = 0;
+    next = sym_refs (smbls);          /* init next */
+    sym_setrefs (smbls, 0);
+
+    while ( (_curnt = next) )
+    {
+        next = ref_next (_curnt);
+        ref_setnext (_curnt, sym_refs (smbls));     /* Point NxtRef to prev ref    */
+        sym_setrefs (smbls, _curnt);             /* point sym_refs (smbls) to last */
+        ++_refcount;
+    }
+
+    return _refcount;
+}
+
+static void
+wrtxtrn 
+#ifdef __STDC__
+    (SYMH parm1)
+#else
+    (parm1)
+     SYMH parm1;
+#endif
+{
+    register SYMH smbldef = parm1;
+    short numrefs;
+
+    if (    ! ((sym_msk (smbldef) & (NEGMASK | DIRENT)))
+         &&   (sym_refs (smbldef))
+         &&   ((numrefs = sym_typ (smbldef) & 0x0f) != (CODENT | DIRENT))
+         &&   (numrefs != (CODENT | INIENT)))
+    {
+        /* Write null-terminated symbol name */
+        fputs (sym_name (smbldef), OutFile);
+        putc ('\0', OutFile);
+
+        numrefs = CountRfs (smbldef);   /* Ref count */
+        PUTINT (numrefs, OutFile);
+
+        /* List all references to this name */
+
+        do_reflist (sym_refs (smbldef));
+    }
+}
+
+/* ******************************************************************** *
+ * do_reflist() - Writes the whole list of references passed in the     *
+ *                parameter                                             *
+ * ******************************************************************** */
+
+static void
+#ifdef __STDC__
+do_reflist (REFH parm)
+#else
+do_reflist (parm)
+     REFH parm;
+#endif
+{
+    register REFH sref = parm;
+
+    /* No fwrite of the entry, as RMA's 6809 build did: sref is a handle
+     * into a banked block (symtab.c), not an address */
+
+    while (sref)
+    {
+        putc (ref_typ (sref), OutFile);
+        PUTINT ((int) ref_off (sref), OutFile);
+        sref = ref_next (sref);
+    }
+}
+
+void
+#ifdef __STDC__
+wrtCmmns (SYMH parm)
+#else
+wrtCmmns (parm)
+     SYMH parm;
+#endif
+{
+    register SYMH reg = parm;
+    int var;
+
+    /* DIRENT && CODENT && RELATIVE && ! NEGMASK */
+
+    if (((sym_msk (reg) & 0xc6) == (RELATIVE | CODENT | DIRENT)) &&
+         ((sym_typ (reg) & 0x0f) == 7))    /* Code for Common */
+    {
+        fputs (sym_name (reg), OutFile);
+        putc ('\0', OutFile);
+
+        PUTINT (sym_val (reg), OutFile); /* Address of common  */
+
+        var = CountRfs (reg);          /* Count refs to this */
+        PUTINT (var, OutFile);
+
+        do_reflist (sym_refs (reg));      /* Write all refs     */
+    }
+}
+
+#ifdef COCO
+/* lncopy (fp, dest, lim): getsrcline's loop above on the 6809 (step 27:
+ * DCC's code took about 19 instructions a character, this 11). Copies
+ * the ordinary characters at fp's _ptr (stdio.h: _ptr at 0, _end at 4)
+ * to dest while dest < lim (the rest of an overlong line is dropped),
+ * stops before LF, CR or the byte that reads as EOF ((char)-1: c + 1 is
+ * 0x0b, 0x0e or 0, and only 0x00-0x0d and 0xff give c + 1 <= 0x0e), or
+ * at the end of the buffer; sets _ptr there and returns dest. No operand
+ * here ends in ",y": dco68 -2 would make it an extended address */
+#asm
+lncopy: pshs u
+ ldx 4,s fp
+ ldd 4,x _end
+ pshs d
+ ldx ,x _ptr
+ ldu 8,s dest
+lnc1 cmpx ,s
+ bhs lnc4
+ lda ,x+
+ tfr a,b
+ incb
+ cmpb #$0E
+ bls lnc5
+lnc2 cmpu 10,s lim
+ bhs lnc1
+ sta ,u+
+ bra lnc1
+lnc5 cmpb #$0B LF
+ beq lnc3
+ cmpb #$0E CR
+ beq lnc3
+ tstb (char)-1
+ bne lnc2
+lnc3 leax -1,x for getc
+lnc4 tfr x,d
+ ldx 6,s
+ std ,x _ptr
+ tfr u,d
+ leas 2,s
+ puls u,pc
+#endasm
+#endif

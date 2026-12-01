@@ -15,7 +15,7 @@ definitions, code and initialised data, references and fixups.
   --verbose  print what differs in each differing member
 
 Members are matched by psect name; the order of the library is compared
-too (llink takes members in order). A member's references are compared as
+too (wlink takes members in order). A member's references are compared as
 sets of (name, offset, flags), so their order in the file doesn't matter.
 Exit status 0 when every member is the same.
 """

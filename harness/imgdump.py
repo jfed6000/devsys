@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""imgdump - print a las defs image (--defsimg=FILE, las/defsimg.c).
+"""imgdump - print a was defs image (--defsimg=FILE, was/defsimg.c).
 
   imgdump.py FILE          summary: what it needs, files, counters
   imgdump.py FILE --all    also every symbol (S)
-  imgdump.py FILE --6809   an image native las wrote (big-endian, 16-bit
-                           ints); the default is one from Linux las
+  imgdump.py FILE --6809   an image native was wrote (big-endian, 16-bit
+                           ints); the default is one from Linux was
 
 Values are in the byte order of the machine that wrote the image: on
 Linux a symbol's value and the G counters are 4-byte little-endian ints;

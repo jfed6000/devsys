@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""regress - check that a change to las didn't change its behaviour.
+"""regress - check that a change to was didn't change its behaviour.
 
-Builds a reference las from a git revision (default: HEAD, the last commit)
-and the current las from the working tree, runs both on the same inputs, and
+Builds a reference was from a git revision (default: HEAD, the last commit)
+and the current was from the working tree, runs both on the same inputs, and
 compares everything they produce:
 
   - the object file (ROF), ignoring the assembly timestamp
@@ -13,7 +13,7 @@ Inputs:
   rma    hand-written RMA-syntax sources (.a files containing psect) from
          corpus/ and ~/projects/dcc/CoCoC
   dcc    C sources from ~/projects/dcc/CoCoC/Source compiled to RMA assembly
-         by devsys's DCC (dcc/: dcpp, dcc68, dco68); files that don't compile are
+         by devsys's DCC (wcc/: wcpp, wcc68, wco68); files that don't compile are
          skipped
   lwdiff the NitrOS9 Level 2 build commands from lwdiff.py (mostly errors
          today, but error output is behaviour too)
@@ -26,8 +26,8 @@ Usage:
     python3 harness/regress.py              # compare working tree with HEAD
     python3 harness/regress.py --ref 9b3c026
     python3 harness/regress.py --show 3     # print the first 3 differences
-    ASAN_OPTIONS=detect_leaks=0 python3 harness/regress.py --current las/build/asan/las
-                                            # memory-check build (las/build/asan)
+    ASAN_OPTIONS=detect_leaks=0 python3 harness/regress.py --current was/build/asan/was
+                                            # memory-check build (was/build/asan)
 """
 import argparse
 import concurrent.futures
@@ -42,12 +42,13 @@ import io
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
+CINCLUDE = os.path.join(DEVSYS, "clib", "include")   # the wcc library's C headers (step 33)
 HOME = os.path.expanduser("~")
 sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
 
 COCOC = os.path.join(HOME, "projects/dcc/CoCoC")
-DCC = os.path.join(os.path.dirname(HERE), "dcc")    # devsys's fork (phase 6)
+DCC = os.path.join(os.path.dirname(HERE), "wcc")    # devsys's fork (phase 6)
 WORK = os.path.join(HERE, "out", "regress")
 TIMEOUT = 30
 
@@ -59,28 +60,33 @@ def sh(argv, **kw):
 # ---------------------------------------------------------------- builds
 
 def build_reference(rev):
-    """Build las from a git revision. Cached per commit."""
+    """Build was from a git revision. Cached per commit. Step 32 renamed
+    las/ to was/ and the program las to was: older revisions have the old
+    names."""
     commit = sh(["git", "-C", DEVSYS, "rev-parse", rev], text=True).stdout.strip()
     if not commit:
         sys.exit(f"unknown revision {rev}")
     root = os.path.join(WORK, "ref-" + commit[:12])
-    binary = os.path.join(root, "las/build/unix/las")
-    if not os.path.exists(binary):
+    top = "was" if sh(["git", "-C", DEVSYS, "cat-file", "-e", f"{commit}:was"]).returncode == 0 else "las"
+    unix = os.path.join(root, top, "build", "unix")
+    def built():
+        return [os.path.join(unix, n) for n in ("was", "las") if os.path.exists(os.path.join(unix, n))]
+    if not built():
         shutil.rmtree(root, ignore_errors=True)
         os.makedirs(root)
-        tar = sh(["git", "-C", DEVSYS, "archive", commit, "las"]).stdout
+        tar = sh(["git", "-C", DEVSYS, "archive", commit, top]).stdout
         tarfile.open(fileobj=io.BytesIO(tar)).extractall(root)
-        p = sh(["make", "-C", os.path.join(root, "las/build/unix")], text=True)
-        if p.returncode or not os.path.exists(binary):
+        p = sh(["make", "-C", unix], text=True)
+        if p.returncode or not built():
             sys.exit("reference build failed:\n" + p.stdout + p.stderr)
-    return binary, commit
+    return built()[0], commit
 
 
 def build_current():
-    p = sh(["make", "-C", os.path.join(DEVSYS, "las/build/unix")], text=True)
-    binary = os.path.join(DEVSYS, "las/build/unix/las")
+    p = sh(["make", "-C", os.path.join(DEVSYS, "was/build/unix")], text=True)
+    binary = os.path.join(DEVSYS, "was/build/unix/was")
     if p.returncode or not os.path.exists(binary):
-        sys.exit("las build failed:\n" + p.stdout + p.stderr)
+        sys.exit("was build failed:\n" + p.stdout + p.stderr)
     warnings = [l for l in (p.stdout + p.stderr).splitlines() if "warning" in l.lower()]
     return binary, warnings
 
@@ -103,7 +109,7 @@ def rma_inputs():
     for path in found:
         d = os.path.dirname(path)
         jobs.append({"id": "rma/" + os.path.relpath(path, HOME), "cwd": d,
-                     "args": [path, f"-i={d}", f"-i={os.path.join(COCOC, 'Defs')}"]})
+                     "args": [path, f"-i={d}", f"-i={CINCLUDE}"]})
     return jobs
 
 
@@ -111,7 +117,7 @@ def dcc_inputs():
     """C sources compiled to RMA assembly with the host DCC."""
     outdir = os.path.join(WORK, "dcc-devsys")   # not "dcc": CoCoC DCC's cache
     os.makedirs(outdir, exist_ok=True)
-    defs = os.path.join(COCOC, "Defs")
+    defs = CINCLUDE
     sources = sorted(glob.glob(os.path.join(COCOC, "Source", "**", "*.c"), recursive=True))
 
     def compile_one(src):
@@ -121,7 +127,7 @@ def dcc_inputs():
             return out
         d = os.path.dirname(src)
         try:
-            pre = sh([os.path.join(DCC, "CPP/dcpp"), f"-I={d}", f"-I={defs}", src],
+            pre = sh([os.path.join(DCC, "CPP/wcpp"), f"-I={d}", f"-I={defs}", src],
                      cwd=outdir, timeout=TIMEOUT)
             if pre.returncode or not pre.stdout:
                 return None
@@ -129,12 +135,12 @@ def dcc_inputs():
             raw = os.path.join(outdir, rel + ".raw.a")
             with open(ipath, "wb") as f:
                 f.write(pre.stdout)
-            # dcc68 writes temporary files (cstr.*) to the current directory
-            c = sh([os.path.join(DCC, "CC09/dcc68"), ipath, f"-o={raw}"], cwd=outdir, timeout=TIMEOUT)
+            # wcc68 writes temporary files (cstr.*) to the current directory
+            c = sh([os.path.join(DCC, "CC09/wcc68"), ipath, f"-o={raw}"], cwd=outdir, timeout=TIMEOUT)
             if c.returncode or not os.path.exists(raw):
                 return None
             with open(raw, "rb") as fin, open(out, "wb") as fout:
-                o = subprocess.run([os.path.join(DCC, "COpt/dco68")], stdin=fin, stdout=fout,
+                o = subprocess.run([os.path.join(DCC, "COpt/wco68")], stdin=fin, stdout=fout,
                                    stderr=subprocess.DEVNULL, env=lwdiff.clean_env(), timeout=TIMEOUT)
             if o.returncode:
                 os.remove(out)
@@ -149,7 +155,7 @@ def dcc_inputs():
 
 
 def lwdiff_inputs():
-    """The NitrOS9 build commands, translated to las arguments as lwdiff does."""
+    """The NitrOS9 build commands, translated to was arguments as lwdiff does."""
     nitros9 = lwdiff.DEFAULT_NITROS9
     workdir = os.path.join(WORK, "lwdiff")
     os.makedirs(workdir, exist_ok=True)
@@ -172,11 +178,14 @@ BANNER = re.compile(r"^(.*?)\s+\d\d/\d\d/\d{4}\s+\d\d:\d\d\s")
 
 
 def normalise_listing(text):
-    """Blank out the date and time in page headers; the program name stays."""
+    """Blank out the date and time in page headers; the program name stays,
+    except that las and was (step 32's rename) count as the same."""
     out = []
     for line in text.splitlines():
         m = BANNER.match(line)
-        out.append(BANNER.sub(r"\1 <date> ", line) if m else line)
+        if m:
+            line = BANNER.sub(r"\1 <date> ", line).replace("las 0.1 (from", "was 0.1 (from")
+        out.append(line)
     return "\n".join(out)
 
 
@@ -194,7 +203,7 @@ def run(binary, job, tag):
     if os.path.exists(out):
         os.remove(out)
     argv = [binary] + job["args"] + ["-l", "-s", f"-o={out}"]
-    # Each run gets its own empty directory: las writes its macro work file
+    # Each run gets its own empty directory: was writes its macro work file
     # (rma.tmp) to the current directory, so parallel runs in one directory
     # would overwrite each other's, and we don't want it in source trees.
     # Sources and use files are found through absolute paths and -i.
@@ -242,8 +251,8 @@ def main():
     ap.add_argument("--skip", action="append", default=[], choices=["rma", "dcc", "lwdiff"],
                     help="leave out an input group, e.g. --skip lwdiff when a change is meant "
                          "to alter NitrOS9 results (compare those with lwdiff.py instead)")
-    ap.add_argument("--current", help="test this las binary instead of building las/build/unix "
-                    "(e.g. las/build/asan/las, with ASAN_OPTIONS=detect_leaks=0)")
+    ap.add_argument("--current", help="test this was binary instead of building was/build/unix "
+                    "(e.g. was/build/asan/was, with ASAN_OPTIONS=detect_leaks=0)")
     args = ap.parse_args()
 
     ref_bin, commit = build_reference(args.ref)
@@ -275,7 +284,7 @@ def main():
             clean[kind] += 1
 
     failed = [(j, d) for j, d in results if d]
-    print(f"reference: las at {commit[:8]} ({args.ref})")
+    print(f"reference: was at {commit[:8]} ({args.ref})")
     print(f"inputs: {len(rma)} RMA sources, {len(dcc)} DCC-compiled C files "
           f"(of {csources}), {len(lwd)} NitrOS9 build commands")
     print(f"assembled to an object file by the reference: rma {clean['rma']}, "

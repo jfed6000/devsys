@@ -1,28 +1,27 @@
-# clib/GNUmakefile - the C libraries, built by devsys's own DCC and las (step 18)
+# clib/GNUmakefile - the C libraries, built by devsys's own DCC and was (step 18)
 #
 #   make -f GNUmakefile          # lib/cstart.r, lib/clib.l, lib/clibt.l, lib/sys.l
 #
 # The sources are our fork of CoCoC's (Source/Libs/KLibc and SysLib, at
 # CoCoC 68fdbf9). CoCoC's own Lib/*.l were built by Microware-era tools that
-# kept 8 characters of a name (localtim, sinterse), which llink bridges with
+# kept 8 characters of a name (localtim, sinterse), which wlink bridges with
 # D19's aliases; built here, every name is whole. A library is its members'
 # ROF files one after another (OS-9's "merge"), in the order of KLibc's
-# OS-9 makefiles: llink takes a member when it defines something still
+# OS-9 makefiles: wlink takes a member when it defines something still
 # unresolved, so a member must come before the members it calls.
 #
-# Each .c goes through the passes dcc runs (see native/GNUmakefile):
-#   dcpp -> dcc68 -s (no stack checks, as KLibc's makefiles) -> dco68 -> las
+# Each .c goes through the passes wcc runs (see native/GNUmakefile):
+#   wcpp -> wcc68 -s (no stack checks, as KLibc's makefiles) -> wco68 -> was
 # The host tools must be built first (see CLAUDE.md "Key files").
 
 DEVSYS	:= $(abspath ..)
-COCOC	?= $(HOME)/projects/dcc/CoCoC
-DEFS	:= $(COCOC)/Defs
+DEFS	:= $(DEVSYS)/clib/include
 SRC	?= .
 
-DCPP	:= $(DEVSYS)/dcc/CPP/dcpp
-DCC68	:= $(DEVSYS)/dcc/CC09/dcc68
-DCO68	:= $(DEVSYS)/dcc/COpt/dco68
-LAS	:= $(DEVSYS)/las/build/unix/las
+DCPP	:= $(DEVSYS)/wcc/CPP/wcpp
+DCC68	:= $(DEVSYS)/wcc/CC09/wcc68
+DCO68	:= $(DEVSYS)/wcc/COpt/wco68
+LAS	:= $(DEVSYS)/was/build/unix/was
 HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS)
 
 # -2: Level 2 patterns, as the tools (devsys is Level 2 only, D4)
@@ -64,7 +63,11 @@ SYSLIB	:= $(call R,sys.a,$(syslib))
 CFLOATS	:= $(OBJ)/fmath/cfloats.r
 SYS	:= $(call R,syslib,$(sys))
 
-all: $(LIB)/cstart.r $(LIB)/clib.l $(LIB)/clibt.l $(LIB)/sys.l
+# The Linux tools are named here, in an ordinary rule, so the pattern rules
+# below may use them: make takes a pattern rule's prerequisite only if it is
+# in make's directory listing or named in an ordinary rule, and on cygwin the
+# files are was.exe and the like (stat finds "was", the listing doesn't)
+all: $(HOSTTOOLS) $(LIB)/cstart.r $(LIB)/clib.l $(LIB)/clibt.l $(LIB)/sys.l
 
 .PHONY: all clean
 .SECONDARY:
@@ -79,7 +82,7 @@ $(LIB)/cstart.r: $(OBJ)/sys.a/cstart.r | $(LIB)
 	cp $< $@
 
 # The sources say "use /dd/defs/os9defs.a", as on OS-9. On Linux that path
-# may hold some other install, so the copy las reads says "use os9defs.a"
+# may hold some other install, so the copy was reads says "use os9defs.a"
 # and -i= gives defs/ (our os9defs.a: CoCoC's without its unfinished CMOC
 # blocks, which no RMA-syntax assembler takes) and the source's directory
 # (for "use ../defs/stdio.a")

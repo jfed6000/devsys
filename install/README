@@ -1,9 +1,9 @@
 devsys: build NitrOS9 Level 2 programs on the F256 itself
 
 The tools (in /dd/CMDS; "help NAME" describes each):
-  las     the assembler: lwasm's syntax (NitrOS9's sources) and RMA's
-  llink   the linker: ROF objects and libraries into a module
-  dcc     the C compiler (runs dcpp, dcc68, dco68, las and llink)
+  was     the assembler: lwasm's syntax (NitrOS9's sources) and RMA's
+  wlink   the linker: ROF objects and libraries into a module
+  wcc     the C compiler (runs wcpp, wcc68, wco68, was and wlink)
   make    rebuilds what changed (rules in /dd/SYS/make.default)
 
 Where things are:
@@ -12,26 +12,26 @@ Where things are:
                       wildbits.d ...
   /dd/LIB             C libraries (clib.l, sys.l, cstart.r) and
                       NitrOS9 main's alib.l, net.l, wildbitsl2.l
-  /dd/SYS/dcc68.msg   the C compiler's error messages
-  /dd/SYS/n9mod.opt   las options for a NitrOS9 module source
-  /dd/SYS/n9obj.opt   las options for a NitrOS9 object source (section)
+  /dd/SYS/wcc68.msg   the C compiler's error messages
+  /dd/SYS/n9mod.opt   was options for a NitrOS9 module source
+  /dd/SYS/n9obj.opt   was options for a NitrOS9 object source (section)
   /dd/DEVSYS/EX       the examples below
 
 A NitrOS9 module ("mod", "use defsfile"):
   chd /dd/devsys/ex
-  las hello.asm --args=/dd/sys/n9mod.opt -o=hello
+  was hello.asm --args=/dd/sys/n9mod.opt -o=hello
   attr hello e pe
   /dd/devsys/ex/hello      (a bare name runs from /dd/CMDS)
 
 An object program linked with NitrOS9's libraries (grep, from main):
-  las grep.as --args=/dd/sys/n9obj.opt -o=grep.o
-  llink grep.o -l=/dd/lib/wildbitsl2.l -l=/dd/lib/net.l -l=/dd/lib/alib.l -o=/dd/devsys/ex/grep
-  /dd/devsys/ex/grep -n "las" /dd/devsys/README
+  was grep.as --args=/dd/sys/n9obj.opt -o=grep.o
+  wlink grep.o -l=/dd/lib/wildbitsl2.l -l=/dd/lib/net.l -l=/dd/lib/alib.l -o=/dd/devsys/ex/grep
+  /dd/devsys/ex/grep -n "was" /dd/devsys/README
 
 A C program:
-  dcc hello.c -f=/dd/devsys/ex/hi
+  wcc hello.c -f=/dd/devsys/ex/hi
   /dd/devsys/ex/hi
-  dcc hello.c -w             (only checks for errors)
+  wcc hello.c -w             (only checks for errors)
 
 make (C and assembly, see EX/M/makefile):
   chd /dd/devsys/ex/m
@@ -44,9 +44,9 @@ Good to know:
 - The defs image (/dd/SYS/n9mod.img, n9obj.img) is recorded by the
   first assembly that uses it and makes the next ones about twice as
   fast. It is used when nothing is defined before "use defsfile" and
-  the options are the same; otherwise las reads the defs as usual.
+  the options are the same; otherwise was reads the defs as usual.
   After a defs file changes, the next assembly records it again.
-- las writes its output to the current directory; llink and dcc -f=
+- was writes its output to the current directory; wlink and wcc -f=
   write a bare name to the execution directory (/dd/CMDS), so give
   them a full path to put the program somewhere else.
 - OS-9 will not redirect into a file that exists: delete it first.

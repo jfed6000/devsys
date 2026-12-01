@@ -1,10 +1,10 @@
 * hello.asm - a NitrOS9 Level 2 program built on the F256 (devsys)
 *
-*   las hello.asm --args=/dd/sys/n9mod.opt -o=hello
+*   was hello.asm --args=/dd/sys/n9mod.opt -o=hello
 *   attr hello e pe
 *   /dd/devsys/ex/hello
 *
-* "mod" tells las to read lwasm's syntax; n9mod.opt gives NitrOS9 main's
+* "mod" tells was to read lwasm's syntax; n9mod.opt gives NitrOS9 main's
 * settings and finds defsfile in /dd/defs/nitros9.
 
                nam       hello
@@ -31,7 +31,7 @@ size           equ       .
 name           fcs       /hello/
                fcb       edition
 
-msg            fcc       /hello from las on the F256/
+msg            fcc       /hello from was on the F256/
                fcb       C$CR
 msglen         equ       *-msg
 

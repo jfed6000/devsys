@@ -33,13 +33,13 @@ Then add a line to the changelog at the bottom of this file.
    timestamp bytes).
    Chapter 9's hashing figures (bucket sizes, comparison counts, the bucket
    25 tree) come from `tools/hash_data.py`; rerun it if the defs or
-   `las/symtab.c` change, and update the page to match.
+   `was/symtab.c` change, and update the page to match.
 3. **Concept first, then the example.** Say what the thing is and why it
    exists in plain words, then show it in the reader's own files.
 4. **Cite real paths** (`level2/wildbits/cmds/gfxstatus.as`,
    `rma/labels.c:621`) so the reader can go and look.
-5. **Every new term goes in the glossary** (chapter 13), alphabetically.
-6. **Keep "Where this leads" (chapter 12) in step with `DESIGN.md`.** It is a
+5. **Every new term goes in the glossary** (chapter 14), alphabetically.
+6. **Keep "Where this leads" (chapter 13) in step with `DESIGN.md`.** It is a
    one-paragraph summary, not a second roadmap.
 7. **Update the footer** with the date and tool versions of the latest runs.
 
@@ -209,3 +209,12 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-10-21 — ch 11 "The top slot, corrected": slot 7 is RAM only to $FCFF (the F256 holds $FD00–$FFFF constant); the MAME test; why F$FreeHB was the wrong fix; ch 07 dco68 line corrected.
 - 2026-10-21 — ch 11 "Fix 1: a short window (step 31)": BlkLim/BbLim at 7,424 bytes once the first window is at $E000, why the first window, llink's division, padmod.py and the topwin suite, os9run's model.
 - 2026-10-23 — ch 11 step 31 on the K2: card 9 (te 49 s, dev 71 s, identical to Linux; same as card 8, since the cap isn't in force).
+- 2026-10-23 — New ch 12 "Packaging: building devsys inside NitrOS9" (D70): host and target, what NitrOS9's recipes build with (python3 already, for basic09), why not binaries, lwlink (no C start-up tables, initialised data), flat sources or cmoc; the two-stage recipe plan; the c3 discovery (ToolShed's unfinished Microware C, DCC's likely ancestor: the shared `#endif` repair); data models and dcpp's `grab` as the 64-bit bug. Where this leads and Glossary renumbered 13 and 14; glossary: c3, data model, flat source, host / target, initialised data.
+- 2026-10-23 — Step 32 rename (D71): ch 01 says the tools are now wcpp, wcc68, wco68, was, wlink and wcc (history chapters keep the old names); ch 12 "New names" (the table, why, Microware's C compiler leaving the mega disks, the 7-byte module difference); glossary: llink entry notes wlink, new "wcc, was, wlink" and "wcc library".
+- 2026-10-23 — Source directories renamed (las/ → was/, llink/ → wlink/, dcc/ → wcc/): every path in the page updated; ch 12 says so, and how `git log --follow` keeps a file's history.
+- 2026-10-24 — ch 12 "What step 33 found" (undeclared pointer-returning functions and decls.h from gcc -aux-info, K&R calls never checked and the --protos check build, INTP, the LONGSIZE overflow found with a watchpoint, the 6809 tools byte-identical throughout) and "A reproducible build, and make check" (SOURCE_DATE_EPOCH, check/sums, clib/include); glossary: reproducible build, watchpoint.
+- 2026-11-02 — ch 3 "Telling them apart by name" (`.asm`/`.as`/`.a` counted in the corpus: every `psect` file is `.a`; `.r`, `.l`; lwar's `.a` libraries; extensions are convention only) and "NitrOS9 never assembles RMA source" (lwasm rejects `psect`; how the recipes get the C compiler, its library and sources onto the disk; why `was` is built first).
+- 2026-11-30 — ch 12 "What the Mac found" (no endian.h; clang vs gcc on K&R declarations; library functions as macros; GNU vs BSD sed on a `1,/re/` range): the Intel Mac passes `make check`.
+- 2026-11-30 — ch 12 section renamed "What the Mac and Windows found": cygwin's was.exe and make's pattern-rule prerequisites; sha256sum's `*` (Windows passes `make check`).
+- 2026-12-01 — ch 12: the Pi passes on 32-bit ARM (armv7l) and 64-bit ARM (aarch64); step 33's five hosts.
+- 2026-12-01 — ch 12 "The plan": the release is wdev, in nitros9-languages/wildbits/wdev (D73), Wdev.dsk, /dd/WDEV.

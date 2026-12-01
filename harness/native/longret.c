@@ -1,5 +1,5 @@
 /* longret.c - a long or double result, returned in X, must survive the
- * function's return (step 14, docs/DESIGN.md D43). dco68 used to turn
+ * function's return (step 14, docs/DESIGN.md D43). wco68 used to turn
  * "leas 2,s / puls u,pc" into "puls x,u,pc", which overwrote it: f1 and
  * f5 return a call's result after popping its one argument, f3 returns
  * a conversion with one int local on the stack. */

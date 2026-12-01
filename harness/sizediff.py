@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""sizediff - find instructions las and lwasm encode at different lengths.
+"""sizediff - find instructions was and lwasm encode at different lengths.
 
 For each DIFF file in the last lwdiff run (or the files named), assembles
-with lwasm and las to listings, lines the listings up by source text, and
+with lwasm and was to listings, lines the listings up by source text, and
 reports every instruction whose encoding has a different length, with the
 addressing form and whether its label operand is defined before or after
 the instruction (a forward reference).
@@ -32,13 +32,13 @@ def listings(job):
                                      and not a.startswith("--output")]
     argv += ["-I" + os.path.join(WORK, "generated"), "--list=" + lst, "--output=/dev/null"]
     subprocess.run(argv, cwd=job["cwd"], capture_output=True, env=lwdiff.clean_env())
-    log = os.path.join(WORK, "las", job["id"] + ".log")
+    log = os.path.join(WORK, "was", job["id"] + ".log")
     cmd = open(log).readline()[2:].strip()
     cmd = re.sub(r"-o=\S+", "-o=/dev/null -l", cmd)
-    las = subprocess.run(cmd, shell=True, capture_output=True, text=True,
+    was = subprocess.run(cmd, shell=True, capture_output=True, text=True,
                          env=lwdiff.clean_env(), cwd=S).stdout
     # Both listings print the source line with its own spacing at a fixed
-    # place: lwasm after "(file):NNNNN ", las from column 22.
+    # place: lwasm after "(file):NNNNN ", was from column 22.
     lw = []
     for l in open(lst, errors="replace"):
         m = re.match(r"^([0-9A-F]{4}) ([0-9A-F]+)\s+\(.*?\):\d+ (.*)$", l.rstrip("\n"))
@@ -78,7 +78,7 @@ def classify(op, operand):
 
 def analyse(job):
     lw, la = listings(job)
-    # where each label is defined (las listing addresses), to tell forward refs
+    # where each label is defined (was listing addresses), to tell forward refs
     labels = {}
     for i, (addr, _, text) in enumerate(la):
         lab, _, _ = fields(text)
@@ -107,7 +107,7 @@ def analyse(job):
                 if d is not None:
                     fwd = d > k
             out.append({"op": op, "operand": operand, "form": classify(op, operand),
-                        "lwasm": lwlen, "las": laslen,
+                        "lwasm": lwlen, "was": laslen,
                         "ref": "forward" if fwd else "backward" if fwd is False else "other",
                         "lw_bytes": lw[i][1], "las_bytes": b})
         i += 1
@@ -135,10 +135,10 @@ def main():
             print(f"== {jid}")
             for r in rows[:8]:
                 print(f"   {r['op']:6s} {r['operand'][:28]:28s} {r['form']:22s} {r['ref']:8s} "
-                      f"lwasm {r['lwasm']} {r['lw_bytes']:10s} las {r['las']} {r['las_bytes']}")
+                      f"lwasm {r['lwasm']} {r['lw_bytes']:10s} was {r['was']} {r['las_bytes']}")
         for r in rows:
-            total[(r["form"], r["ref"], r["lwasm"] - r["las"])] += 1
-    print("\nAll differing instructions: (form, label, lwasm bytes minus las bytes) -> count")
+            total[(r["form"], r["ref"], r["lwasm"] - r["was"])] += 1
+    print("\nAll differing instructions: (form, label, lwasm bytes minus was bytes) -> count")
     for k, v in total.most_common():
         print(f"  {v:4d}  {k}")
 

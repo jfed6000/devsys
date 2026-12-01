@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """dccdiff - compare two DCC builds on every C source in CoCoC.
 
-Runs each ~/projects/dcc/CoCoC/Source/**/*.c through dcpp, dcc68 and dco68
+Runs each ~/projects/dcc/CoCoC/Source/**/*.c through wcpp, wcc68 and wco68
 of a reference build (default: CoCoC's own binaries) and of a new build
-(default: devsys/dcc), and compares the assembly each produces.
+(default: devsys/wcc), and compares the assembly each produces.
 
   python3 harness/dccdiff.py                 # summary
   python3 harness/dccdiff.py --show N        # also print N differing files
   python3 harness/dccdiff.py --ref DIR --new DIR
   python3 harness/dccdiff.py --names8        # long-name check (phase 6)
 
-Each DIR holds CPP/dcpp, CC09/dcc68 and COpt/dco68. Exit status is 0 only
+Each DIR holds CPP/wcpp, CC09/wcc68 and COpt/wco68 (or CoCoC's dcpp, dcc68, dco68). Exit status is 0 only
 if every file that compiles with the reference gives identical output.
 
 --names8 counts a file as identical if, token by token, the only
@@ -33,17 +33,25 @@ import lwdiff  # noqa: E402
 
 HOME = os.path.expanduser("~")
 COCOC = os.path.join(HOME, "projects/dcc/CoCoC")
+CINCLUDE = os.path.join(os.path.dirname(HERE), "clib", "include")   # the wcc library's C headers (step 33)
 TIMEOUT = 30
 
 
-def compile_c(dcc, src, work):
-    """dcpp | dcc68 | dco68 for one file; the assembly as bytes, or None."""
+def tool(d, new, old):
+    """A pass in build directory d: devsys's names since step 32 (wcpp,
+    wcc68, wco68), CoCoC's (and older devsys builds') before."""
+    p = os.path.join(d, new)
+    return p if os.path.exists(p) else os.path.join(d, old)
+
+
+def compile_c(wcc, src, work):
+    """wcpp | wcc68 | wco68 for one file; the assembly as bytes, or None."""
     os.makedirs(work, exist_ok=True)
     d = os.path.dirname(src)
     env = lwdiff.clean_env()
     try:
-        pre = subprocess.run([os.path.join(dcc, "CPP/dcpp"), f"-I={d}",
-                              "-I=" + os.path.join(COCOC, "Defs"), src],
+        pre = subprocess.run([tool(wcc, "CPP/wcpp", "CPP/dcpp"), f"-I={d}",
+                              "-I=" + CINCLUDE, src],
                              cwd=work, env=env, capture_output=True, timeout=TIMEOUT)
         if pre.returncode or not pre.stdout:
             return None
@@ -52,12 +60,12 @@ def compile_c(dcc, src, work):
             f.write(pre.stdout)
         if os.path.exists(raw):
             os.remove(raw)
-        c = subprocess.run([os.path.join(dcc, "CC09/dcc68"), ipath, f"-o={raw}"],
+        c = subprocess.run([tool(wcc, "CC09/wcc68", "CC09/dcc68"), ipath, f"-o={raw}"],
                            cwd=work, env=env, capture_output=True, timeout=TIMEOUT)
         if c.returncode or not os.path.exists(raw):
             return None
         with open(raw, "rb") as fin:
-            o = subprocess.run([os.path.join(dcc, "COpt/dco68")], stdin=fin, env=env,
+            o = subprocess.run([tool(wcc, "COpt/wco68", "COpt/dco68")], stdin=fin, env=env,
                                capture_output=True, timeout=TIMEOUT)
         return None if o.returncode else o.stdout
     except subprocess.TimeoutExpired:
@@ -76,7 +84,7 @@ def names_only(a, b):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--ref", default=os.path.join(COCOC, "Source/Compiler"))
-    ap.add_argument("--new", default=os.path.join(os.path.dirname(HERE), "dcc"))
+    ap.add_argument("--new", default=os.path.join(os.path.dirname(HERE), "wcc"))
     ap.add_argument("--show", type=int, default=0, help="print diffs of N files")
     ap.add_argument("--names8", action="store_true",
                     help="ignore differences that are only longer names")

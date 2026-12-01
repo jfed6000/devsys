@@ -1,4 +1,4 @@
-/* regwidth.c - dcc68 must not take a register for a value of another
+/* regwidth.c - wcc68 must not take a register for a value of another
  * width at the same place (docs/DESIGN.md D53). Its register tracking
  * (REGCONTS) matched expressions by operator, value and modifier only:
  * after "ldb [7,s]" for p->c[0] it took D to hold p->i too, and stored D

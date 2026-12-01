@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""fltcheck - Linux dcc68 and 6809 dcc68 make the same float constants.
+"""fltcheck - Linux wcc68 and 6809 wcc68 make the same float constants.
 
-Step 18 (D52): dcc68 on Linux keeps a float or double constant in the
+Step 18 (D52): wcc68 on Linux keeps a float or double constant in the
 6809's format and does the compiler's constant work (build a literal,
 negate it, convert it to and from int, long, float) as the 6809's
-cfloats.a does (dcc/CC09/fp6809.c). This compiles batches of generated
-declarations with both and compares what they write: the Linux dcc68
-(dcc/CC09/dcc68) against native/bin/dcc68 on harness/os9run.py's model.
+cfloats.a does (wcc/CC09/fp6809.c). This compiles batches of generated
+declarations with both and compares what they write: the Linux wcc68
+(wcc/CC09/wcc68) against native/bin/wcc68 on harness/os9run.py's model.
 
   python3 harness/fltcheck.py [--count N] [--batch N] [--seed S] [--keep]
 
@@ -27,9 +27,9 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
-HOST = os.path.join(DEVSYS, "dcc/CC09/dcc68")
-NATIVE = os.path.join(DEVSYS, "native/bin/dcc68")
-MSG = os.path.join(DEVSYS, "dcc/CC09/dcc68.msg")
+HOST = os.path.join(DEVSYS, "wcc/CC09/wcc68")
+NATIVE = os.path.join(DEVSYS, "native/bin/wcc68")
+MSG = os.path.join(DEVSYS, "wcc/CC09/wcc68.msg")
 
 
 def digits(rng, n):
@@ -151,7 +151,7 @@ def main():
     o = ap.parse_args()
     env_root = tempfile.mkdtemp(prefix="fltcheck.")
     os.makedirs(os.path.join(env_root, "SYS"))
-    with open(MSG, "rb") as f, open(os.path.join(env_root, "SYS", "dcc68.msg"), "wb") as g:
+    with open(MSG, "rb") as f, open(os.path.join(env_root, "SYS", "wcc68.msg"), "wb") as g:
         g.write(f.read().replace(b"\n", b"\r"))
     os.environ.pop("LD_PRELOAD", None)
     rng = random.Random(o.seed)
@@ -164,7 +164,7 @@ def main():
         hrc, hbody = run_host(env_root, name, text)
         same = nrc == hrc and code(nbody) == code(hbody)
         if name.startswith("b") and nrc:
-            print(f"{name}: native dcc68 exit {nrc}: the batch is not a valid test")
+            print(f"{name}: native wcc68 exit {nrc}: the batch is not a valid test")
         if not same:
             bad += 1
             print(f"{name}: differs (exit native {nrc}, Linux {hrc})")

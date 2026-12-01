@@ -1,0 +1,12 @@
+*.o
+CPP/wcpp
+CC09/wcc68
+COpt/wco68
+DCC/wcc
+CC09/wcc68.msg
+CC09-bankwin/wcc68
+CC09-bankwin/wcc68.msg
+CC09-bank16/wcc68
+CC09-bank16/wcc68.msg
+CC09-short16/wcc68
+CC09-short16/wcc68.msg

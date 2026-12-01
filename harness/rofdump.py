@@ -4,7 +4,7 @@
 A ROF file (or a library, which is ROF files one after another) holds, per
 module: a header, the global symbols it defines, its code and initialised
 data, the external symbols it references (with where), and its local
-references (fixups). Format as in llink's rof.h.
+references (fixups). Format as in wlink's rof.h.
 
 Usage: python3 harness/rofdump.py file.r [--code]
 """
@@ -93,7 +93,7 @@ def dump(path, show_code=False):
             f = d[i]
             off, i = word(d, i + 1)
             print(f"    at ${off:04X}  {flags_ref(f)} -> {flags_def(f)}")
-        # common blocks: only in ROF version 1 (las); Microware's are 0
+        # common blocks: only in ROF version 1 (was); Microware's are 0
         count, i = word(d, i) if ver > 0 else (0, i)
         for _ in range(count):
             s, i = name(d, i)

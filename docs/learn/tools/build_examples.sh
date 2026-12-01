@@ -28,27 +28,27 @@ cd "$OUT"
 "$RMA" sum.opt.a -o=sum.r -l > sum.lst
 
 # Symbol table kinds: kinds.a -> kinds.lst (listing with -s symbol table), used in chapter 9
-LAS=${LAS:-$HOME/projects/devsys/las/build/unix/las}
+LAS=${LAS:-$HOME/projects/devsys/was/build/unix/was}
 "$LAS" "$EX/kinds.a" -l -s -o="$OUT/kinds.r" > kinds.lst
 
 # A char function as a condition (chapter 11): CoCoC's dcc68 tests all of D,
 # devsys's tests B (DESIGN.md D33)
-DEVSYS_DCC=${DEVSYS_DCC:-$HOME/projects/devsys/dcc}
+DEVSYS_DCC=${DEVSYS_DCC:-$HOME/projects/devsys/wcc}
 "$DCC/CPP/dcpp" "$EX/charcond.c" > charcond.i
 "$DCC/CC09/dcc68" charcond.i -o=charcond.cococ.a
-"$DEVSYS_DCC/CC09/dcc68" charcond.i -o=charcond.a
+"$DEVSYS_DCC/CC09/wcc68" charcond.i -o=charcond.a
 
 # Double constants (chapter 7, DESIGN.md D52): CoCoC's Linux dcc68 converts
 # from IEEE doubles; devsys's builds them as the 6809 does (fp6809.c)
 "$DCC/CPP/dcpp" "$EX/consts.c" > consts.i
 "$DCC/CC09/dcc68" consts.i -o=consts.cococ.a 2> consts.cococ.err
-"$DEVSYS_DCC/CC09/dcc68" consts.i -o=consts.a
+"$DEVSYS_DCC/CC09/wcc68" consts.i -o=consts.a
 
 # Register reuse (chapter 7, DESIGN.md D53): CoCoC's dcc68 takes D, loaded
 # with the char p->c[0], for the int p->i too; devsys's loads it
 "$DCC/CPP/dcpp" "$EX/regreuse.c" > regreuse.i
 "$DCC/CC09/dcc68" regreuse.i -o=regreuse.cococ.a
-"$DEVSYS_DCC/CC09/dcc68" regreuse.i -o=regreuse.a
+"$DEVSYS_DCC/CC09/wcc68" regreuse.i -o=regreuse.a
 
 echo "Built into $OUT:"
 ls -l "$OUT"
