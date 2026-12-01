@@ -372,7 +372,9 @@ typedef struct initstruct {
 #define EXTDEF      26
 #define VOIDK       27  /* the keyword void (step 34, C89: an int for now);
                          * under 128: lex.c's kwtypes[] is a char */
-/* 28..31 free */
+#define QUALK       28  /* const and volatile (step 34, C89): dropped by
+                         * the lexer, so allowed wherever a qualifier is */
+/* 29..31 free */
 #define RETURN      32
 #define IF          33
 #define WHILE       34

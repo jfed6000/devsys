@@ -38,6 +38,8 @@ direct int stringlen;
 extern char *grab();
 
 
+int numuns;     /* the number just read had a u suffix (step 34) */
+
 getsym()
 {
     register SYM ptr;
@@ -69,7 +71,11 @@ getsym()
             getword(name);
             ptr=lookup(name);
             if((sym=SG_TYPE(ptr))==KEYWORD){
-                if((symval=SG_STORAGE(ptr))==SIZEOF){
+                if((symval=SG_STORAGE(ptr))==QUALK){
+                    getsym();   /* const, volatile: nothing to do yet */
+                    return;
+                }
+                if(symval==SIZEOF){
                     sym=SIZEOF;
                     symval = LEV_14;    /* high level unary operator */
                 }
@@ -121,7 +127,7 @@ donum:
             }
             break;
 
-        case PRIME: pstr(); sym=CONST; break;
+        case PRIME: pstr(); sym=CONST; numuns=0; break;
         case QUOTE: qstr(); sym=STRING; break;
         default:
             getch();
@@ -326,7 +332,7 @@ static char kwtypes[] = {
     DOUBLE, FLOAT, TYPEDEF, STATIC, SIZEOF, INT, CHAR, SHORT, LONG, INT,
     CHAR, SHORT, LONG, SIGN, UNSIGN, FLOAT, AUTO, EXTERN, DIRECT, REG,
     GOTO, RETURN, IF, WHILE, ELSE, SWITCH, CASE, BREAK, CONTIN, DO,
-    DEFAULT, FOR, STRUCT, UNION, SIGN, UNSIGN, VOIDK
+    DEFAULT, FOR, STRUCT, UNION, SIGN, UNSIGN, VOIDK, QUALK, QUALK
 };
 #define KWMOS   9
 
@@ -339,7 +345,7 @@ lexinit()
         "char\0short\0long\0signed\0unsigned\0float\0auto\0extern\0direct\0"
         "register\0goto\0return\0if\0while\0else\0switch\0case\0break\0"
         "continue\0do\0default\0for\0struct\0union\0signed\0unsigned\0"
-        "void";
+        "void\0const\0volatile";
     for (i = 0; i < sizeof kwtypes; ++i) {
         mosflg = (i >= KWMOS && i < KWMOS + 7);
         install(p,kwtypes[i]);
@@ -422,6 +428,23 @@ int size;
 }
 
 
+/* step 34, C89: a number's suffix, u or U and l or L in either order
+ * (once each). Returns 1 for l; numuns is 1 for u, and primary() makes
+ * the constant unsigned. An unsigned decimal up to 65535 is an int. */
+
+static
+suffix()
+{
+    int l = 0;
+
+    for (;;) {
+        if ((cc == 'u' || cc == 'U') && !numuns) numuns = 1;
+        else if ((cc == 'l' || cc == 'L') && !l) l = 1;
+        else return l;
+        getch();
+    }
+}
+
 #ifdef  DOFLOATS
 number(type,np)
 register numptrs np;
@@ -432,6 +455,7 @@ register numptrs np;
     register char *cp;
 
     i = 0;
+    numuns = 0;
 #ifdef FP6809
     *(int64_t *) &n = 0;
 #else
@@ -460,10 +484,7 @@ register numptrs np;
                 getch();
             }
 
-        if (cc == 'L' || cc == 'l') {   /* explicit long */
-            getch();
-            goto retlong;
-        }
+        if (suffix()) goto retlong;     /* explicit long */
 
         if ((i & 0xFFFF0000) == 0) {    /* number is <= 16 bits */
             *np.ip = i;
@@ -527,28 +548,28 @@ fraction:
             esign=1;
         } else esign=0;
         *np.dp = scale(n,digcount,esign);
+        if (cc=='f' || cc=='F' || cc=='l' || cc=='L') getch();  /* C89: a
+                                         * float or long double: a double */
         return DOUBLE;
     }
 
 #ifdef _LIL_END
     if (*(int64_t *)&n > __INT32_MAX__) return 0;
     *np.lp = *((long*)&n);
-    if (cc=='l' || cc=='L') {       /* explicitly long */
-        getch();
+    if (suffix()) {                 /* explicitly long */
 longint:
 # ifdef DEBUG
         fprintf(stderr,"number: n=%08lX\n",*((long*)&n));
 # endif
         return LONG;
-    } else if (*np.lp > __INT16_MAX__) {    /* implicitly long */
+    } else if (*np.lp > (numuns ? 0xFFFF : __INT16_MAX__)) {   /* implicitly long */
         goto longint;
     } else {    /*  int  */
         return INT;
     }
 #else /* big endian */
     if (*((long*)&n)) return 0;     /*  overflow  */
-    if (cc=='l' || cc=='L') {   /* explicitly long */
-        getch();
+    if (suffix()) {             /* explicitly long */
 longint:
 # ifdef DEBUG
 #  ifdef MWOS
@@ -558,7 +579,7 @@ longint:
 # endif	/* DEBUG */
         *np.lp = *((long*)&n+1);
         return LONG;
-    } else if (*((short*)&n+2) || *((short*)&n+3) < 0) {
+    } else if (*((short*)&n+2) || (!numuns && *((short*)&n+3) < 0)) {
         /* devsys: and 32768..65535, as on Linux (K&R: a decimal constant
          * too big for an int is long; 65535 was the int -1) */
         goto longint;   /* too big for int */
@@ -777,6 +798,7 @@ dobslash()
         getch();
 
         switch(c) {
+                case 'a': return 7;     /* BEL (C89) */
                 case 'n': return NEWLINE;
                 case 'l': return LINEFEED;
                 case 't': return TAB_CHAR;

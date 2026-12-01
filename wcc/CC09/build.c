@@ -64,6 +64,8 @@ exit:
 }
 
 
+extern int numuns;     /* lex.c */
+
 expnode *
 primary()
 {
@@ -83,6 +85,13 @@ primary()
 #endif
         case CONST:
             nodep = newnode(sym,0,0,symval,symline,symptr);
+            if (numuns && (sym == CONST || sym == LCONST)) {
+                /* 10U: as (unsigned) 10 (step 34, C89) */
+                prim = newnode(CAST,nodep,0,0,symline,symptr);
+                prim->type = sym == CONST ? UNSIGN : ULONG;
+                prim->size = sym == CONST ? INTSIZE : LONGSIZE;
+                nodep = prim;
+            }
             getsym();
             break;
         case LPAREN:

@@ -43,6 +43,9 @@ proof for the native chain (native.py cc builds and runs longret.c).
               parameters' types, "...", (void), fp(x), prototypes in
               typedefs and arrays of function pointers, a typedef'd array
               indexed. harness/native/proto.c, built and run like longret.
+ 11. c89      C89's other features in wcc68 so far (D78): u/l/f suffixes
+              (-1 < 10U is false), '\a', const and volatile.
+              harness/native/c89.c, built and run like longret.
 
   python3 harness/silent.py [--keep]
 """
@@ -125,6 +128,10 @@ def check_unsgn():
 
 def check_proto():
     return build_and_run("proto")
+
+
+def check_c89():
+    return build_and_run("c89")
 
 
 def check_errexit():
@@ -250,7 +257,8 @@ def main():
                         ("wcpp", check_dcpp), ("macros", check_macros),
                         ("regwidth", check_regwidth), ("unsgn", check_unsgn),
                         ("cstr", check_cstr), ("undef", check_undef),
-                        ("export", check_export), ("proto", check_proto)):
+                        ("export", check_export), ("proto", check_proto),
+                        ("c89", check_c89)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")
