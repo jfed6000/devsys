@@ -216,3 +216,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-11-30 — ch 12 "What the Mac found" (no endian.h; clang vs gcc on K&R declarations; library functions as macros; GNU vs BSD sed on a `1,/re/` range): the Intel Mac passes `make check`.
 - 2026-11-30 — ch 12 section renamed "What the Mac and Windows found": cygwin's was.exe and make's pattern-rule prerequisites; sha256sum's `*` (Windows passes `make check`).
 - 2026-12-01 — ch 12: the Pi passes on 32-bit ARM (armv7l) and 64-bit ARM (aarch64); step 33's five hosts.
+- 2026-12-01 — ch 12 "The plan": the release is wdev, in nitros9-languages/wildbits/wdev (D73), Wdev.dsk, /dd/WDEV.
