@@ -281,6 +281,18 @@ expnode *node;
         pnode(node);
     }
 #endif
+    /* C89: a void expression's value can't be used (step 34). It may be
+     * either side of a comma, an arm of ?: (both arms, checked there),
+     * the operand of a cast (to void only, checked there) */
+    switch (node->op) {
+        case COMMA: case COLON: case CAST: case CALL: case QUERY:
+            break;
+        default:
+            novoid(lhs);
+            novoid(rhs);
+    }
+    if (node->op == QUERY) novoid(lhs);
+
     switch (op = node->op) {
         case NAME:
             rp = SYMP(sptr = node->val.sp);
@@ -351,6 +363,7 @@ expnode *node;
             break;
         case CAST:
             chkdecl(lhs);
+            if (node->type != VOID) novoid(lhs);
             if (isftn(t = node->type) || isary(t)) {
                 terror(node,M_CANNOT_CAST);
                 t = incref(t);
@@ -513,6 +526,8 @@ strcommon:
         case DECAFT:
             needlval(lhs,0);
             size = lhs->size;
+            if (isptr(lhs->type) && decref(lhs->type) == VOID)
+                terror(node,M_VOID_ARITH);              /* C89 */
             node->val.num = (t = lhs->type) & XTYPE ?
                     getsize(decref(t),lhs->size,lhs->dimptr) : 1;
             xtype = lhs->sux;
@@ -593,7 +608,7 @@ dblerr:         terror(node,M_BOTH_MUST_BE_INTEGRAL);
                     if (t != rhs->type || size != rhs->size)
                         ptrmis(node);
                     else {
-                        t = decref(t);
+                        if ((t = decref(t)) == VOID) terror(node,M_VOID_ARITH);
                         size = getsize(t,size,dptr);
                         if (size != 1) {
                             xtype = 2;
@@ -676,12 +691,23 @@ asserr:
             terror(node,M_TYPE_MISMATCH);
             break;
         case COLON:
+            if (lhs->type == VOID || rhs->type == VOID) {   /* C89 */
+                if (lhs->type != rhs->type) {
+                    terror(node,M_VOID_VALUE);
+                    t = INT;            /* reported once */
+                } else t = VOID;
+                break;
+            }
             if (isptr(t = lhs->type)) {
                 size = lhs->size;
                 xtype = lhs->sux;
                 dptr = lhs->dimptr;
                 if (isptr(rhs->type)) {
-                    if (t != rhs->type || lhs->size != rhs->size)
+                    if (decref(t) == VOID || decref(rhs->type) == VOID) {
+                        t = incref(VOID);   /* C89: void * with any pointer */
+                        size = 0;
+                        dptr = 0;
+                    } else if (t != rhs->type || lhs->size != rhs->size)
                         ptrmis(node);
                     else dptr = 0;
                 } else chknull(rhs);
@@ -971,6 +997,7 @@ register expnode *rhs;
 {
     register expnode *ptr;
 
+    if (decref(t) == VOID) terror(rhs,M_VOID_ARITH);    /* C89 */
     if ((size = getsize(decref(t),size,dptr)) == 1) return rhs;
 
     ptr = newnode(CONST,0,0,size,rhs->lno,rhs->pnt);
@@ -1059,6 +1086,17 @@ CELL h;
                 || (isptr(e->type) && !isptr(pt) && !isint(pt)))
             terror(e,M_TYPE_MISMATCH);
         else if (pt != e->type) cvt(e,pt);
+    }
+}
+
+
+/* C89 (step 34): an expression of type void has no value to use */
+novoid(node)
+register expnode *node;
+{
+    if (node && node->type == VOID) {
+        terror(node,M_VOID_VALUE);
+        node->type = INT;
     }
 }
 

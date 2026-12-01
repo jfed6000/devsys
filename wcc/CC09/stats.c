@@ -225,6 +225,7 @@ doswitch()
     need(LPAREN);
     if (ptr = optim(parsexp(LEV_0))) {
            chkdecl(ptr);
+           novoid(ptr);
            switch(ptr->type) {
                case CHAR:
                case UCHAR:
@@ -433,6 +434,8 @@ doreturn()
             ptr=optim(ptr);
             chkdecl(ptr);
             chkstrct(ptr);
+            if (ftype == VOID) error(M_VOID_RETURN);    /* C89 */
+            else novoid(ptr);
             cvt(ptr,isptr(ftype) ? INT : ftype);
 #ifdef  WPASS1
             ir_tree(OP_RETVAL,ptr);
@@ -627,8 +630,10 @@ gettest()
 {
     register expnode *ptr;
 
-    if (ptr = optim(parsexp(LEV_0))) chkdecl(ptr);
-    else error(M_CONDITION_NEEDED);
+    if (ptr = optim(parsexp(LEV_0))) {
+        chkdecl(ptr);
+        novoid(ptr);
+    } else error(M_CONDITION_NEEDED);
     return ptr;
 }
 

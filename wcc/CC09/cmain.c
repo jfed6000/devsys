@@ -61,6 +61,8 @@ char **argv;
 #endif
                             case 's':
                                 sflag = 1; break;
+                            case 'k':       /* K&R: void is an int */
+                                kflag = 1; break;
 #ifdef  PTREE
                             case 'd':
                                 dflag = 1;

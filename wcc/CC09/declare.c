@@ -655,8 +655,8 @@ CELL fcell;
     if (sym == KEYWORD && symval == VOIDK) {
         getsym();
         if (sym == RPAREN) goto done;       /* (void): no parameters */
-        type = INT;
-        size = INTSIZE;
+        type = kflag ? INT : VOID;          /* void *p */
+        size = kflag ? INTSIZE : 0;
         dimptr = eptr = 0;
         goto decl;
     }
@@ -676,7 +676,8 @@ decl:
             temp = incref(decref(temp));
             tdp = dimwalk(tdp);
         } else if (isftn(temp)) temp = incref(temp);    /* so is a function */
-        if (temp == STRUCT || temp == UNION || temp == USTRUCT) {
+        if (temp == STRUCT || temp == UNION || temp == USTRUCT
+                || temp == VOID) {
             error(M_ARGUMENT_ERROR);
             temp = INT;
         }
@@ -910,8 +911,12 @@ CELL *ellist;
             case UNSIGN:
                 type = modifier(&tsize);
                 break;
-            case VOIDK:         /* C89's void, an int for now (step 34) */
-                type = INT;
+            case VOIDK:         /* C89's void (step 34); -k: an int */
+                if (kflag) type = INT;
+                else {
+                    type = VOID;
+                    tsize = 0;
+                }
                 getsym();
                 break;
             case ENUMK:         /* C89: an enum is an int (step 34) */

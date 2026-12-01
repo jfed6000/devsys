@@ -96,3 +96,7 @@
 #define M_LABEL_UNDEFINED               "\327" /* label undefined :  */
 #define M_ARGUMENT_COUNT                "\330" /* wrong number of arguments */
 #define M_ELLIPSIS                      "\331" /* ... misplaced */
+#define M_VOID_VALUE                    "\332" /* void value used */
+#define M_VOID_RETURN                   "\333" /* void function returns a value */
+#define M_VOID_ARITH                    "\334" /* arithmetic on a void pointer */
+#define M_VOID_SIZE                     "\335" /* size of void */

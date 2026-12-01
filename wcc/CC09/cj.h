@@ -356,7 +356,8 @@ typedef struct initstruct {
 #define UNION       10
 #define LABEL       11
 #define USTRUCT     12  /* incomplete struct or union type */
-/* 13, 14, 15 free */
+#define VOID        13  /* C89's void (step 34); with -k, void is an int */
+/* 14, 15 free */
 
 /* storage classes */
 #define ARG         16  /* function arguments */
@@ -609,6 +610,7 @@ global direct int   lineno,     /* current line number */
                     stlev,      /* stack reservation level */
                     callflag,   /* function call flag */
                     sflag,      /* suppress stack checking code */
+                    kflag,      /* -k: K&R, void is an int (step 34) */
 #ifdef PROF
                     pflag,      /* if set generate profile calls */
 #endif

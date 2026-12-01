@@ -46,6 +46,9 @@ proof for the native chain (native.py cc builds and runs longret.c).
  11. c89      C89's other features in wcc68 so far (D78): u/l/f suffixes
               (-1 < 10U is false), '\a', const and volatile.
               harness/native/c89.c, built and run like longret.
+ 12. voiderr  C89's void rules (D80): harness/native/voiderr.c must get
+              an error on each line marked "error" and no other, and
+              none at all with -k (K&R: void is an int).
 
   python3 harness/silent.py [--keep]
 """
@@ -132,6 +135,22 @@ def check_proto():
 
 def check_c89():
     return build_and_run("c89")
+
+
+def check_voiderr():
+    d = os.path.join(WORK, "voiderr")
+    os.makedirs(d)
+    src = os.path.join(HERE, "native", "voiderr.c")
+    want = [n for n, line in enumerate(open(src), 1) if "/* error" in line]
+    p = run([os.path.join(DCC, "CPP/wcpp"), src], d)
+    open(os.path.join(d, "x.i"), "wb").write(p.stdout)
+    got = []
+    for k in ([], ["-k"]):
+        r = run([os.path.join(DCC, "CC09/wcc68")] + k + ["x.i", "-o=x.a"], d)
+        got.append(sorted(set(int(m) for m in re.findall(
+            rb":(\d+): \*\*\*", r.stdout + r.stderr))))
+    ok = got[0] == want and got[1] == []
+    return ok, f"errors on lines {got[0]} (want {want}); with -k {got[1]}"
 
 
 def check_errexit():
@@ -258,7 +277,7 @@ def main():
                         ("regwidth", check_regwidth), ("unsgn", check_unsgn),
                         ("cstr", check_cstr), ("undef", check_undef),
                         ("export", check_export), ("proto", check_proto),
-                        ("c89", check_c89)):
+                        ("c89", check_c89), ("voiderr", check_voiderr)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

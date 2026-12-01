@@ -140,6 +140,7 @@ noexp:
             } else prim = primary();
             temp = prim;
             nodep = newnode(CONST,0,0,elsize(&temp),lno,errpnt);
+            if (temp->type == VOID) error(M_VOID_SIZE);     /* C89 */
             reltree(temp);
             break;
     }

@@ -360,6 +360,9 @@ saver:
 			if (sflag)
 				splcat ("-s");          /* no stack checking */
 
+			if (kflag)
+				splcat ("-k");          /* K&R: void is an int */
+
 			if (pflag)
 				splcat ("-p");          /* wants profiler code */
 

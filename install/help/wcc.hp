@@ -3,7 +3,7 @@ Syntax: wcc [<opts>] <file>...
 Usage : C compiler: wcpp, wcc68p1, wcc68p2, wco68, was and wlink
 Opts  : -f=<path>  output program (a bare name goes to /dd/cmds)
         -r         stop at the .r object    -a  stop at assembly
-        -w         check for errors only
+        -w         check for errors only    -k  K&R C (void is an int)
         -dSYM[=v]  define SYM               -o  don't optimize
         -l=<file>  library                  -ls sys.l
         -n=<name>  module name              -s  no stack checks

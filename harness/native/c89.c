@@ -1,6 +1,6 @@
 /* c89.c - C89 features in wcc68 other than prototypes (docs/DESIGN.md
  * D78, D79, step 34 stage 2): constant suffixes (u, l in either order,
- * f), '\a', const and volatile, enum. Each test fails if wcc68 reads
+ * f), '\a', const and volatile, enum, void (D80). Each test fails if wcc68 reads
  * the source the K&R way: -1 < 10U is false in C89 (an unsigned
  * compare), 40000U is an unsigned int, not a long. */
 
@@ -16,6 +16,10 @@ enum color col = BLUE;
 enum { ONE = 1, TWO };
 int arr[LAST];
 int x = 3;
+
+void *vp;
+void setx(void) { x = 4; return; }
+void *pick(c, a, b) int c; void *a; char *b; { return c ? a : b; }
 
 int shade(c) enum color c;
 {
@@ -51,6 +55,11 @@ main ()
     if (col != 6 || sizeof arr != 32 || TWO != 2) { printf ("enum wrong\n"); ++bad; }
     if (shade(RED) != 1 || shade(GREEN) != 2 || shade(BLUE) != 40
             || shade(LAST) != 3) { printf ("enum scope wrong\n"); ++bad; }
+    vp = cp;
+    setx();
+    (void) shade(RED);
+    if (x != 4 || pick(1, vp, cp) != vp || sizeof(void *) != 2)
+        { printf ("void wrong\n"); ++bad; }
     if (bad)
         printf ("c89: %d wrong\n", bad);
     else

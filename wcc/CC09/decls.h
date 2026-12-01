@@ -151,6 +151,7 @@ extern expnode *newnode();
 extern int nl();
 extern int nlabel();
 extern int nodecopy();
+extern int novoid();
 extern int number();
 extern int ob();
 extern int oc();
