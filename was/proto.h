@@ -7,7 +7,7 @@
 
 #ifndef _HAVEPROTO_
 #define _HAVEPROTO_
-#ifdef __STDC__
+#ifndef _OS9
 /* file_io.c, Linux only: the time to write (SOURCE_DATE_EPOCH) */
 struct tm *nowtm(void);
 
@@ -444,7 +444,7 @@ int st_line();
 int st_inst();
 int st_post();
 void errexit();
-#endif   /* __STDC__*/
+#endif   /* !_OS9*/
 
 /* symtab.c: always pass a symbol value as an SVAL */
 #define sym_setval(h, v) sym_setv ((h), (SVAL) (v))

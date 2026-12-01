@@ -770,7 +770,7 @@ lastobfile(curob)
  * ******************************************************************** */
 
 static SYMDAT *
-#ifdef __STDC__
+#ifndef _OS9
 newalias (SYMDAT *def, char *name)
 #else
 newalias (def, name)
@@ -790,7 +790,7 @@ newalias (def, name)
  * reference to a longer name that starts with its 8 characters */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 v0alias (OBFILES *ob, SYMDAT *def, int nosize)
 #else
 v0alias (ob, def, nosize)
@@ -837,7 +837,7 @@ v0alias (ob, def, nosize)
  * definition of its first 8 characters, given an alias, or NULL */
 
 SYMDAT *
-#ifdef __STDC__
+#ifndef _OS9
 v0match (char *name)
 #else
 v0match (name)

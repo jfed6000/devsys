@@ -231,6 +231,10 @@ extern int xmodstk();
 extern int zero();
 extern int zeroconst();
 
+#ifndef _OS9
+extern void bank_done();
+#endif /* !_OS9 */
+
 #ifdef FP6809
 extern int fp_add();
 extern int fp_div();
@@ -243,9 +247,5 @@ extern int fp_neg();
 extern int fp_normaliz();
 extern dbl6809 scale();
 #endif /* FP6809 */
-
-#ifdef __STDC__
-extern void bank_done();
-#endif /* __STDC__ */
 
 #endif /* DECLS_H */

@@ -123,7 +123,7 @@ newblock (ZILCH)
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 map (int b)
 #else
 map (b)
@@ -167,7 +167,7 @@ map (b)
 
 #ifndef COCO
 char *
-#ifdef __STDC__
+#ifndef _OS9
 bank_ptr (unsigned h)
 #else
 bank_ptr (h)
@@ -218,7 +218,7 @@ bnkp2 tfr a,b
 #endif
 
 unsigned
-#ifdef __STDC__
+#ifndef _OS9
 bank_alloc (int size)
 #else
 bank_alloc (size)
@@ -254,7 +254,7 @@ bank_mark (ZILCH)
 }
 
 unsigned
-#ifdef __STDC__
+#ifndef _OS9
 bank_after (unsigned h, int size)
 #else
 bank_after (h, size)

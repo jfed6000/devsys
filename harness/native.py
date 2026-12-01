@@ -822,8 +822,9 @@ def native_var(name):
 
 
 def host_ref(tool, o, defs, cc, srcdir=None):
-    """One C file of a devsys tool through the host passes as native wcc
-    runs them: the .r, in WORK/ref/TOOL. srcdir: the sources (default
+    """One C file of a devsys tool through the host passes as native wcc -k
+    runs them (our tools are K&R C, built with wcpp -U__STDC__ and wcc68
+    -k, D82): the .r, in WORK/ref/TOOL. srcdir: the sources (default
     DEVSYS/TOOL). (Until D51 the F256's wco68 held 300 instructions and
     the host's the whole file, so this ran wco68 -i300.)"""
     d = os.path.join(WORK, "ref", tool)
@@ -831,11 +832,11 @@ def host_ref(tool, o, defs, cc, srcdir=None):
     src = os.path.join(srcdir or os.path.join(DEVSYS, tool), o + ".c")
     env = lwdiff.clean_env()
     wcc = os.path.join(DEVSYS, "wcc")
-    pre = subprocess.run([os.path.join(wcc, "CPP/wcpp")] + defs +
+    pre = subprocess.run([os.path.join(wcc, "CPP/wcpp"), "-U__STDC__"] + defs +
                          ["-I=" + os.path.dirname(src), "-I=" + CINCLUDE, src],
                          cwd=d, env=env, capture_output=True).stdout
     open(os.path.join(d, o + ".i"), "wb").write(pre)
-    subprocess.run([os.path.join(wcc, "CC09/wcc68")] + cc + [o + ".i", f"-o={o}.raw.a"],
+    subprocess.run([os.path.join(wcc, "CC09/wcc68"), "-k"] + cc + [o + ".i", f"-o={o}.raw.a"],
                    cwd=d, env=env, capture_output=True)
     with open(os.path.join(d, o + ".raw.a"), "rb") as fin, \
             open(os.path.join(d, o + ".a"), "wb") as fout:
@@ -897,7 +898,7 @@ def suite_self(dsk):
         for o in objs:
             defs, cc = self_flags(tool, o)
             mk += [f"{o}.r: {o}.c",
-                   f"    wcc -2 {' '.join('-d' + x[2:] for x in defs)} {' '.join(cc)} "
+                   f"    wcc -2 -k {' '.join('-d' + x[2:] for x in defs)} {' '.join(cc)} "
                    f"-r {o}.c", ""]
         mkf = os.path.join(WORK, "self.makefile")
         open(mkf, "w").write("\n".join(mk))

@@ -737,7 +737,7 @@ genreflist ()
  * ************************************************************************ */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 l149b (struct ref_ent *baseref)
 #else
 l149b (baseref)
@@ -808,7 +808,7 @@ l149b (baseref)
  * ******************************************************************** */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 cod_codref (SYMH parm)
 #else
 cod_codref (parm)

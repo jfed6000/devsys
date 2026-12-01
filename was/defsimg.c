@@ -133,7 +133,7 @@ gc (ZILCH)
 }
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 pc (int c)
 #else
 pc (c)
@@ -144,7 +144,7 @@ pc (c)
 }
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 rd (char *p, int n)
 #else
 rd (p, n)
@@ -156,7 +156,7 @@ rd (p, n)
 }
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 wr (char *p, int n)
 #else
 wr (p, n)
@@ -172,7 +172,7 @@ wr (p, n)
  * puls x,u,pc" loses a long result, which DCC returns through X */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 mark (long *pos, int back)
 #else
 mark (pos, back)
@@ -184,7 +184,7 @@ mark (pos, back)
 }
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 seek (long pos)
 #else
 seek (pos)
@@ -195,7 +195,7 @@ seek (pos)
 }
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 puts0 (char *s)
 #else
 puts0 (s)
@@ -206,7 +206,7 @@ puts0 (s)
 }
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 gets0 (char *s, int max)
 #else
 gets0 (s, max)
@@ -233,7 +233,7 @@ gets0 (s, max)
 /* A symbol: tag, typ, msk (without the tree bit), value, name */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 putsym (int tag, SYMH h)
 #else
 putsym (tag, h)
@@ -268,7 +268,7 @@ getsym (ZILCH)
  * part of it: the trial (pass 1) sets it, its end clears it. */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 same (SYMH h)
 #else
 same (h)
@@ -283,7 +283,7 @@ same (h)
 /* Give symbol h the fields just read, keeping its tree bit */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 setsym (SYMH h)
 #else
 setsym (h)
@@ -304,7 +304,7 @@ static int getfd ();
 #endif
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 stamp (char *path, char *buf)
 #else
 stamp (path, buf)
@@ -381,7 +381,7 @@ placeok (ZILCH)
 }
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 counter (SYMH h)
 #else
 counter (h)
@@ -484,7 +484,7 @@ applyg (ZILCH)
  * ******************************************************************** */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 files (int check)
 #else
 files (check)
@@ -547,7 +547,7 @@ files (check)
  * ******************************************************************** */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 load (char *use)
 #else
 load (use)
@@ -626,7 +626,7 @@ load (use)
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 pname (SYMH h)
 #else
 pname (h)
@@ -637,7 +637,7 @@ pname (h)
 }
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 record (char *use)
 #else
 record (use)
@@ -700,7 +700,7 @@ img_bad (ZILCH)
  * ******************************************************************** */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 img_touch (SYMH h)
 #else
 img_touch (h)
@@ -747,7 +747,7 @@ img_touch (h)
 /* img_op() - AsmblLin, while recording: the line's operation */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 img_op (char *op)
 #else
 img_op (op)
@@ -797,7 +797,7 @@ img_op (op)
 /* img_file() - do_use, while recording: a use opened UsePath */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 img_file (char *use)
 #else
 img_file (use)
@@ -1072,7 +1072,7 @@ pass2 (ZILCH)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 img_use (char *name)
 #else
 img_use (name)

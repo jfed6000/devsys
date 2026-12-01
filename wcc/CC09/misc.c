@@ -143,7 +143,7 @@ dopoint:
 }
 
 
-#ifndef __STDC__	/* Linux: a macro in cj.h (step 33) */
+#ifdef _OS9	/* Linux: a macro in cj.h (step 33) */
 eprintf(fmt,s1,s2,s3,s4)
 char *fmt;
 {

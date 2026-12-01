@@ -217,7 +217,7 @@ err:
 #ifdef  DOFLOATS
             case FCONST:
                 if (type == FLOAT) D_TOF(p->val.fp, p->val.dp);
-#ifdef __STDC__
+#ifndef _OS9
                 datdef(p->val.dp,type); /* a pointer, not an int (step 33) */
                 break;
 #endif

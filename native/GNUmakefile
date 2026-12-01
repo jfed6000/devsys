@@ -21,6 +21,13 @@ DCC68	:= $(DEVSYS)/wcc/CC09/wcc68
 DCO68	:= $(DEVSYS)/wcc/COpt/wco68
 LAS	:= $(DEVSYS)/was/build/unix/was
 LLINK	:= $(DEVSYS)/wlink/wlink
+# Our tools and the wcc library are K&R C, built as before step 34 (D82):
+# wcpp without __STDC__ (so the headers' K&R declarations; not wcpp -k,
+# which also drops __DCC__ and changes macro expansion), wcc68 -k (void
+# is an int)
+KRCPP	:= -U__STDC__
+KR	:= -k
+
 HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS) $(LLINK)
 
 # -2: the optimizer's Level 2 patterns (D4). Level 2 data starts at
@@ -115,8 +122,8 @@ define TOOL
 $(1): $(BIN)/$(1)
 
 $(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) | $(OBJ)/$(1)
-	cd $(OBJ)/$(1) && $(DCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(DEVSYS)/clib/include $$< >$$*.i
-	cd $(OBJ)/$(1) && $(DCC68) $$($(1)_CC) $$(if $$(filter $$*,$$($(1)_NOCHECK)),-s) $$*.i -o=$$*.raw.a
+	cd $(OBJ)/$(1) && $(DCPP) $(KRCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(DEVSYS)/clib/include $$< >$$*.i
+	cd $(OBJ)/$(1) && $(DCC68) $(KR) $$($(1)_CC) $$(if $$(filter $$*,$$($(1)_NOCHECK)),-s) $$*.i -o=$$*.raw.a
 	cd $(OBJ)/$(1) && $(DCO68) $(OPTFLAGS) <$$*.raw.a >$$*.a
 	cd $(OBJ)/$(1) && $(LAS) -l -s -o=$$*.r $$*.a >$$*.lst || { grep -B1 -A1 '\*\*\*' $$*.lst; exit 1; }
 

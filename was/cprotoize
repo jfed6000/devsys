@@ -15,13 +15,13 @@ cat <<"EOP" > proto_h
 
 #ifndef _HAVEPROTO_
 #define _HAVEPROTO_
-#ifdef __STDC__
+#ifndef _OS9
 EOP
 
 cproto -I. *.c >> proto_h
 echo -e "\n#else\n" >> proto_h
 cproto -f1 *.c >> proto_h
-echo -e "#endif   /* __STDC__*/\n" >> proto_h
+echo -e "#endif   /* !_OS9*/\n" >> proto_h
 echo -e "#endif   /* #ifndef _HAVEPROTO_*/\n" >> proto_h
 
 rm proto.h

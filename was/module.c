@@ -33,7 +33,7 @@ static unsigned char ModBytes[13];
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 crc_byte (int c)
 #else
 crc_byte (c)
@@ -73,7 +73,7 @@ static unsigned char CondBits[CONDMAX / 8];
 static int CondCount, CondNext;
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 cond_log (int result)
 #else
 cond_log (result)
@@ -121,7 +121,7 @@ cond_count (ZILCH)
 }
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 cond_bit (int i)
 #else
 cond_bit (i)
@@ -132,7 +132,7 @@ cond_bit (i)
 }
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 cond_skip (int n)
 #else
 cond_skip (n)
@@ -195,7 +195,7 @@ mod_pass (ZILCH)
 /* Bytes written in a module, or at the top level in lwasm mode */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 mod_write (char *bytes, int len)
 #else
 mod_write (bytes, len)

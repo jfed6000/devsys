@@ -64,7 +64,7 @@ static SYMH InstLbl;        /* st_inst: the instance's label (its name
 /* st_find() - The struct type called name, or 0 */
 
 static STTAB *
-#ifdef __STDC__
+#ifndef _OS9
 st_find (char *name)
 #else
 st_find (name)
@@ -83,7 +83,7 @@ st_find (name)
 /* st_kw() - Is op the keyword kw (lower case), in any case? */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 st_kw (char *op, char *kw)
 #else
 st_kw (op, kw)
@@ -106,7 +106,7 @@ st_kw (op, kw)
  * ******************************************************************** */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 st_sym (char *name, int val, SYMH like)
 #else
 st_sym (name, val, like)
@@ -150,7 +150,7 @@ st_sym (name, val, like)
  *               sizeof{pref} */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 st_define (STTAB *t, char *pref, int base, SYMH like)
 #else
 st_define (t, pref, base, like)
@@ -197,7 +197,7 @@ st_define (t, pref, base, like)
 /* st_field() - Add a field (pass 1; pass 2 has them) */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 st_field (char *name, int size, STTAB *sub)
 #else
 st_field (name, size, sub)
@@ -457,7 +457,7 @@ st_line (ZILCH)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 st_inst (char *op)
 #else
 st_inst (op)

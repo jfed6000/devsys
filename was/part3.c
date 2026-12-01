@@ -9,7 +9,7 @@
 int is_pass1 (ZILCH);
 
 static int poprnd (
-#ifdef __STDC__
+#ifndef _OS9
     int
 #endif
 );
@@ -294,7 +294,7 @@ chr_stuf (ZILCH)
  * ******************************************************************** */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 poprnd (int notbyte)
 #else
 poprnd (notbyte)

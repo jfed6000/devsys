@@ -8,13 +8,13 @@
 #include "rma.h"
 
 static int do_math (
-#ifdef __STDC__
+#ifndef _OS9
     int
 #endif
 );
 
 static int mathtyp (
-#ifdef __STDC__
+#ifndef _OS9
     int
 #endif
 );
@@ -154,7 +154,7 @@ e_ilxtRf (ZILCH)
  * ************************************************************************ */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 do_math (int precedence)
 #else
 do_math (precedence)
@@ -319,7 +319,7 @@ do_math (precedence)
 }
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 mathtyp (int tst_char)
 #else
 mathtyp (tst_char)

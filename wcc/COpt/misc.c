@@ -16,7 +16,7 @@ unsigned n;
     return (char *)ptr;
 }
 
-#ifdef __STDC__
+#ifndef _OS9
 /* Linux: printf-style with stdarg, so an int or a pointer argument passes
  * whole on a 64-bit host (step 33); the 6809 keeps the K&R versions */
 #include <stdarg.h>
@@ -46,7 +46,7 @@ char *s1,*s2,*s3,*s4;
 #endif
 
 #ifdef DEBUG
-#ifdef __STDC__
+#ifndef _OS9
 debug(char *fmt, ...)
 {
     va_list ap;

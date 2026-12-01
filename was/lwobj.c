@@ -77,7 +77,7 @@ sec_pass (ZILCH)
  * ******************************************************************** */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 symval (char *name, int dflt)
 #else
 symval (name, dflt)
@@ -199,7 +199,7 @@ os9_marker (ZILCH)
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 rank_marker (char *name)
 #else
 rank_marker (name)
@@ -375,7 +375,7 @@ do_endsect (ZILCH)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 sec_export (char *name)
 #else
 sec_export (name)
@@ -472,7 +472,7 @@ sec_rmb (ZILCH)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 lw_names (int kind, char *lbl)
 #else
 lw_names (kind, lbl)

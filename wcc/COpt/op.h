@@ -46,7 +46,7 @@
 
 #define GLOBAL      0x01    /* global label flag */
 
-#if defined (__STDC__)
+#if !defined(_OS9)
 # if defined(__STDC_VERSION__)
 #  if (__STDC_VERSION__ >= 199409L) /* C94+ */
 #   define HAVE_C94	1
@@ -84,8 +84,8 @@ typedef short SHORT;
 
 /* INTP: an int that can also hold a pointer (step 33, D72): action
  * fields hold 1 or 2 in place of a pointer, compared through an int. On
- * the 6809 (wcpp defines no __STDC__) it is int, as before. */
-#ifdef __STDC__
+ * the 6809 (_OS9, which wcpp always defines) it is int, as before. */
+#ifndef _OS9
 #include <stdint.h>
 typedef intptr_t INTP;
 #else
@@ -215,7 +215,7 @@ extern matchcpy();
 #include "decls.h"
 
 /* Linux: the printf-style ones, with prototypes (misc.c; step 33) */
-#ifdef __STDC__
+#ifndef _OS9
 int error(char *fmt, ...);
 int debug(char *fmt, ...);
 #endif

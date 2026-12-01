@@ -81,6 +81,7 @@ char **argv;
 	kflag = 0;
 
 	addmac("__DCC__", "202305L");	/* DCC name and version */
+	addmac("__STDC__", "1");		/* C89 (step 34); not with -k */
 
 	addmac("mc6809","1");			/* target cpu */
 	addmac("__mc6809__","1");		/* target cpu */
@@ -136,6 +137,7 @@ char **argv;
 				case 'k':
 					kflag = 1;	/* K&R mode */
 					delmac("__DCC__");
+					delmac("__STDC__");
 					break;
 #endif
 				case 'U':
@@ -333,7 +335,7 @@ stamp()
 	static char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
 	char date[32], tim[32];
 	register struct tm *tm;
-#ifdef __STDC__
+#ifndef _OS9
 	char *e = getenv("SOURCE_DATE_EPOCH");
 	time_t t;
 

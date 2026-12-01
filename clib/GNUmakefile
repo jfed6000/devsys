@@ -22,6 +22,13 @@ DCPP	:= $(DEVSYS)/wcc/CPP/wcpp
 DCC68	:= $(DEVSYS)/wcc/CC09/wcc68
 DCO68	:= $(DEVSYS)/wcc/COpt/wco68
 LAS	:= $(DEVSYS)/was/build/unix/was
+# Our tools and the wcc library are K&R C, built as before step 34 (D82):
+# wcpp without __STDC__ (so the headers' K&R declarations; not wcpp -k,
+# which also drops __DCC__ and changes macro expansion), wcc68 -k (void
+# is an int)
+KRCPP	:= -U__STDC__
+KR	:= -k
+
 HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS)
 
 # -2: Level 2 patterns, as the tools (devsys is Level 2 only, D4)
@@ -90,14 +97,14 @@ UNDD	:= sed -e 's,^\( *use  *\)/[dD][dD]/[dD][eE][fF][sS]/,\1,'
 
 # lib.c's own headers (dbg.h) come after the installed ones
 $(OBJ)/lib.c/%.r: $(K)/lib.c/%.c $(HOSTTOOLS) | $(OBJ)/lib.c
-	cd $(@D) && $(DCPP) -DASMOPT -I=$(DEFS) -I=$(abspath $(K)/defs) $(abspath $<) >$*.i
-	cd $(@D) && $(DCC68) -s $*.i -o=$*.raw.a
+	cd $(@D) && $(DCPP) $(KRCPP) -DASMOPT -I=$(DEFS) -I=$(abspath $(K)/defs) $(abspath $<) >$*.i
+	cd $(@D) && $(DCC68) $(KR) -s $*.i -o=$*.raw.a
 	cd $(@D) && $(DCO68) $(OPTFLAGS) <$*.raw.a >$*.a
 	cd $(@D) && $(LAS) -o=$*.r $*.a
 
 $(OBJ)/lib.a/%.r: $(K)/lib.a/%.c $(HOSTTOOLS) | $(OBJ)/lib.a
-	cd $(@D) && $(DCPP) -I=$(DEFS) -I=$(abspath $(K)/defs) $(abspath $<) >$*.i
-	cd $(@D) && $(DCC68) -s $*.i -o=$*.raw.a
+	cd $(@D) && $(DCPP) $(KRCPP) -I=$(DEFS) -I=$(abspath $(K)/defs) $(abspath $<) >$*.i
+	cd $(@D) && $(DCC68) $(KR) -s $*.i -o=$*.raw.a
 	cd $(@D) && $(DCO68) $(OPTFLAGS) <$*.raw.a >$*.a
 	cd $(@D) && $(LAS) -o=$*.r $*.a
 

@@ -295,7 +295,7 @@ constop(op,r,l)
         case UGEQ:
         case UGT:
             {
-#ifdef __STDC__
+#ifndef _OS9
                 unsigned lp,rp;     /* step 33: no ints through pointers */
                 lp = (unsigned) l;  rp = (unsigned) r;
 #else

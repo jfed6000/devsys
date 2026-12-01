@@ -99,6 +99,6 @@ char *chkccdev();
 #include "decls.h"
 
 /* Linux: error() is printf-style (dcc.c; step 33) */
-#ifdef __STDC__
+#ifndef _OS9
 int error(char *format, ...);
 #endif

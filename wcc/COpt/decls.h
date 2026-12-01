@@ -56,10 +56,10 @@ extern char *strinst();
 extern H talloc();
 extern int tfreerec();
 
-#ifdef __STDC__
+#ifndef _OS9
 extern void finddupl();
 extern void fix();
 extern void optim();
-#endif /* __STDC__ */
+#endif /* !_OS9 */
 
 #endif /* DECLS_H */

@@ -162,8 +162,9 @@ typedef unsigned SYM;       /* a symbol; 0 is none */
 /* INTP: an int that can also carry a pointer (step 33, D72). wcc68 passes
  * either through some parameters (gen's arg, deref's val): on the 6809 and
  * in a 32-bit Linux build an int holds a pointer, in a 64-bit one it can't.
- * wcpp doesn't define __STDC__, so on the 6809 INTP is int, as before. */
-#ifdef __STDC__
+ * wcpp defines _OS9 (and no Linux compiler does), so on the 6809 INTP is
+ * int, as before. */
+#ifndef _OS9
 #include <stdint.h>
 typedef intptr_t INTP;
 #else
@@ -277,7 +278,7 @@ typedef struct expstr {
     short op;               /* operator */
     union {
         int num;            /* numeric value */
-#ifdef __STDC__
+#ifndef _OS9
         INTP ip;            /* newnode's value, int or pointer (step 33) */
 #endif
         SYM sp;             /* symbol */
@@ -717,7 +718,7 @@ extern  CELL dimwalk();
  * argument (and give gen's missing ones 0), calling gen_, doref_ and
  * deref_; codgen.c defines them as GENFN, DOREFFN, DEREFFN. On the 6809
  * nothing changes. NODEVAL is newnode's store into a node's value. */
-#ifdef __STDC__
+#ifndef _OS9
 expnode *newnode(int op, expnode *left, expnode *right, INTP value, int lno, char *errpnt);
 int gen_(int op, int rtype, INTP arg, expnode *val);
 int doref_(int reg, int arg, INTP val, int offset);

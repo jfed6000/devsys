@@ -110,7 +110,7 @@ newblock (ZILCH)
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 map (int b)
 #else
 map (b)
@@ -156,7 +156,7 @@ map (b)
 
 #ifndef COCO
 char *
-#ifdef __STDC__
+#ifndef _OS9
 bank_ptr (unsigned h)
 #else
 bank_ptr (h)
@@ -209,7 +209,7 @@ bnkp2 tfr a,b
 /* whether h names a record that can exist: its block has been given out
  * (a value that was never a handle can't be mapped: step 34) */
 int
-#ifdef __STDC__
+#ifndef _OS9
 bank_ok (unsigned h)
 #else
 bank_ok (h)
@@ -222,7 +222,7 @@ bank_ok (h)
 }
 
 unsigned
-#ifdef __STDC__
+#ifndef _OS9
 bank_alloc (int size)
 #else
 bank_alloc (size)

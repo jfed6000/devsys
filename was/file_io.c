@@ -98,7 +98,7 @@ static struct binhead
 #endif
 
 static void do_reflist (
-#ifdef __STDC__
+#ifndef _OS9
     REFH parm
 #endif
 );
@@ -106,19 +106,19 @@ static void do_reflist (
 static int DecSFil ();
 
 static void PrtSmbl (
-#ifdef __STDC__
+#ifndef _OS9
     SYMH smbl
 #endif
 );
 
 static void wrtxtrn (
-#ifdef __STDC__
+#ifndef _OS9
     SYMH parm1
 #endif
 );
 
 static void wrt_global (
-#ifdef __STDC__
+#ifndef _OS9
     SYMH parm
 #endif
 );
@@ -139,7 +139,7 @@ static void ck_xtrnl();
  * ******************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 set_pragmas (char *list)
 #else
 set_pragmas (list)
@@ -277,7 +277,7 @@ static char ModeSet;    /* --lwasm or --rma was given */
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 guess_mode (void)
 #else
 guess_mode ()
@@ -371,7 +371,7 @@ guess_mode ()
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 args_file (char *name)
 #else
 args_file (name)
@@ -420,7 +420,7 @@ args_file (name)
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 one_arg (char *arg)
 #else
 one_arg (arg)
@@ -507,7 +507,7 @@ one_arg (arg)
 }
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 GetOpts (unsigned _argc, char **_argv)  /* parse parameter line */
 #else
 GetOpts (_argc, _argv)
@@ -542,7 +542,7 @@ GetOpts (_argc, _argv)
 }
 
 FILE *
-#ifdef __STDC__
+#ifndef _OS9
 f_opn (const char *fna, char *fmo)
 #else
 f_opn (fna, fmo)
@@ -569,7 +569,7 @@ f_opn (fna, fmo)
 char UsePath[128];
 
 FILE *
-#ifdef __STDC__
+#ifndef _OS9
 u_find(char *fna, char *fmo)
 #else
 u_find(fna, fmo)
@@ -609,7 +609,7 @@ u_find(fna, fmo)
 /* Open a use-file; it is an error if it can't be found */
 
 FILE *
-#ifdef __STDC__
+#ifndef _OS9
 u_opn(char *fna, char *fmo)
 #else
 u_opn(fna, fmo)
@@ -893,7 +893,7 @@ DoSymTbl (ZILCH)
  * ************************************************************ */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 PrtSmbl (SYMH smbl)
 #else
 PrtSmbl (smbl)
@@ -1094,7 +1094,7 @@ wrtvalid (ZILCH)                 /* Write Valid into ROF header */
 
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 w_ocod (char *_codaddr, int _codlen)
 #else
 w_ocod (_codaddr, _codlen)
@@ -1208,7 +1208,7 @@ wrt_refs (ZILCH)
  * ************************************************************ */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 wrt_global (SYMH parm)
 #else
 wrt_global (parm)
@@ -1259,7 +1259,7 @@ wrt_global (parm)
 
 static int
 CountRfs
-#ifdef __STDC__
+#ifndef _OS9
     (SYMH smbls)
 #else
     (smbls)
@@ -1287,7 +1287,7 @@ CountRfs
 
 static void
 wrtxtrn 
-#ifdef __STDC__
+#ifndef _OS9
     (SYMH parm1)
 #else
     (parm1)
@@ -1321,7 +1321,7 @@ wrtxtrn
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 do_reflist (REFH parm)
 #else
 do_reflist (parm)
@@ -1342,7 +1342,7 @@ do_reflist (parm)
 }
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 wrtCmmns (SYMH parm)
 #else
 wrtCmmns (parm)

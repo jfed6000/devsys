@@ -307,8 +307,9 @@ saver:
 			if (edition)	/* explicit edition number */
 				splcat (edition);
 
-			if (kflag)	/* we want maximum K&R compatibility */
-				splcat ("-k");
+			if (kflag)	/* K&R C: no __STDC__ (step 34, D82; wcpp's own
+					 * -k also drops __DCC__ and changes macros) */
+				splcat ("-U__STDC__");
 
 			for (m = 0; m < maccnt;) {
 				splcat (macarray[m++]);                 /* tack on "defines" */
@@ -648,7 +649,7 @@ chkccdev ()
 }
 
 
-#ifdef __STDC__
+#ifndef _OS9
 /* Linux: printf-style with stdarg, so a char argument passes whole on a
  * 64-bit host (step 33); the 6809 keeps the K&R version */
 #include <stdarg.h>
@@ -767,7 +768,7 @@ usage()
 		"   -c           Include C comments in assembly",
 		"   -dSYM[=val]  Define a preprocessor symbol",
 		"   -f=<path>    Output to path",
-		"   -k           Use maximum K&R compatibility mode",
+		"   -k           K&R C: no __STDC__, void is an int",
 		"   -o           Do not run optimizer",
 		"   -O           Stop after optimizing assembly code",
 		"   -p           Add profiling code",

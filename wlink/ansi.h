@@ -1,12 +1,12 @@
 #ifndef _ANSI_H_
 #define _ANSI_H_
-#if defined(__STDC__) || defined(_CMOC_VERSION_)
+#if !defined(_OS9) || defined(_CMOC_VERSION_)
 # ifndef _OP
 #  define _OP(x) x
 # endif
 # define _VOID		void
 # define _VOIDPTR	void *
-#else /* ! __STDC__ */
+#else /* _OS9 */
 # ifndef _OP
 #  define _OP(x) ()
 # endif
@@ -15,5 +15,5 @@
 # define const
 # define restrict
 # define volatile
-#endif /* ! __STDC__ */
+#endif /* _OS9 */
 #endif /* _ANSI_H_ */

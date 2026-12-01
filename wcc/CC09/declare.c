@@ -90,6 +90,16 @@ extdef()
 */
         tsc = isftn(temp) ? ((sym == COMMA || sym == SEMICOL) ? EXTERN
                                                         : EXTDEF) : sclass;
+        /* step 34: a prototype is a definition only before '{'; after an
+         * error in it, not taking the following declarations as K&R
+         * parameter declarations (one error, not one per line to the
+         * next '{') */
+        if (isftn(temp) && tsc == EXTDEF && sym != LBRACE
+                && tdp && car(tdp)) {
+            clear(&arglist);
+            if (need(SEMICOL)) junk();
+            return;
+        }
 
         if (SG_TYPE(ptr) != UNDECL) {
             if (check_same(ptr,temp,eptr,tdp)) ;
