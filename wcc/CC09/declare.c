@@ -33,6 +33,11 @@ direct int fnline;
 /* step 34, C89: the depth of prototype lists being read, and whether the
  * file-level one just read had a parameter without a name */
 static int pdepth, protononame;
+extern int initeq;      /* inits.c */
+
+/* step 34: the function being compiled, and the static buffer its struct
+ * value is returned in (doreturn, stats.c) */
+SYM curfunc, retbuf;
 
 /* step 34, C89: the declaration settype() just read was an enum, which
  * needs no declarator ("enum color { RED, GREEN };") */
@@ -142,8 +147,8 @@ onlist:
         }
         if (isftn(temp)) {
             temp = decref(temp);
-            if (isary(temp) || isftn(temp)
-                            || temp == STRUCT || temp == UNION) {
+            if (isary(temp) || isftn(temp) || ((temp == STRUCT
+                            || temp == UNION) && kflag)) {
                 error(M_FUNCTION_TYPE_ERROR);
                 SP_TYPE(ptr,INT | FUNCTION);
                 temp = INT;
@@ -185,9 +190,9 @@ argdef()
         temp = declarator(&ptemp,&tdp,type);
         ptr = ptemp;        /* decl ptr to register */
 
-        if (isftn(temp) || temp == STRUCT || temp == USTRUCT) {
-            error(M_ARGUMENT_ERROR);
-            goto next;
+        if (isftn(temp) || temp == USTRUCT || (temp == STRUCT && kflag)) {
+            error(M_ARGUMENT_ERROR);    /* K&R took a union parameter, */
+            goto next;                  /* as an int's 2 bytes */
         } else if (isary(temp)) {
             temp = incref(decref(temp));
             tdp = tdp ? cdr(tdp) : 0;
@@ -231,9 +236,13 @@ blkdef()
     SYM ptemp;
     CELL dimptr, tdp;
     expnode *ep;
-    int sclass,type,temp,size,stemp,ssize;
+    int sclass,type,temp,size,stemp,ssize,asinit;
     CELL eptr;
     initnode *i;
+    SYM tmp;
+    int c;
+
+    asinit = 0;
 
     switch (sclass = setclass()) {
         case DIRECT:
@@ -280,6 +289,35 @@ blkdef()
         vlist = ptr;
 
         if (!(ssize = sizeup(ptr,tdp,size)) && sym != ASSIGN) sizerr();
+        /* C89 (step 34): an automatic array or struct with a { } or
+         * string initialiser. Its constants go into an anonymous static
+         * copy (initialise(), as a static local's), and block() copies it
+         * in with _strass. Read first, so "char s[] = "hi"" has its size
+         * (the copy shares the dimension list) before the stack space */
+        tmp = 0;
+        if (sym == ASSIGN && stemp == AUTO
+                && (isary(temp) || temp == STRUCT || temp == UNION)) {
+            /* a char array's string must be read by initialise(), which
+             * makes the lexer write it as data: its = is left there */
+            if (temp == (CHAR | ARRAY) || temp == (UCHAR | ARRAY)) c = 1;
+            else {
+                getsym();
+                c = initeq = (sym == LBRACE || sym == STRING);
+            }
+            if (c) {
+                tmp = symanon();
+                p = SYMP(tmp);
+                p->type = temp;
+                p->storage = STATIC;
+                p->x = eptr;
+                p->blklev = blklev;
+                sizeup(tmp,tdp,size);
+                SP_OFFSET(tmp,IR_NEWLAB());
+                initialise(tmp,STATIC,temp);
+                if (!(ssize = sizeup(ptr,tdp,size))) sizerr();
+            } else if (isary(temp)) initerr();
+            else asinit = 1;        /* struct s x = expr; */
+        }
         switch (stemp) {
             case AUTO:
                 stlev -= ssize;
@@ -290,25 +328,29 @@ blkdef()
                 SP_OFFSET(ptr,IR_NEWLAB());
         }
 
-        if (sym == ASSIGN) {
+        if (tmp) {      /* the static copy, copied in by block() */
+            ep = newnode(NAME,0,0,tmp,symline,symptr);
+            goto addinit;
+        }
+        if (sym == ASSIGN || asinit) {
             if (stemp == STATIC || stemp == STATICD)
                 initialise(ptr,stemp,temp);
             else {
-                getsym();
-                if (isary(temp) || temp == STRUCT) initerr();
-                else {
-                    if (ep = parsexp(LEV_2)) {
-                        if (initfree) {
-                            initfree = (i = initfree)->initnext;
-                            i->initnext = NULL;
-                        } else i = (initnode *) grab(sizeof(initnode));
-                        i->initp = ep;
-                        i->initname = ptr;
-                        if (initlist) initlast->initnext = i;
-                        else initlist = i;
-                        initlast = i;
-                    } else initerr();
-                }
+                if (asinit) asinit = 0;     /* its = is read */
+                else getsym();
+                if (isary(temp)) initerr();
+                else if (ep = parsexp(LEV_2)) {
+addinit:
+                    if (initfree) {
+                        initfree = (i = initfree)->initnext;
+                        i->initnext = NULL;
+                    } else i = (initnode *) grab(sizeof(initnode));
+                    i->initp = ep;
+                    i->initname = ptr;
+                    if (initlist) initlast->initnext = i;
+                    else initlist = i;
+                    initlast = i;
+                } else initerr();
             }
         } else switch(stemp) {
                 case STATIC:
@@ -416,6 +458,8 @@ SYM fptr;
 #endif
 
     blklev = 1;
+    curfunc = fptr;     /* step 34: for a struct return (doreturn) */
+    retbuf = 0;
     IR_FUNCINIT(reguse,stlev);
 
     while (sym != LBRACE) argdef();
@@ -513,6 +557,14 @@ SYM fptr;
                 size = DOUBLESIZE;
                 break;
 #endif
+            case STRUCT:            /* passed whole (C89, step 34); */
+            case UNION:             /* K&R: a union as an int */
+                if (!kflag) {
+                    size = p->size;
+                    break;
+                }
+                size = INTSIZE;
+                break;
             case CHAR:
             case UCHAR:
                 ++p->offset;
@@ -574,7 +626,23 @@ int stkadj;
         i = initlist;
         p = i->initp;
         p = newnode(NAME,0,0,i->initname,p->lno,p->pnt);
-        p = newnode(ASSIGN,p,i->initp,0,p->lno,p->pnt);
+        if (isary(SG_TYPE(i->initname))) {
+            /* an array from its static copy (step 34): _strass(a, copy,
+             * size), both names giving their addresses */
+            register expnode *q;
+            SYM v = i->initname;
+            int savmos = mosflg;
+
+            q = newnode(ARG,p,0,0,p->lno,p->pnt);
+            q = newnode(ARG,i->initp,q,0,p->lno,p->pnt);
+            q = newnode(ARG,newnode(CONST,0,0,
+                        getsize(SG_TYPE(v),SG_SIZE(v),SG_DIMS(v)),
+                        p->lno,p->pnt),q,0,p->lno,p->pnt);
+            mosflg = 0;
+            p = newnode(NAME,0,0,lookup("_strass"),p->lno,p->pnt);
+            mosflg = savmos;
+            p = newnode(CALL,p,q,0,p->lno,p->pnt);
+        } else p = newnode(ASSIGN,p,i->initp,0,p->lno,p->pnt);
         reltree(IR_EXPR(optim(p)));
         i = i->initnext;
         initlist->initnext = initfree;
@@ -686,9 +754,8 @@ decl:
             temp = incref(decref(temp));
             tdp = dimwalk(tdp);
         } else if (isftn(temp)) temp = incref(temp);    /* so is a function */
-        if (temp == STRUCT || temp == UNION || temp == USTRUCT
-                || temp == VOID) {
-            error(M_ARGUMENT_ERROR);
+        if ((temp == STRUCT && kflag) || temp == USTRUCT || temp == VOID) {
+            error(M_ARGUMENT_ERROR);    /* C89 passes structs (step 34) */
             temp = INT;
         }
         /* the parameter's type */
@@ -904,9 +971,13 @@ CELL *ellist;
     register SYM ptr, tagptr;
     register symrec *p;
     CELL dptr;
-    int offset,msize,mtype,savflg,dtype,s;
+    int offset,msize,mtype,savflg,dtype,s,priv;
     CELL eptr,elast,elocal;
+    CELL mlist,mlast,dcell;
+    char mname[NAMESIZE+1];
     int type = UNDECL, tsize = INTSIZE;
+
+    dcell = 0;  /* step 34: a struct's cell, after its type's level cells */
 
     *ellist = 0;
     enumdecl = 0;
@@ -970,6 +1041,7 @@ default:
                         if((p = SYMP(tagptr))->type==STRUCT) {
                             *size=p->size;
                             *ellist=p->x;
+                            *dimptr=p->dims;    /* its member list's cell */
                             return STRUCT;
                         }
                         /* incomplete: the size field holds the tag */
@@ -979,6 +1051,7 @@ default:
                 }
                 if (sym!=LBRACE) error(M_STRUCT_SYNTAX);
                 else {
+                    mlist = mlast = 0;
                     ++mosflg;	/* go into special "struct" lexer mode */
                     do {
                         savflg=mosflg;
@@ -1001,14 +1074,31 @@ default:
                                 identerr();
                                 goto next;
                             }
+                            priv = 0;   /* 1: a member of this struct only */
                             if ((p = SYMP(ptr))->type != UNDECL) {
                                 if (p->blklev == blklev) {
                                     if (p->type != dtype
                                             || p->storage != MOS
-                                            || p->offset != offset)
-                                        error(M_STRUCT_MEMBER_MISMATCH);
+                                            || p->offset != offset) {
+                                        /* C89: each struct has its own
+                                         * members (step 34); K&R: one
+                                         * table, so an error */
+                                        if (kflag)
+                                            error(M_STRUCT_MEMBER_MISMATCH);
+                                        else priv = 1;
+                                    }
                                 } else pushdown(ptr);
                             }
+                            strncpy(mname,symname(ptr),NAMESIZE);
+                            mname[NAMESIZE] = '\0';
+                            for (eptr = mlist; eptr; eptr = cdr(eptr)) {
+                                SYM o = car(eptr);
+                                if (strcmp(symname(o),mname) == 0) {
+                                    error(M_NAMED_TWICE);
+                                    break;
+                                }
+                            }
+                            if (priv) ptr = symmember(mname);
                             if (dtype == USTRUCT)
                                     error(M_UNDEFINED_STRUCTURE);
                             p = SYMP(ptr);
@@ -1022,8 +1112,14 @@ default:
                             } else sizerr();
                             p = SYMP(ptr);
                             p->blklev = blklev;
-                            p->next = vlist;
-                            vlist = ptr;
+                            if (!priv) {        /* a private one is in */
+                                p->next = vlist;    /* no table to leave */
+                                vlist = ptr;
+                            }
+                            eptr = cons(ptr,0);     /* the member list */
+                            if (mlist) setcdr(mlast,eptr);
+                            else mlist = eptr;
+                            mlast = eptr;
 
                             if (type == STRUCT) {
                                 eptr = cons(ptr,0);
@@ -1037,11 +1133,13 @@ next:
                         }
                     } while(sym == SEMICOL);
                     --mosflg;	/* get back out of "struct mode" */
+                    dcell = cons(mlist,0);
                     if (tagptr) {
                         p = SYMP(tagptr);
                         p->size = tsize;
                         p->type = STRUCT;
                         p->x = *ellist;
+                        p->dims = dcell;
                     }
                     need(RBRACE);
                     break;
@@ -1058,7 +1156,7 @@ next:
         }
     }
     *size = tsize;
-    *dimptr = 0;
+    *dimptr = dcell;
     return type;
 }
 

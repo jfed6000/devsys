@@ -299,7 +299,8 @@ CC_PROGS = [("hello", HELLO, "hello from wcc on the F256: 45"),
             ("unsgn", os.path.join(HERE, "native", "unsgn.c"), "unsgn: all right"),
             ("proto", os.path.join(HERE, "native", "proto.c"), "proto: all right"),
             ("c89", os.path.join(HERE, "native", "c89.c"), "c89: all right"),
-            ("datetime", os.path.join(HERE, "native", "datetime.c"), "datetime: all right")]
+            ("datetime", os.path.join(HERE, "native", "datetime.c"), "datetime: all right"),
+            ("structs", os.path.join(HERE, "native", "structs.c"), "structs: all right")]
 # programs whose bytes depend on when they are compiled (__DATE__): only
 # what they print is checked
 CC_DATED = ("datetime",)

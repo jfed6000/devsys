@@ -267,8 +267,8 @@ symrec *symp();
 char *bank_ptr();
 int bank_ok();
 
-SYM lookup(), symanon();
-CELL cons();
+SYM lookup(), symanon(), symmember();
+CELL cons(), withcell();
 char *symname();
 
 typedef struct expstr {
@@ -297,6 +297,8 @@ typedef struct expstr {
 } expnode;
 
 #define NODESIZE sizeof(expnode)
+
+expnode *strass(), *optnode();  /* optim.c, step 34 */
 
 typedef struct initstruct {
     struct initstruct *initnext;    /* next initializer */

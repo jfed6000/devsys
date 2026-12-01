@@ -424,6 +424,45 @@ dofor()
 }
 
 
+/* C89 (step 34): a function returning a struct copies the value into a
+ * static buffer of its own (made at its first return, emitted as a
+ * static local) and returns the buffer's address in D; the caller reads
+ * it at once (optnode makes the call *(address)). As PCC did: the value
+ * must be copied before the function is called again. */
+extern SYM curfunc, retbuf;
+
+static expnode *
+structret(e)
+expnode *e;
+{
+    register symrec *p;
+    register expnode *b;
+    int size, lno;
+    char *pnt;
+    CELL d;
+
+    lno = e->lno;
+    pnt = e->pnt;
+    size = SG_SIZE(curfunc);
+    if (!retbuf) {
+        d = SG_DIMS(curfunc);
+        retbuf = symanon();
+        p = SYMP(retbuf);
+        p->type = ftype;
+        p->size = size;
+        p->dims = dimwalk(d);       /* past the function's cell */
+        p->storage = STATIC;
+        p->blklev = 1;
+        SP_OFFSET(retbuf,IR_NEWLAB());
+        locstat(SG_OFFSET(retbuf),size,0);
+    }
+    b = optnode(newnode(NAME,0,0,retbuf,lno,pnt));
+    reltree(IR_EXPR(strass(b,e)));  /* _strass(&buf, &value, size) */
+    b = optnode(newnode(NAME,0,0,retbuf,lno,pnt));
+    return optnode(newnode(AMPER,b,0,0,lno,pnt));
+}
+
+
 doreturn()
 {
     getsym();
@@ -433,10 +472,13 @@ doreturn()
         if (ptr=parsexp(LEV_0)) {
             ptr=optim(ptr);
             chkdecl(ptr);
-            chkstrct(ptr);
-            if (ftype == VOID) error(M_VOID_RETURN);    /* C89 */
-            else novoid(ptr);
-            cvt(ptr,isptr(ftype) ? INT : ftype);
+            if (ftype == STRUCT || ftype == UNION) ptr = structret(ptr);
+            else {
+                chkstrct(ptr);
+                if (ftype == VOID) error(M_VOID_RETURN);    /* C89 */
+                else novoid(ptr);
+                cvt(ptr,isptr(ftype) ? INT : ftype);
+            }
 #ifdef  WPASS1
             ir_tree(OP_RETVAL,ptr);
 #else

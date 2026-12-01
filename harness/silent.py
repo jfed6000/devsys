@@ -51,6 +51,8 @@ proof for the native chain (native.py cc builds and runs longret.c).
               none at all with -k (K&R: void is an int).
  13. datetime wcpp's __DATE__ and __TIME__ (D81): harness/native/
               datetime.c, built and run like longret.
+ 14. structs  C89's structs (D83): harness/native/structs.c, built and
+              run like longret.
 
   python3 harness/silent.py [--keep]
 """
@@ -157,6 +159,10 @@ def check_voiderr():
 
 def check_datetime():
     return build_and_run("datetime")
+
+
+def check_structs():
+    return build_and_run("structs")
 
 
 def check_errexit():
@@ -284,7 +290,7 @@ def main():
                         ("cstr", check_cstr), ("undef", check_undef),
                         ("export", check_export), ("proto", check_proto),
                         ("c89", check_c89), ("voiderr", check_voiderr),
-                        ("datetime", check_datetime)):
+                        ("datetime", check_datetime), ("structs", check_structs)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

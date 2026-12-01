@@ -16,6 +16,10 @@ extern direct int stringlen;
 direct int datstring;
 
 
+/* step 34: set when the caller has read the = already (blkdef, an
+ * automatic array or struct initialised from a static copy) */
+int initeq;
+
 initialise(ptr,tsc,type)
 register SYM ptr;
 {
@@ -51,7 +55,8 @@ register SYM ptr;
 
     if (type == (CHAR | ARRAY) || type == (UCHAR | ARRAY)) {
         datstring = 1;
-        getsym();
+        if (initeq) initeq = 0;     /* the caller read the = (step 34) */
+        else getsym();
         if (sym == STRING) {
             dimp = SG_DIMS(ptr);
             if ((count = car(dimp)) == 0) setcar(dimp,stringlen);
@@ -64,7 +69,8 @@ register SYM ptr;
         datstring = POINTSIZE;
     } else {
         datstring = POINTSIZE;
-        getsym();
+        if (initeq) initeq = 0;
+        else getsym();
     }
 
     if (type == STRUCT || isary(type))

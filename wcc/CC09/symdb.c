@@ -168,6 +168,23 @@ char name[];
 }
 #endif
 
+/* A member of one struct only (step 34, C89): a record with its name,
+ * in no hash chain, so lookup() never finds it; the struct's member list
+ * does (memberof, optim.c). Never freed. */
+SYM
+symmember(name)
+char name[];
+{
+    register SYM s;
+    int len;
+
+    len = strlen(name);
+    s = bank_alloc(S_NFIELDS * sizeof(FIELD)
+                   + (len > SHORTNAME ? len : SHORTNAME) + 1);
+    strcpy(SYMP(s)->name,name);
+    return s;
+}
+
 SYM
 symanon()
 {

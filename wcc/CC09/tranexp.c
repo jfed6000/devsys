@@ -470,6 +470,41 @@ expnode *node;
 
     for (rhs = node; rhs = rhs->right;) {
         lhs = rhs->left;
+        if (rhs->val.num) {
+            /* a struct argument (C89, step 34): lhs is its address and
+             * the ARG node holds its size; reserve that on the stack and
+             * copy the struct there, _strass(to, from, count) */
+            int n = rhs->val.num;
+
+            tranexp(lhs);
+            switch (lhs->op) {
+                default:
+                    doload(lhs);
+                case DREG:
+                case XREG:
+                case UREG:
+#ifdef USE_YREG
+                case YREG:
+#endif
+                    ;
+            }
+            switch (lhs->op) {
+                case DREG: fprintf(code," tfr d,x\n"); break;
+                case UREG: fprintf(code," tfr u,x\n"); break;
+#ifdef USE_YREG
+                case YREG: fprintf(code," tfr y,x\n"); break;
+#endif
+            }
+            fprintf(code," leas %d,s\n ldd #%d\n pshs d\n pshs x\n"
+                         " leax 4,s\n pshs x\n",-n,n);
+            fcall("_strass");
+            fprintf(code," leas 6,s\n");
+            sp -= n;
+#ifdef REGCONTS
+            clrconts();
+#endif
+            continue;
+        }
         if (islong(lhs)) {
             if (lhs->op == LCONST) pushcon(lhs);
             else {

@@ -228,3 +228,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-01 — ch 7 "Small C89 pieces": enum (an int; names become constants the type checker replaces; block scope).
 - 2026-12-01 — ch 7 "Following the standard: void, constraints and -k": constraints vs undefined behaviour, the five void constraints, COpt/inst.c's fix() trap, void as type 13 and where a void value may stand, voiderr.c, wcc -k; glossary: constraint, diagnostic.
 - 2026-12-01 — ch 7 "Following the standard": __STDC__ (ansi.h's prototypes, the two unistd.h bugs, our guards renamed to #ifndef _OS9, our tools built with -U__STDC__ and wcc68 -k).
+- 2026-12-01 — ch 7 "Structs as values (step 34, stage 3)": member lists in the dimension list, _strass for assignment and initialised locals, a struct argument on the stack (the f(q, 7) code), struct returns through a static buffer (PCC's way).
