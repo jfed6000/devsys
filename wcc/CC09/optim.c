@@ -457,7 +457,9 @@ strcommon:
                 terror(lhs,M_NOT_A_FUNCTION);
                 t = btype(t);
             }
-            dptr = lhs->dimptr;
+            if (lhs->dimptr && car(lhs->dimptr))
+                protoargs(node,car(lhs->dimptr));
+            dptr = dimwalk(lhs->dimptr);   /* the function level's cell */
             size = lhs->size;
         case ARG:
             chkdecl(lhs);
@@ -999,6 +1001,52 @@ register expnode *node;
     if (node->op == NAME && node->type == UNDECL) {
         terror(node,M_UNDECLARED_VARIABLE);
         makedummy(node);
+    }
+}
+
+
+/* A call to a function with a prototype (step 34, C89): h is the header
+ * cell (car the parameter types, cdr 1 for "..."). The arguments, on
+ * node->right as ARG nodes in reverse order, are already typed and
+ * promoted as in K&R; each one with a parameter is converted to the
+ * parameter's type promoted the same way (a char is passed as an int, a
+ * float as a double), so f(1) passes a long to a long parameter. */
+protoargs(node,h)
+expnode *node;
+CELL h;
+{
+    register expnode *a, *e;
+    register CELL pl;
+    int nargs, nparms, i, k, pt;
+
+    nargs = nparms = 0;
+    for (a = node->right; a; a = a->right) ++nargs;
+    for (pl = car(h); pl; pl = cdr(pl)) ++nparms;
+    if (nargs < nparms || (nargs > nparms && !cdr(h))) {
+        terror(node,M_ARGUMENT_COUNT);
+        return;
+    }
+    for (a = node->right, k = nargs - 1; a; a = a->right, --k) {
+        if (k >= nparms) continue;
+        for (pl = car(h), i = 0; i < k; ++i) pl = cdr(pl);
+        pl = car(pl);   /* not SG_TYPE(car(pl)): wcpp doesn't expand a
+                         * macro in an argument of the same macro */
+        switch (pt = SG_TYPE(pl)) {
+            case CHAR:  pt = INT; break;
+            case UCHAR: pt = UNSIGN; break;
+#ifdef DOFLOATS
+            case FLOAT: pt = DOUBLE; break;
+#endif
+        }
+        e = a->left;
+        if (isptr(pt) || isptr(e->type) || pt == e->type) continue;
+        switch (pt) {
+            case INT: case UNSIGN: case LONG: case ULONG:
+#ifdef DOFLOATS
+            case DOUBLE:
+#endif
+                cvt(e,pt);
+        }
     }
 }
 

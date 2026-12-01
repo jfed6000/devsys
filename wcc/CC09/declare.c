@@ -30,6 +30,10 @@ static direct struct initstruct *initlist,*initlast,*initfree;
 direct int fnline;
 #endif
 
+/* step 34, C89: the depth of prototype lists being read, and whether the
+ * file-level one just read had a parameter without a name */
+static int pdepth, protononame;
+
 
 extdef()
 {
@@ -131,6 +135,7 @@ onlist:
             }
             if (tsc == EXTERN) clear(&arglist);
             else {
+                if (protononame) identerr();    /* a definition needs them */
                 ftype = temp;
                 newfunc(ptr,sclass);
                 return;
@@ -555,7 +560,6 @@ register SYM *list;
     register symrec *p;
 
     *list = 0;
-    getsym();
 
     for (;;) {
         if (sym == RPAREN) break;
@@ -578,6 +582,104 @@ register SYM *list;
         if (sym != COMMA) break;
         getsym();
     }
+    need(RPAREN);
+}
+
+
+/* A function declarator's parameter list (after its '('): a prototype
+ * if it starts with a type, otherwise K&R's names. fcell is the function
+ * level's cell in the dimension list; a prototype sets its car to a
+ * header cell: car the list of parameter types (each an anonymous
+ * record: type, size, dims, x), cdr 1 if it ends in "...". With reg set
+ * (the parameters of a function declared at file level) each named
+ * parameter also goes on *list as an ARG symbol with its type, as K&R's
+ * names and their declarations would, for newfunc (step 34, C89). */
+paramlist(list,fcell,reg)
+SYM *list;
+CELL fcell;
+{
+    register SYM ptr;
+    register symrec *p;
+    SYM ptemp, last;
+    CELL dimptr, tdp, eptr, h, plast, c;
+    int type, size, temp, n;
+
+    getsym();
+    if (reg) protononame = 0;
+    if (!istype() && !(sym == KEYWORD && symval == REG)) {
+        declist(list);
+        return;
+    }
+    *list = last = 0;
+    h = cons(0,0);
+    setcar(fcell,h);
+    plast = 0;
+    ++pdepth;
+    if (sym == KEYWORD && symval == VOIDK) {
+        getsym();
+        if (sym == RPAREN) goto done;       /* (void): no parameters */
+        type = INT;
+        size = INTSIZE;
+        dimptr = eptr = 0;
+        goto decl;
+    }
+    for (;;) {
+        if (sym == ELLIPSIS) {
+            if (plast == 0) error(M_ELLIPSIS);
+            setcdr(h,1);
+            getsym();
+            break;
+        }
+        if (sym == KEYWORD && symval == REG) getsym();  /* a hint */
+        if ((type = settype(&size,&dimptr,&eptr)) == UNDECL) type = INT;
+decl:
+        tdp = dimptr;
+        temp = declarator(&ptemp,&tdp,type);
+        if (isary(temp)) {          /* an array parameter is a pointer */
+            temp = incref(decref(temp));
+            tdp = dimwalk(tdp);
+        } else if (isftn(temp)) temp = incref(temp);    /* so is a function */
+        if (temp == STRUCT || temp == UNION || temp == USTRUCT) {
+            error(M_ARGUMENT_ERROR);
+            temp = INT;
+        }
+        /* the parameter's type */
+        c = symanon();
+        p = SYMP(c);
+        p->type = temp;
+        p->size = (n = basesize(temp,size)) ? n : size;
+        p->dims = tdp;
+        p->x = eptr;
+        c = cons(c,0);
+        if (plast) setcdr(plast,c);
+        else setcar(h,c);
+        plast = c;
+        /* and, in a definition, the parameter itself */
+        if ((ptr = ptemp) == 0) {
+            if (reg) protononame = 1;
+        } else if (reg) {
+            if ((p = SYMP(ptr))->storage == ARG) error(M_NAMED_TWICE);
+            else if (p->type != UNDECL) pushdown(ptr);
+            if (*list) SP_NEXT(last,ptr);
+            else *list = ptr;
+            p = SYMP(ptr);
+#ifdef DOFLOATS
+            p->type = temp == FLOAT ? DOUBLE : temp;    /* passed so */
+#else
+            p->type = temp;
+#endif
+            p->storage = ARG;
+            p->blklev = 1;
+            p->next = 0;
+            p->x = eptr;
+            if (!sizeup(ptr,tdp,size)) sizerr();
+            last = ptr;
+        }
+        if (sym != COMMA) break;
+        getsym();
+    }
+done:
+    --pdepth;
     need(RPAREN);
 }
 
@@ -707,6 +809,10 @@ CELL *ellist;
             case SIGN:
             case UNSIGN:
                 type = modifier(&tsize);
+                break;
+            case VOIDK:         /* C89's void, an int for now (step 34) */
+                type = INT;
+                getsym();
                 break;
             case CHAR:
                 tsize=1;
@@ -838,17 +944,43 @@ next:
 }
 
 
+/* A declarator's dimension list holds a cell for each of its own array
+ * levels, outermost first, then the list it was given for the base type
+ * (a typedef's). devsys: the cells used to be appended to the base list,
+ * in its last cell: "typedef int T[5]; T x[3];" gave x [5,3], so x[1]
+ * was 6 bytes on, not 10, and T itself became [5,3]. Now the declarator
+ * builds its own list (decl1, inner declarator first) and links the base
+ * list after it, unchanged. */
 declarator(ptr,dptr,bastype)
 SYM *ptr;
 CELL *dptr;
 {
+    register CELL base, c;
+    int t;
+
+    base = *dptr;
+    *dptr = 0;
+    t = decl1(ptr,dptr,bastype);
+    if ((c = *dptr) == 0) *dptr = base;
+    else if (base) {
+        while (cdr(c)) c = cdr(c);
+        setcdr(c,base);
+    }
+    return t;
+}
+
+
+decl1(ptr,dptr,bastype)
+SYM *ptr;
+CELL *dptr;
+{
     register CELL tempdim, p, p1;
-    int dtype, savmos, count;
+    int dtype, savmos, count, named;
     CELL dummy;
     SYM args;
 
     *ptr = 0;
-    dtype = 0;
+    dtype = named = 0;
 
     while (sym == STAR) {
         dtype = incref(dtype);
@@ -856,23 +988,33 @@ CELL *dptr;
     }
     if (sym == NAME) {
         *ptr = symval;
+        named = 1;      /* a function level here is the name's own */
         getsym();
     } else if (sym == LPAREN) {
         getsym();
         ++blklev;
-        bastype = declarator(ptr,dptr,bastype);
+        bastype = decl1(ptr,dptr,bastype);
         --blklev;
         need(RPAREN);
     }
 
+    tempdim = 0;
     if (sym == LPAREN) {
+        /* a function level has a cell too (step 34, C89): car 0 is
+         * "no prototype" */
         dtype = (dtype<<2) + FUNCTION;
-        if (blklev) {
-            declist(&args);
+        tempdim = p = cons(0,0);
+        /* only the parameters of a function being declared at file
+         * level can be those of a definition: they go on arglist.
+         * devsys: a pointer's list, "int (*fp)(a)", went there too, and
+         * nothing cleared it */
+        if (blklev == 0 && pdepth == 0 && named) paramlist(&arglist,p,1);
+        else {
+            paramlist(&args,p,0);
             clear(&args);
-        } else declist(&arglist);
+        }
     } else {
-        tempdim = p1 = 0;
+        p1 = 0;
         savmos = mosflg;
         count = mosflg = 0;
         while (sym == LBRACK) {
@@ -889,7 +1031,8 @@ CELL *dptr;
             ++count;
         }
         mosflg = savmos;
-        if (tempdim) {
+    }
+    if (tempdim) {
             if (dummy = *dptr) {
                 while (cdr(dummy)) dummy = cdr(dummy);
                 setcdr(dummy,tempdim);
@@ -897,7 +1040,6 @@ CELL *dptr;
                 setcdr(p,0);
                 *dptr = tempdim;
             }
-        }
     }
 
     return shiftin(bastype,dtype);

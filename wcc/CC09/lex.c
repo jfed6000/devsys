@@ -126,14 +126,20 @@ donum:
         default:
             getch();
             switch(sym) {
-#ifdef  DOFLOATS
                 case DOT:
+#ifdef  DOFLOATS
                     if(isdigit(cc)) {
                         numtype=number(DOUBLE,&n);
                         goto donum;
                     }
-                    break;
 #endif
+                    if (cc == '.') {    /* ... (step 34, C89) */
+                        getch();
+                        if (cc == '.') getch();
+                        else error(M_ELLIPSIS);
+                        sym = ELLIPSIS;
+                    }
+                    break;
                 case AMPER :
                     switch(cc) {
                         case '&':
@@ -320,7 +326,7 @@ static char kwtypes[] = {
     DOUBLE, FLOAT, TYPEDEF, STATIC, SIZEOF, INT, CHAR, SHORT, LONG, INT,
     CHAR, SHORT, LONG, SIGN, UNSIGN, FLOAT, AUTO, EXTERN, DIRECT, REG,
     GOTO, RETURN, IF, WHILE, ELSE, SWITCH, CASE, BREAK, CONTIN, DO,
-    DEFAULT, FOR, STRUCT, UNION, SIGN, UNSIGN
+    DEFAULT, FOR, STRUCT, UNION, SIGN, UNSIGN, VOIDK
 };
 #define KWMOS   9
 
@@ -332,7 +338,8 @@ lexinit()
     p = "double\0float\0typedef\0static\0sizeof\0int\0char\0short\0long\0int\0"
         "char\0short\0long\0signed\0unsigned\0float\0auto\0extern\0direct\0"
         "register\0goto\0return\0if\0while\0else\0switch\0case\0break\0"
-        "continue\0do\0default\0for\0struct\0union\0signed\0unsigned";
+        "continue\0do\0default\0for\0struct\0union\0signed\0unsigned\0"
+        "void";
     for (i = 0; i < sizeof kwtypes; ++i) {
         mosflg = (i >= KWMOS && i < KWMOS + 7);
         install(p,kwtypes[i]);

@@ -94,3 +94,5 @@
 #define M_X_TRANSLATE                   "\325" /* x translate */
 #define M_COMPILER_ERROR                "\326" /* compiler error -  */
 #define M_LABEL_UNDEFINED               "\327" /* label undefined :  */
+#define M_ARGUMENT_COUNT                "\330" /* wrong number of arguments */
+#define M_ELLIPSIS                      "\331" /* ... misplaced */

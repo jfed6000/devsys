@@ -370,7 +370,9 @@ typedef struct initstruct {
 #define EXTERND     24  /* extern direct */
 #define STATICD     25  /* static direct */
 #define EXTDEF      26
-/* 27..31 free */
+#define VOIDK       27  /* the keyword void (step 34, C89: an int for now);
+                         * under 128: lex.c's kwtypes[] is a char */
+/* 28..31 free */
 #define RETURN      32
 #define IF          33
 #define WHILE       34
@@ -528,7 +530,9 @@ typedef struct initstruct {
 #define CHALVE      170 /* char division by two */
 #define UCHALVE     171 /* uchar division by two */
 
-/* 172..189 reserved for expansion */
+#define ELLIPSIS    172 /* ... in a prototype (step 34, C89) */
+
+/* 173..189 reserved for expansion */
 
 #define ASSPLUS     190 /* += */
 #define ASSMIN      191 /* -= */

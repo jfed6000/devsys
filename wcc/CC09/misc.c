@@ -252,6 +252,7 @@ istype()
             case LONG:
             case STRUCT:
             case UNION:
+            case VOIDK:
 #ifdef  DOFLOATS
             case DOUBLE:
             case FLOAT:
