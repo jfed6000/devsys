@@ -238,3 +238,5 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-02 — ch 7 "Two calling conventions": what an ABI is, CMOC's _ names and hidden-pointer long returns vs wcc's _flacc, CMOC's own output, C3/LLVM rewriting scripts, the CMOC mode plan (_flacc as the hidden pointer, return as *hidden = e).
 - 2026-12-02 — ch 7 "What their tests taught": const objects in the code (,pcr) and why pointers can't be, rwdata as initialised data, one-pass library order, judging tests as their CI does, their _ldiv inc/com bug and osiotest's disk damage found by checking the disk.
 - 2026-12-02 — ch 7 "What their tests taught": wcc -C on the F256, and 0x1234 * 16 folded with 32 bits on Linux (one load more than the 6809).
+- 2026-12-02 — ch 7 "What their tests taught": the library built on the F256 itself, 151 members identical to Linux, ~3.5 minutes.
+- 2026-12-02 — ch 7: the same library from CMOC and from us: 109 of 120 assembly members identical, lwasm's long forward ,pcr, the C members 10% smaller from wcc (7,110 vs 7,858 bytes).

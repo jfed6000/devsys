@@ -422,6 +422,77 @@ def suite_ncl(dsk):
     return lines, check
 
 
+def suite_ncllib(dsk):
+    """nitros9-c-libs' lib/ built on the F256 (D92): each .as by was (run
+    from lib/, as harness/ncl.py does), each .c by wcc -C -s -2 -r, the
+    members merged into ncl.l in the order ncl.py works out on Linux (wlink
+    reads a library once); each member compared with the host's (the
+    assembly date aside), then the F256's ncl.l used: hello built with it
+    and run."""
+    ncl = put_ncl(dsk)
+    obj = os.path.join(ncl.WORK, "lib")
+    built = sorted(f[:-2] for f in os.listdir(obj) if f.endswith(".r"))
+    order, _ = ncl.link_order(obj, built)
+    for d in ("T/L", "T/L/lib", "T/L/include", "T/L/obj"):
+        os9("makdir", f"{dsk},{d}", check=False)
+    inc = os.path.join(ncl.SRC, "include")
+    for root, dirs, files in os.walk(inc):
+        rel = os.path.relpath(root, inc)
+        target = "T/L/include" if rel == "." else "T/L/include/" + rel
+        os9("makdir", f"{dsk},{target}", check=False)
+        for f in files:
+            put(os.path.join(root, f), f"{dsk},{target}/{f}", text=True)
+    src = os.path.join(ncl.SRC, "lib")
+    lines = ["chd /dd/T/L/lib"]
+    for m in order:
+        for ext in (".c", ".as", ".asm"):
+            if os.path.exists(os.path.join(src, m + ext)):
+                break
+        put(os.path.join(src, m + ext), f"{dsk},T/L/lib/{m}{ext}", text=True)
+        if ext == ".c":
+            lines.append(f"wcc -C -s -2 -r=/dd/T/L/obj {m}.c >{m}.out >>{m}.err")
+        else:
+            lines.append(f"was {m}{ext} -o=/dd/T/L/obj/{m}.r >{m}.out >>{m}.err")
+    # merge in pieces: the shell's line is short
+    lines.append("chd /dd/T/L/obj")
+    parts = []
+    for i in range(0, len(order), 12):
+        parts.append(f"p{len(parts):02d}")
+        lines.append("merge " + " ".join(m + ".r" for m in order[i:i + 12]) + f" >{parts[-1]}")
+    lines.append("merge " + " ".join(parts) + " >ncl.l")
+    put(os.path.join(ncl.SRC, "unittest", "hello.c"), f"{dsk},T/L/hello.c", text=True)
+    lines += ["del /dd/LIB/ncl.l", "copy ncl.l /dd/LIB/ncl.l", "chd /dd/T/L",
+              "wcc -C -s -2 hello.c -f=nl_hello -n=hello >hello.cout >>hello.cerr",
+              "nl_hello >>>-hello.out"]
+
+    def check():
+        good, bad = 0, []
+        tmp = os.path.join(WORK, "ncllib")
+        os.makedirs(tmp, exist_ok=True)
+        for m in order:
+            out = os.path.join(tmp, m + ".r")
+            if get(f"{dsk},T/L/obj/{m}.r", out) and \
+                    rof_equal(open(out, "rb").read(), open(os.path.join(obj, m + ".r"), "rb").read()):
+                good += 1
+            else:
+                bad.append(m)
+        print(f"ncllib: {good} of {len(order)} nitros9-c-libs members built on the F256 "
+              f"identical to the host's")
+        for m in bad[:10]:
+            err = (os9_text(f"{dsk},T/L/lib/{m}.err") or "").strip()
+            print(f"  {m}: " + (err.replace("\n", " | ")[-300:] or "differs"))
+        lib = os.path.join(tmp, "ncl.l")
+        got = get(f"{dsk},T/L/obj/ncl.l", lib)
+        size = os.path.getsize(lib) if got else 0
+        ref = os.path.getsize(os.path.join(ncl.WORK, "ncl.l"))
+        hello = (os9_text(f"{dsk},T/L/hello.out") or "").strip()
+        hok = hello == "Hello world!"
+        print(f"ncllib: the F256's ncl.l {size:,} bytes (host {ref:,}); hello built with it "
+              + ("printed Hello world!" if hok else f"FAILED ({hello[:80]!r})"))
+        return good == len(order) and size == ref and hok
+    return lines, check
+
+
 MAKEDIR = os.path.join(HERE, "native", "make")
 
 
@@ -1280,7 +1351,7 @@ def suite_topwin(dsk):
 
 
 SUITES = {"was": suite_las, "las": suite_las, "link": suite_link, "cc": suite_cc, "make": suite_make,
-          "progs": suite_progs, "ncl": suite_ncl,
+          "progs": suite_progs, "ncl": suite_ncl, "ncllib": suite_ncllib,
           "self": suite_self, "lw": suite_lw,
           "obj": suite_obj, "img": suite_img, "topwin": suite_topwin}
 DEFAULT = ["was", "link", "cc", "make"]
