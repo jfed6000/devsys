@@ -250,6 +250,8 @@ class Process:
         if (mem + 0x1FFF) // 0x2000 + (size + 0x1FFF) // 0x2000 >= 8:
             raise OS9Error(E_MEMFUL)
         self.mapped = {}                    # slot -> block from F$MapBlk
+        self.loaded = {}                    # F$Load: module name -> address
+        self.loadtop = self.modbase
         self.mapblks = 0
         self.memtop = mem
         self.highwater = mem
@@ -323,6 +325,15 @@ class Process:
         return out
 
     # ----------------------------------------------------------- helpers
+    def linked(self, at, end):
+        """F$Link/F$Load's results for the module at AT."""
+        c, m = self.cpu, self.cpu.mem
+        c.u = at
+        c.y = at + (m[at + 9] << 8 | m[at + 10])
+        c.a = m[at + 6]
+        c.b = m[at + 7]
+        c.x = end
+
     def name_at(self, addr):
         m = self.cpu.mem
         out = bytearray()
@@ -498,7 +509,36 @@ class Process:
                     raise OS9Error(241)
                 del RAM[n]
         elif code == 0x00:                                 # F$Link
-            raise OS9Error(E_MNF)
+            name, end = self.name_at(c.x)
+            if name.lower() not in self.loaded:            # only F$Load's
+                raise OS9Error(E_MNF)
+            self.linked(self.loaded[name.lower()], end)
+        elif code == 0x01:                                 # F$Load
+            name, end = self.name_at(c.x)
+            path = self.disk.host(name, exe=True)
+            if not os.path.isfile(path):
+                raise OS9Error(E_PNNF)
+            mod = open(path, "rb").read()
+            if mod[0:2] != b"\x87\xcd":
+                raise OS9Error(E_MNF)
+            # in the 8K blocks just below the program's own module (D94:
+            # FPO9 for CMOC mode's floats); the data area must stay below
+            size = mod[2] << 8 | mod[3]
+            at = (self.loadtop - size) & ~0x1FFF
+            if at < self.memtop:
+                raise OS9Error(E_MEMFUL)
+            self.cpu.mem[at:at + size] = mod[:size]
+            self.loadtop = at
+            n = mod[4] << 8 | mod[5]
+            mname = bytearray()
+            while True:
+                b = mod[n]
+                mname.append(b & 0x7F)
+                n += 1
+                if b & 0x80:
+                    break
+            self.loaded[mname.decode("latin-1").lower()] = at
+            self.linked(at, end)
         elif code == 0x03:                                 # F$Fork
             self.fork()
         elif code == 0x04:                                 # F$Wait

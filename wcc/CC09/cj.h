@@ -315,6 +315,8 @@ typedef struct initstruct {
 #ifdef  DOFLOATS
 #define FLOATSIZE   4
 #define DOUBLESIZE  8
+#define DSIZE       (mflag ? 4 : DOUBLESIZE)    /* -m: CMOC's double is an
+                                 * IEEE single, as its float (D94) */
 #endif
 
 #define POINTSIZE   2

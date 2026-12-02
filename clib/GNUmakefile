@@ -92,7 +92,8 @@ $(LIB)/cstart.r: $(OBJ)/sys.a/cstart.r | $(LIB)
 # wcc's CMOC mode (wcc68 -m, D90), for programs built against
 # nitros9-c-libs: its startup, and what that library uses and doesn't
 # define (CMOC's helpers, _lushr, __tidyup); linked after it
-CMOCL	:= $(patsubst %,$(OBJ)/cmoc/%.r,tidyup dword divmod) $(OBJ)/imath/clushr.r
+# (fltio, C, before flt, whose entries it calls: D94)
+CMOCL	:= $(patsubst %,$(OBJ)/cmoc/%.r,tidyup dword divmod fltio flt) $(OBJ)/imath/clushr.r
 $(LIB)/cmoc_cstart.r: $(OBJ)/cmoc/cstart.r | $(LIB)
 	cp $< $@
 $(LIB)/cmoc.l: $(CMOCL) | $(LIB)
@@ -128,6 +129,13 @@ $(OBJ)/$(1)/%.r: $(K)/$(1)/%.a $(LAS) | $(OBJ)/$(1)
 	cd $(OBJ)/$(1) && $(LAS) -i=$(abspath $(SRC)/defs) -i=$(abspath $(K)/$(1)) -o=$$*.r $$*.a
 endef
 $(foreach d,lib.a fmath imath tmath sys.a,$(eval $(call ASM,$(d))))
+
+# CMOC mode's C (D94): wcc68 -m, CMOC's convention
+$(OBJ)/cmoc/%.r: $(SRC)/cmoc/%.c $(HOSTTOOLS) | $(OBJ)/cmoc
+	cd $(@D) && $(DCPP) $(abspath $<) >$*.i
+	cd $(@D) && $(DCC68) -m -s $*.i -o=$*.raw.a
+	cd $(@D) && $(DCO68) $(OPTFLAGS) <$*.raw.a >$*.a
+	cd $(@D) && $(LAS) -o=$*.r $*.a
 
 $(OBJ)/cmoc/%.r: $(SRC)/cmoc/%.a $(LAS) | $(OBJ)/cmoc
 	$(UNDD) <$< >$(OBJ)/cmoc/$*.a

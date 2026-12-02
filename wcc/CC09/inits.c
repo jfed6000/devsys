@@ -345,7 +345,8 @@ register int *p;
         case ULONG:     size = (LONGSIZE/2);    break;
 #ifdef DOFLOATS
         case FLOAT:     size = (FLOATSIZE/2);   flt = 1; break;
-        case DOUBLE:    size = (DOUBLESIZE/2);  flt = 1; break;
+        case DOUBLE:    size = (DOUBLESIZE/2);  flt = 1; break;   /* -m: defcon
+                                                 * writes 2 words (D94) */
 #endif
     }
     defcon(p,size,flt);

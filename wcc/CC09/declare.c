@@ -603,7 +603,7 @@ SYM fptr;
     IR_STLEVSP(stlev,paramlev);
     offset = 2 + (MAXREG * 2);
     rethid = 0;
-    if (mflag && (ftype == LONG || ftype == ULONG)) {
+    if (mflag && (ftype == LONG || ftype == ULONG || ftype == DOUBLE)) {
         static SYM hidsym;      /* one, in no table, for every function */
 
         if (!hidsym) hidsym = symanon();
@@ -631,7 +631,7 @@ SYM fptr;
                 size = FLOATSIZE;
                 break;
             case DOUBLE:
-                size = DOUBLESIZE;
+                size = DSIZE;
                 break;
 #endif
             case STRUCT:            /* passed whole (C89, step 34); */
@@ -995,14 +995,14 @@ int *size;
 #ifdef DOFLOATS
         case DOUBLE:
             if (isshort || issign || isunsign) goto err;
-            tsize = DOUBLESIZE;
+            tsize = DSIZE;
             type = DOUBLE;
             getsym();
             goto done;
         case FLOAT:
             if (isshort || issign || isunsign) goto err;
-            if (is_long) {
-                tsize = DOUBLESIZE;
+            if (is_long || mflag) {     /* -m: float is double (D94) */
+                tsize = DSIZE;
                 type = DOUBLE;
             } else {
                 tsize = FLOATSIZE;
@@ -1141,11 +1141,14 @@ CELL *ellist;
                 break;
 #ifdef DOFLOATS
             case DOUBLE:
-                tsize=DOUBLESIZE;
+                tsize=DSIZE;
                 getsym();
                 break;
             case FLOAT:
-                tsize=FLOATSIZE;
+                if (mflag) {        /* -m: float is double (D94) */
+                    type = DOUBLE;
+                    tsize = DSIZE;
+                } else tsize=FLOATSIZE;
                 getsym();
 #endif
                 break;
@@ -1458,7 +1461,7 @@ basesize(t,size)
         case ULONG:     n = LONGSIZE; break;
 #ifdef  DOFLOATS
         case FLOAT:     n = FLOATSIZE; break;
-        case DOUBLE:    n = DOUBLESIZE; break;
+        case DOUBLE:    n = DSIZE; break;
 #endif
         case UNION:
         case STRUCT:    n = size; break;

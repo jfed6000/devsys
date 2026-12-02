@@ -546,7 +546,8 @@ expnode *node;
 
     /* -m (CMOC's convention, D90): a long result goes where a hidden
      * last-pushed pointer says; _flacc, where wcc's code expects it */
-    if (mflag && (node->type == LONG || node->type == ULONG)) {
+    if (mflag && (node->type == LONG || node->type == ULONG
+                  || node->type == DOUBLE)) {   /* and a double (D94) */
         fprintf(code," leax _flacc,y\n pshs x\n");
         sp -= 2;
 #ifdef REGCONTS
@@ -567,7 +568,8 @@ expnode *node;
     }
 #endif
     gen(CALL,NODE,node->left);
-    if (mflag && (node->type == LONG || node->type == ULONG))
+    if (mflag && (node->type == LONG || node->type == ULONG
+                  || node->type == DOUBLE))
         fprintf(code," leax _flacc,y\n");
 
     sp = xmodstk(oldsp,node->type);     /* devsys: see xmodstk */

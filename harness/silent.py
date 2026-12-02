@@ -62,6 +62,8 @@ proof for the native chain (native.py cc builds and runs longret.c).
               reach the assembler untouched by wco68 (a bsr stays a bsr).
  18. c99init  C99's automatic aggregates with run-time values (D93):
               harness/native/c99init.c, built and run like longret.
+ 19. ucinc    ++uc == 0 and the like on an unsigned char (D94): harness/
+              native/ucinc.c, built and run like longret.
 
   python3 harness/silent.py [--keep]
 """
@@ -160,6 +162,10 @@ def check_stdarg():
 
 def check_c99init():
     return build_and_run("c99init")
+
+
+def check_ucinc():
+    return build_and_run("ucinc")
 
 
 def check_cmocasm():
@@ -320,7 +326,8 @@ def main():
                         ("c89", check_c89), ("voiderr", check_voiderr),
                         ("datetime", check_datetime), ("structs", check_structs),
                         ("dollar", check_dollar), ("stdarg", check_stdarg),
-                        ("cmocasm", check_cmocasm), ("c99init", check_c99init)):
+                        ("cmocasm", check_cmocasm), ("c99init", check_c99init),
+                        ("ucinc", check_ucinc)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

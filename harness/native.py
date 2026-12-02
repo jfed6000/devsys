@@ -293,7 +293,7 @@ SETTLE_PRAGMAS = "pcaspcr,nosymbolcase,condundefzero,undefextern,dollarnotlocal,
 # unsgn that an unsigned comparison with 0 tests no stale carry (D59);
 # proto C89 prototypes (D77); c89 C89's other features (D78); dollar '$' in
 # names (D85); stdarg <stdarg.h> (D88); cmocasm CMOC's asm (D89); c99init
-# C99's automatic aggregates with run-time values (D93)
+# C99's automatic aggregates with run-time values (D93); ucinc ++uc == 0 (D94)
 CC_PROGS = [("hello", HELLO, "hello from wcc on the F256: 45"),
             ("longret", os.path.join(HERE, "native", "longret.c"), "longret: all right"),
             ("clibtest", os.path.join(HERE, "native", "clibtest.c"), "clibtest: all right"),
@@ -306,7 +306,8 @@ CC_PROGS = [("hello", HELLO, "hello from wcc on the F256: 45"),
             ("dollar", os.path.join(HERE, "native", "dollar.c"), "dollar: all right"),
             ("stdarg", os.path.join(HERE, "native", "stdarg.c"), "stdarg: all right"),
             ("cmocasm", os.path.join(HERE, "native", "cmocasm.c"), "cmocasm: all right"),
-            ("c99init", os.path.join(HERE, "native", "c99init.c"), "c99init: all right")]
+            ("c99init", os.path.join(HERE, "native", "c99init.c"), "c99init: all right"),
+            ("ucinc", os.path.join(HERE, "native", "ucinc.c"), "ucinc: all right")]
 # programs whose bytes depend on when they are compiled (__DATE__): only
 # what they print is checked
 CC_DATED = ("datetime",)
@@ -362,7 +363,7 @@ def suite_cc(dsk):
 # nitros9-c-libs tests built by wcc -C on the F256 (D91): self-contained
 # ones (no cgfx headers, no other test forked)
 NCL_PROGS = ["hello", "ctypetest", "printtest", "stringtest", "lmultest",
-             "intmathtest", "utimetest"]
+             "intmathtest", "utimetest", "floattest", "floatfmttest"]
 
 
 def put_ncl(dsk):
@@ -372,10 +373,15 @@ def put_ncl(dsk):
     import ncl
     ncl.setup()
     os.makedirs(os.path.join(ncl.WORK, "CMDS"), exist_ok=True)
-    ncl.build_lib()
+    for lib in ncl.LIBS:                        # ncl.l, and nclf.l for -F (D94)
+        ncl.build_lib(lib)
+        put(os.path.join(ncl.WORK, lib + ".l"), f"{dsk},LIB/{lib}.l")
     for f in ("cmoc_cstart.r", "cmoc.l"):
         put(os.path.join(CLIB, f), f"{dsk},LIB/{f}")
-    put(os.path.join(ncl.WORK, "ncl.l"), f"{dsk},LIB/ncl.l")
+    # FPO9, the MC6839 floating point -F's programs call (D94)
+    os9("del", f"{dsk},CMDS/FPO9", check=False)
+    put(ncl.FPO9, f"{dsk},CMDS/FPO9")
+    os9("attr", "-q", "-pe", "-npw", "-pr", "-e", "-w", "-r", f"{dsk},CMDS/FPO9")
     inc = os.path.join(ncl.SRC, "include")
     for root, dirs, files in os.walk(inc):
         rel = os.path.relpath(root, inc)
@@ -398,7 +404,8 @@ def suite_ncl(dsk):
         put(os.path.join(ncl.SRC, "unittest", n + ".c"), f"{dsk},T/M/{n}.c", text=True)
         # its own file name (cc's hello is in CMDS too), the module's name
         # as the host build's
-        lines += [f"wcc -C -s -2 {n}.c -f=nc_{n} -n={n} >{n}.cout >>{n}.cerr",
+        flt = " -F" if n in ncl.FLOAT_TESTS else ""      # floats (D94)
+        lines += [f"wcc -C{flt} -s -2 {n}.c -f=nc_{n} -n={n} >{n}.cout >>{n}.cerr",
                   f"nc_{n} >>>-{n}.out"]
 
     def check():

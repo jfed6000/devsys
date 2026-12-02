@@ -87,6 +87,10 @@ char **argv;
 						Cflag = TRUE;
 						break;
 
+					case 'F':     /* with -C, floats: CMOC's --mc6839 (D94) */
+						Fflag = TRUE;
+						break;
+
 					case 'd':                /* make identifier (define) (C) */
 					case 'D':
 						if (*(p + 1) == '\0')
@@ -321,6 +325,8 @@ saver:
 					error ("can't find default drive");
 				sprintf (ofn, "-I=%s/defs/ncl", p);
 				splcat (ofn);
+				if (Fflag)	/* the headers then declare atof ... */
+					splcat ("-D_CMOC_MC6839_");
 			}
 
 			for (m = 0; m < maccnt;) {
@@ -532,12 +538,13 @@ saver:
 		/* nitros9-c-libs as ncl.l, then what it lacks (cmoc.l). wlink
 		 * reads a library once: two pairs of its members call each
 		 * other, so it is named twice, and again after cmoc.l (D90) */
-		sprintf (ofn, "-l=%s%sncl.l", p, libdir);
+		/* -F: its floating library nclf.l (D94) */
+		sprintf (ofn, "-l=%s%sncl%s.l", p, libdir, Fflag ? "f" : "");
 		splcat (ofn);
 		splcat (ofn);
 		sprintf (ofn, "-l=%s%scmoc.l", p, libdir);
 		splcat (ofn);
-		sprintf (ofn, "-l=%s%sncl.l", p, libdir);
+		sprintf (ofn, "-l=%s%sncl%s.l", p, libdir, Fflag ? "f" : "");
 		splcat (ofn);
 	} else {
 		sprintf (ofn, "-l=%s%sclib%s.l", xflag ? "" : p, xflag ? "" : libdir, tflag ? "t" : "");
@@ -797,6 +804,7 @@ usage()
 		"   -c           Include C comments in assembly",
 		"   -C           CMOC's convention, for nitros9-c-libs",
 		"                (/dd/defs/ncl, /dd/lib/ncl.l)",
+		"   -F           with -C: floats (nclf.l; FPO9 in /dd/cmds)",
 		"   -dSYM[=val]  Define a preprocessor symbol",
 		"   -f=<path>    Output to path",
 		"   -k           K&R C: no __STDC__, void is an int",

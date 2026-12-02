@@ -386,7 +386,7 @@ expnode *node;
         case FCONST:
             t = DOUBLE;
             xtype = 1;
-            size = DOUBLESIZE;
+            size = DSIZE;
             break;
 #endif
         case STRING:
@@ -895,7 +895,7 @@ fixl:
 fixf:
                         node->val.dp = dblptr;
                         node->op = FCONST;
-                        node->size = DOUBLESIZE;
+                        node->size = DSIZE;
                         break;
                     }
                     op = ITOD;

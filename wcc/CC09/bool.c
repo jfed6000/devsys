@@ -224,7 +224,7 @@ checkop(node)
 register expnode *node;
 {
     register expnode *lhs;
-    int flag, chcall;
+    int flag, chcall, ucmp = 0;
 
     flag=0;
     /* a char function sets only B: test B, not D (devsys) */
@@ -258,6 +258,18 @@ register expnode *node;
         case NEG:
         case CALL:
             flag=1;
+            break;
+        case UTOI:
+            /* devsys (D94): ++uc == 0 and the like. The increment's
+             * flags (stb's: B) are replaced by the widening's clra, which
+             * always sets Z: compare D (A is then 0) with 0 below */
+            switch (node->left->op) {
+                case INCBEF:
+                case INCAFT:
+                case DECBEF:
+                case DECAFT:
+                    ucmp = 1;
+            }
     }
 
     shiftflag = 0;
@@ -286,6 +298,8 @@ register expnode *node;
 #ifdef REGCONTS
             setdreg(node);
 #endif
+            if (ucmp)                   /* devsys (D94), above */
+                gen(COMPARE,DREG,CONST,0);
     }
 }
 

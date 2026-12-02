@@ -40,6 +40,8 @@ import lwdiff  # noqa: E402  (clean_env)
 
 LOCK = os.path.join(HERE, "ncl.lock")
 SRC = os.path.join(ROOT, "corpus", "nitros9-c-libs")
+NFP09 = os.path.join(ROOT, "corpus", "nfp09")
+FPO9 = os.path.join(NFP09, "ROM", "Float09.bin")    # D94
 WORK = os.path.join(HERE, "out", "ncl")
 WCPP = os.path.join(ROOT, "wcc", "CPP", "wcpp")
 WCC68 = os.path.join(ROOT, "wcc", "CC09", "wcc68")
@@ -63,29 +65,39 @@ def run(argv, cwd, stdin=None, stdout=None):
 
 
 def setup():
-    """The clone at the locked commit."""
-    url, commit = [l.split() for l in open(LOCK) if l.strip() and not l.startswith("#")][0]
-    if not os.path.isdir(os.path.join(SRC, ".git")):
-        subprocess.run(["git", "clone", "-q", url, SRC], check=True)
-    have = subprocess.run(["git", "-C", SRC, "rev-parse", "HEAD"], capture_output=True,
-                          text=True).stdout.strip()
-    if have != commit:
-        subprocess.run(["git", "-C", SRC, "fetch", "-q", "origin"], check=False)
-        subprocess.run(["git", "-C", SRC, "checkout", "-q", "--detach", commit], check=True)
+    """The clones at the locked commits: nitros9-c-libs, then nfp09."""
+    locks = [l.split() for l in open(LOCK) if l.strip() and not l.startswith("#")]
+    for (url, commit), dest in zip(locks, (SRC, NFP09)):
+        if not os.path.isdir(os.path.join(dest, ".git")):
+            subprocess.run(["git", "clone", "-q", url, dest], check=True)
+        have = subprocess.run(["git", "-C", dest, "rev-parse", "HEAD"], capture_output=True,
+                              text=True).stdout.strip()
+        if have != commit:
+            subprocess.run(["git", "-C", dest, "fetch", "-q", "origin"], check=False)
+            subprocess.run(["git", "-C", dest, "checkout", "-q", "--detach", commit], check=True)
 
 
-def base_mods():
-    """lib/Makefile's BASE_MODS (libc.a's members), without the .o."""
-    mk = "include Makefile\nprint:\n\t@echo $(BASE_MODS)\n"
+# their libraries: libc.a (ncl.l) and the floating one, libcf.a (nclf.l:
+# %f in printf, atof; D94)
+LIBS = {"ncl": "BASE_MODS", "nclf": "FLOAT_MODS"}
+FLOAT_TESTS = ("floattest", "floatfmttest")
+# what CMOC's --mc6839 defines, which their headers test to declare the
+# float functions (atof, frexp ...): for nclf's members and the float tests
+FLOATDEF = ("_CMOC_MC6839_",)
+
+
+def base_mods(var="BASE_MODS"):
+    """lib/Makefile's BASE_MODS (libc.a's members), or another list, without the .o."""
+    mk = f"include Makefile\nprint:\n\t@echo $({var})\n"
     p = subprocess.run(["make", "-s", "-C", os.path.join(SRC, "lib"), "-f", "-", "print"],
                        input=mk, capture_output=True, text=True)
     return [m[:-2] for m in p.stdout.split()]
 
 
-def compile_c(src, obj, name, incs):
+def compile_c(src, obj, name, incs, defs=()):
     """wcpp | wcc68 -m -s | wco68 -2 | was: obj/NAME.r, or an error text."""
     i, raw, asm = (os.path.join(obj, name + e) for e in (".i", ".raw.a", ".a"))
-    p = run([WCPP] + [f"-I={d}" for d in incs] + [src], obj, stdout=i)
+    p = run([WCPP] + [f"-D{d}" for d in defs] + [f"-I={d}" for d in incs] + [src], obj, stdout=i)
     if p.returncode:
         return "wcpp: " + p.stderr.decode("latin-1")[:300]
     p = run([WCC68, "-m", "-s", i, f"-o={raw}"], obj)
@@ -159,17 +171,18 @@ def link_order(obj, mods):
     return [m for c in reversed(sccs) for m in c], [c for c in sccs if len(c) > 1]
 
 
-def build_lib():
-    """work/ncl.l from lib/'s BASE_MODS; returns the failures."""
-    obj = os.path.join(WORK, "lib")
+def build_lib(name="ncl"):
+    """work/NAME.l from lib/'s list (LIBS); returns the failures."""
+    obj = os.path.join(WORK, "lib" if name == "ncl" else "lib_" + name)
     shutil.rmtree(obj, ignore_errors=True)
     os.makedirs(obj)
     lib = os.path.join(SRC, "lib")
     inc = os.path.join(SRC, "include")
     built, failed = [], {}
-    for m in base_mods():
+    for m in base_mods(LIBS[name]):
         if os.path.exists(os.path.join(lib, m + ".c")):
-            err = compile_c(os.path.join(lib, m + ".c"), obj, m, [inc])
+            err = compile_c(os.path.join(lib, m + ".c"), obj, m, [inc],
+                            FLOATDEF if name == "nclf" else ())
         else:
             src = m + ".as" if os.path.exists(os.path.join(lib, m + ".as")) else m + ".asm"
             p = run([WAS, f"-o={os.path.join(obj, m + '.r')}", src], lib)
@@ -179,7 +192,7 @@ def build_lib():
         else:
             built.append(m)
     order, cycles = link_order(obj, built)
-    with open(os.path.join(WORK, "ncl.l"), "wb") as f:
+    with open(os.path.join(WORK, name + ".l"), "wb") as f:
         for m in order:
             f.write(open(os.path.join(obj, m + ".r"), "rb").read())
     return built, failed, cycles
@@ -207,10 +220,11 @@ def build_test(name):
     shutil.rmtree(obj, ignore_errors=True)
     os.makedirs(obj)
     err = compile_c(os.path.join(SRC, "unittest", name + ".c"), obj, name,
-                    [os.path.join(SRC, "include"), os.path.join(SRC, "cgfx", "include")])
+                    [os.path.join(SRC, "include"), os.path.join(SRC, "cgfx", "include")],
+                    FLOATDEF if name in FLOAT_TESTS else ())
     if err:
         return err
-    ncl = os.path.join(WORK, "ncl.l")
+    ncl = os.path.join(WORK, ("nclf" if name in FLOAT_TESTS else "ncl") + ".l")
     p = run([WLINK, os.path.join(CLIB, "cmoc_cstart.r"), name + ".r",
              f"-l={ncl}", f"-l={ncl}", f"-l={os.path.join(CLIB, 'cmoc.l')}", f"-l={ncl}",
              f"-o={os.path.join(WORK, 'CMDS', name)}", f"-n={name}"], obj)
@@ -221,11 +235,12 @@ def build_test(name):
 
 def build_all(names):
     os.makedirs(os.path.join(WORK, "CMDS"), exist_ok=True)
-    built, failed, cycles = build_lib()
-    print(f"ncl: lib/ {len(built)} of {len(built) + len(failed)} members built"
-          + (f"; cycles: {', '.join('/'.join(c) for c in cycles)}" if cycles else ""))
-    for m, e in failed.items():
-        print(f"  {m}: {e.strip().splitlines()[-1] if e.strip() else e}")
+    for lib in LIBS:
+        built, failed, cycles = build_lib(lib)
+        print(f"ncl: lib/ {len(built)} of {len(built) + len(failed)} members built as {lib}.l"
+              + (f"; cycles: {', '.join('/'.join(c) for c in cycles)}" if cycles else ""))
+        for m, e in failed.items():
+            print(f"  {m}: {e.strip().splitlines()[-1] if e.strip() else e}")
     bad = {}
     for n in names:
         e = build_test(n)
@@ -260,6 +275,7 @@ def model(names, show):
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(os.path.join(d, "CMDS"))
         shutil.copy(os.path.join(WORK, "CMDS", n), os.path.join(d, "CMDS", n))
+        shutil.copy(FPO9, os.path.join(d, "CMDS", "FPO9"))
         out = os.path.join(d, "out")
         try:
             p = subprocess.run([sys.executable, OS9RUN, "--root", d, "--cwd", ".",
@@ -295,9 +311,10 @@ def mame(names, seconds):
     base = os.path.join(nat.WORK, "base.dsk")
     nat.make_image(nat.IMAGE, base)
     nat.os9("makdir", f"{base},T/N", check=False)
-    for n in sorted(os.listdir(os.path.join(WORK, "CMDS"))):
+    progs = [(n, os.path.join(WORK, "CMDS", n)) for n in sorted(os.listdir(os.path.join(WORK, "CMDS")))]
+    for n, path in progs + [("FPO9", FPO9)]:
         nat.os9("del", f"{base},CMDS/{n}", check=False)
-        nat.put(os.path.join(WORK, "CMDS", n), f"{base},CMDS/{n}")
+        nat.put(path, f"{base},CMDS/{n}")
         nat.os9("attr", "-q", "-pe", "-npw", "-pr", "-e", "-w", "-r", f"{base},CMDS/{n}")
     good, bad = 0, []
     for n in names:

@@ -532,6 +532,18 @@ int n, f;
 {
     register int i;
 
+    if (f == 1 && mflag) {     /* -m: CMOC's float, an IEEE single (D94) */
+        unsigned char b[4];
+
+        defword();
+        if (p) ieee32((unsigned char *) p,b);
+        else b[0] = b[1] = b[2] = b[3] = 0;
+        od((int16_t) ((b[0] << 8) | b[1]));
+        ob(',');
+        od((int16_t) ((b[2] << 8) | b[3]));
+        nl();
+        return;
+    }
     defword();
     if (n == 1) od((int) (INTP) p);
     else if (p == NULL) {

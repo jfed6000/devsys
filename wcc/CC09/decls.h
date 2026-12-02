@@ -104,6 +104,7 @@ extern int getword();
 extern char *grab();
 extern int hash();
 extern int identerr();
+extern int ieee32();
 extern int incref();
 extern int indir();
 extern int initerr();

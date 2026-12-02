@@ -390,24 +390,26 @@ register INTP arg;
 {
     switch (op) {
         case FCONST:    getcon((int *) arg,DOUBLESIZE/2,TRUE); break;
-        case STACK:     fcall("_dstack"); sp -= DOUBLESIZE; break;
+        case STACK:     fcall("_dstack"); sp -= DSIZE; break;
         case TEST:
-            fprintf(code," lda %c,x\n",arg == FLOAT ? '3' : '7');
+            if (mflag)          /* -m: an IEEE single is 0 but for the sign */
+                ol("lda ,x\n anda #$7f\n ora 1,x\n ora 2,x\n ora 3,x");
+            else fprintf(code," lda %c,x\n",arg == FLOAT ? '3' : '7');
             break;
         case MOVE:
             fcall(arg == FLOAT ? "_fmove" : "_dmove");
             sp += 2;
             break;
-        case PLUS:      fcall("_dadd"); sp += DOUBLESIZE; break;
-        case MINUS:     fcall("_dsub"); sp += DOUBLESIZE; break;
-        case TIMES:     fcall("_dmul"); sp += DOUBLESIZE; break;
-        case DIV:       fcall("_ddiv"); sp += DOUBLESIZE; break;
+        case PLUS:      fcall("_dadd"); sp += DSIZE; break;
+        case MINUS:     fcall("_dsub"); sp += DSIZE; break;
+        case TIMES:     fcall("_dmul"); sp += DSIZE; break;
+        case DIV:       fcall("_ddiv"); sp += DSIZE; break;
         case EQ:
         case NEQ:
         case GEQ:
         case LEQ:
         case GT:
-        case LT:        fcall("_dcmpr"); sp += DOUBLESIZE; break;
+        case LT:        fcall("_dcmpr"); sp += DSIZE; break;
         case NEG:       fcall("_dneg"); break;
         case INCBEF:
         case INCAFT:    fcall(arg == FLOAT ? "_finc" : "_dinc"); break;
@@ -451,6 +453,18 @@ int n, f;
 {
     register int i;
 
+    if (f == 1 && mflag) {     /* -m: CMOC's float, an IEEE single (D94) */
+        unsigned char b[4];
+
+        defword();
+        if (p) ieee32((unsigned char *) p,b);
+        else b[0] = b[1] = b[2] = b[3] = 0;
+        od((int16_t) ((b[0] << 8) | b[1]));
+        ob(',');
+        od((int16_t) ((b[2] << 8) | b[3]));
+        nl();
+        return;
+    }
     defword();
     if (n == 1) od((int) (INTP) p);
     else if (p == NULL) {

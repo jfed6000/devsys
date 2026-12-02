@@ -243,3 +243,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-02 — ch 7: mklib on the card rebuilds /dd/LIB/ncl.l on the machine.
 - 2026-12-02 — ch 7 "The library matters as much as the compiler": te 1,222 bytes larger with their library (fseek in fflush, %ld always), getstat's 4-argument prototype, no fputc.
 - 2026-12-02 — ch 7 "Three pieces of C99": __func__, declarations after statements, run-time values in an automatic { } list on top of the static copy.
+- 2026-12-02 — ch 7 "Floats in CMOC mode": float formats, IEEE single for both types, helpers on Motorola's MC6839 (FPO9), ftoa's CMOC form; "When the compiler compiles itself wrong": the ++uc == 0 bug found by comparing the F256's and Linux's builds.
