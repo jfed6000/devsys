@@ -212,6 +212,23 @@ def host_layout(n, root):
     shutil.copyfile(obj_job(n)["source"], os.path.join(root, D, "EX", OBJPROG + ".as"))
 
 
+def progress(lines):
+    """mklib's commands, each member's build after an echo of its source
+    file's name (its messages go to files: lib/NAME.out, .err); -p, at
+    the top, keeps the shell from printing a prompt for every line"""
+    out = []
+    for l in lines:
+        w = l.split()
+        if w[0] == "was":
+            out.append("echo " + w[1])
+        elif w[0] == "wcc":
+            out.append("echo " + next(a for a in w[1:] if a.endswith(".c")))
+        elif w[0] == "merge" and w[-1] == ">-ncl.l":
+            out.append("echo merging the members into ncl.l")
+        out.append(l)
+    return out
+
+
 def build(image, out, platform, extra=()):
     native.WORK = WORK
     os.makedirs(WORK, exist_ok=True)
@@ -229,13 +246,14 @@ def build(image, out, platform, extra=()):
     _, _, lines = native.stage_ncllib(out, f"{D}/NCL")
     mk = os.path.join(WORK, "mklib")
     with open(mk, "w") as f:
-        f.write("\n".join(["* mklib - build nitros9-c-libs' library on the F256 (devsys D92)",
+        f.write("\n".join(["-p",
+                           "* mklib - build nitros9-c-libs' library on the F256 (devsys D92)",
                            "* and install it as /dd/LIB/ncl.l, wcc -C's library.",
                            "*   chd /dd/DEVSYS/NCL",
                            "*   shell <mklib",
                            "* About 4 minutes. Each member's messages: lib/NAME.out, .err.",
                            "date -t",
-                           "echo building nitros9-c-libs' library"] + lines +
+                           "echo building nitros9-c-libs' library"] + progress(lines) +
                           ["del /dd/LIB/ncl.l", "copy ncl.l /dd/LIB/ncl.l",
                            "echo installed /dd/LIB/ncl.l", "date -t"]) + "\n")
     put(mk, f"{out},{D}/NCL/mklib", text=True)
