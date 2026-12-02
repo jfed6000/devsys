@@ -15,6 +15,61 @@ static iskip();
 extern direct int stringlen;
 direct int datstring;
 
+/* C99 (D93): an automatic array or struct may be initialised with values
+ * known only at run time (getopttest's char *argv[] = { arg0, ... }).
+ * While blkdef reads its static copy (autoinit), an element that isn't a
+ * constant puts zeros there and is kept, with its byte offset (ioff
+ * counts every byte the copy gets), in autoelts: a node with the offset
+ * in val, the element's type, the expression as read (left) and the next
+ * (right); block() assigns them after copying the object in */
+int autoinit;
+expnode *autoelts;
+static unsigned ioff;
+
+/* the bytes of a scalar of type t */
+tsize(t)
+{
+    switch (t) {
+        case CHAR:
+        case UCHAR:
+            return 1;
+        case LONG:
+        case ULONG:
+#ifdef  DOFLOATS
+        case FLOAT:
+#endif
+            return 4;
+#ifdef  DOFLOATS
+        case DOUBLE:
+            return 8;
+#endif
+    }
+    return 2;
+}
+
+/* a parsed expression's copy, node for node */
+static expnode *
+tcopy(p)
+register expnode *p;
+{
+    register expnode *q;
+
+    if (!p) return NULL;
+    q = newnode(0,0,0,0,0,0);
+    *q = *p;
+    q->left = tcopy(p->left);
+    q->right = tcopy(p->right);
+    return q;
+}
+
+/* the start of an automatic object's static copy (blkdef) */
+autostart()
+{
+    autoinit = 1;
+    autoelts = NULL;
+    ioff = 0;
+}
+
 
 /* step 34: set when the caller has read the = already (blkdef, an
  * automatic array or struct initialised from a static copy) */
@@ -157,6 +212,7 @@ out:
 
 zero(n)
 {
+    ioff += n;
     ot("rzb ");
     od(n);
     nl();
@@ -167,9 +223,12 @@ register int type;
 {
     register expnode *p, *p2;
     int addon, done, t;
+    expnode *raw = NULL;
     extern direct int datflag;
 
-    if ((p = optim(parsexp(LEV_2))) == NULL) return 0;
+    if ((p = parsexp(LEV_2)) == NULL) return 0;
+    if (autoinit) raw = tcopy(p);
+    p = optim(p);
 
     addon = 0;
     done = 1;
@@ -247,6 +306,20 @@ err:
         }
 finish:
     reltree(p);
+    if (autoinit) {
+        if (done) {
+            ioff += tsize(type);
+            reltree(raw);
+        } else {            /* C99: zeros now, the value at run time */
+            p = newnode(0,0,0,ioff,0,0);
+            p->type = type;
+            p->left = raw;
+            p->right = autoelts;
+            autoelts = p;
+            zero(tsize(type));
+            done = 1;
+        }
+    }
     return done;
 }
 

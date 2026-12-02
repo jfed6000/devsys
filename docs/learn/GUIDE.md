@@ -242,3 +242,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-02 — ch 7: the same library from CMOC and from us: 109 of 120 assembly members identical, lwasm's long forward ,pcr, the C members 10% smaller from wcc (7,110 vs 7,858 bytes).
 - 2026-12-02 — ch 7: mklib on the card rebuilds /dd/LIB/ncl.l on the machine.
 - 2026-12-02 — ch 7 "The library matters as much as the compiler": te 1,222 bytes larger with their library (fseek in fflush, %ld always), getstat's 4-argument prototype, no fputc.
+- 2026-12-02 — ch 7 "Three pieces of C99": __func__, declarations after statements, run-time values in an automatic { } list on top of the static copy.

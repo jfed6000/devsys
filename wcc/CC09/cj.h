@@ -304,6 +304,8 @@ typedef struct initstruct {
     struct initstruct *initnext;    /* next initializer */
     expnode *initp;                 /* ptr to initializer expression */
     SYM initname;                   /* dude being initialized */
+    expnode *initelts;              /* C99: its elements that aren't
+                                     * constants (inits.c, D93) */
 } initnode;
 
 /* object sizes - char is by definition 1 */

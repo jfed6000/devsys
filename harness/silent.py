@@ -60,6 +60,8 @@ proof for the native chain (native.py cc builds and runs longret.c).
  17. cmocasm  CMOC's asm { } and asm functions (D89): harness/native/
               cmocasm.c, built and run like longret; its asm text must
               reach the assembler untouched by wco68 (a bsr stays a bsr).
+ 18. c99init  C99's automatic aggregates with run-time values (D93):
+              harness/native/c99init.c, built and run like longret.
 
   python3 harness/silent.py [--keep]
 """
@@ -154,6 +156,10 @@ def check_dollar():
 
 def check_stdarg():
     return build_and_run("stdarg")
+
+
+def check_c99init():
+    return build_and_run("c99init")
 
 
 def check_cmocasm():
@@ -314,7 +320,7 @@ def main():
                         ("c89", check_c89), ("voiderr", check_voiderr),
                         ("datetime", check_datetime), ("structs", check_structs),
                         ("dollar", check_dollar), ("stdarg", check_stdarg),
-                        ("cmocasm", check_cmocasm)):
+                        ("cmocasm", check_cmocasm), ("c99init", check_c99init)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

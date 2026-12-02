@@ -1020,6 +1020,12 @@ _putc   EXTERNAL
         LBSR  _gl</pre>
 <p>The library's other two compilers get its assembly through scripts in that repository that rewrite it at build time: one for C3 (first argument in D) and one for LLVM. LLVM mostly brings its own library anyway: 83 of its 299 functions come from picolibc, and the rest are its own code. The owner chose CMOC's convention, the library's base form, so wcc gets a CMOC mode instead. Two tricks keep it small. Names get their <code>_</code> where wcc writes them, so the symbol table stays as it was. And a caller in CMOC mode passes <code>_flacc</code> <em>as</em> the hidden pointer: the function stores its result where wcc's code already expects it, so everything after the call stays as it is. A function wcc compiles in CMOC mode turns <code>return e;</code> into <code>*hidden = e;</code>, an ordinary assignment wcc68 already knows how to make.</p>
 
+<h3>Three pieces of C99 (step 34)</h3>
+<p>Their tests are written in C99, the 1999 standard, in a few places, so wcc took three of its features (D90, D93). <code>__func__</code> is a string holding the current function's name. A declaration may come after statements. And an array or struct inside a function may be initialised with values known only when the program runs:</p>
+<pre>char arg0[] = "getopttest";
+char *argv[] = { arg0, arg1, arg2 };</pre>
+<p><code>arg0</code> is a local array, so its address is a stack address, different on every call. C89 insisted on constants in a <code>{ }</code> list, because a compiler of the time built such an object by copying a ready-made image of it into place. wcc68 still does that: the image is a static copy in the data area, and <code>_strass</code> copies it in when the block starts. The C99 feature fits on top. Where an element isn't a constant, the image gets zeros there, the compiler notes the element's offset and expression, and after the copy it stores each noted element (<code>argv[0] = arg0</code>, …). A list of constants still compiles exactly as it always did.</p>
+
 <h3>What their tests taught (step 34)</h3>
 <p>The plan for CMOC mode came from reading CMOC's output. Running the library's own 55 tests, each on a fresh F256 disk in MAME, found what reading had missed. Each failure pointed at one cause:</p>
 <ul>

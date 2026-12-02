@@ -5,9 +5,10 @@
 * devsys (step 34, D90): the startup of wcc's CMOC mode (wcc -m), for
 * programs built against nitros9-c-libs: klibc/sys.a/cstart.a with
 * CMOC's names (a C name gets a '_': __memend, __mtop, __stbot, __sttop,
-* _errno, _main, _stacksiz, _freemem), argv and the three names that
-* library uses and doesn't define (_flacc, _spare; __tidyup in
-* tidyup.a), and main's value passed to __exit (the library's exit with
+* _errno, _main, _stacksiz, _freemem), argv, _flacc (their fcommon.as
+* has one too, then never linked), and the names that library uses and
+* doesn't define (_spare; __tidyup in tidyup.a), and main's value
+* passed to __exit (the library's exit with
 * cleanup), as CMOC's own startup passes it.
 *
 * 09-04-85 CK add stack space for one file.

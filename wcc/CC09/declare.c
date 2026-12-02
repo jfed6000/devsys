@@ -39,6 +39,9 @@ extern int initeq;      /* inits.c */
  * value is returned in (doreturn, stats.c) */
 SYM curfunc, retbuf;
 
+extern int autoinit;    /* C99's run-time elements (inits.c, D93) */
+extern expnode *autoelts;
+
 /* -m (CMOC's convention, D90): a function returning a long gets the
  * address to store it at as a hidden first parameter; doreturn (stats.c)
  * makes "return e;" "*rethid = e;" */
@@ -361,7 +364,9 @@ blkdef()
                 p->blklev = blklev;
                 sizeup(tmp,tdp,size);
                 SP_OFFSET(tmp,IR_NEWLAB());
+                autostart();            /* C99's run-time elements */
                 initialise(tmp,STATIC,temp);
+                autoinit = 0;
                 if (!(ssize = sizeup(ptr,tdp,size))) sizerr();
             } else if (isary(temp)) initerr();
             else asinit = 1;        /* struct s x = expr; */
@@ -395,6 +400,7 @@ addinit:
                     } else i = (initnode *) grab(sizeof(initnode));
                     i->initp = ep;
                     i->initname = ptr;
+                    i->initelts = tmp ? autoelts : NULL;
                     if (initlist) initlast->initnext = i;
                     else initlist = i;
                     initlast = i;
@@ -682,6 +688,35 @@ SYM fptr;
 }
 
 
+/* C99 (D93): an automatic object's elements that weren't constants
+ * (inits.c), each *(type *) ((char *) &object + offset) = expression */
+static
+eltinit(i)
+register struct initstruct *i;
+{
+    register expnode *e, *p, *q;
+
+    while (e = i->initelts) {
+        i->initelts = e->right;
+        p = newnode(NAME,0,0,i->initname,e->left->lno,e->left->pnt);
+        if (!isary(SG_TYPE(i->initname)))  /* an array's name is its address */
+            p = newnode(AMPER,p,0,0,p->lno,p->pnt);
+        p = newnode(CAST,p,0,0,p->lno,p->pnt);
+        p->type = POINTER | CHAR;
+        p->size = 1;
+        q = newnode(CONST,0,0,e->val.num,p->lno,p->pnt);
+        p = newnode(PLUS,p,q,0,p->lno,p->pnt);
+        p = newnode(CAST,p,0,0,p->lno,p->pnt);
+        p->type = incref(e->type);
+        p->size = tsize(e->type);
+        p = newnode(STAR,p,0,0,p->lno,p->pnt);
+        p = newnode(ASSIGN,p,e->left,0,p->lno,p->pnt);
+        reltree(IR_EXPR(optim(p)));
+        release(e);
+    }
+}
+
+
 block(stkadj)
 int stkadj;
 {
@@ -732,6 +767,7 @@ int stkadj;
             p = newnode(CALL,p,q,0,p->lno,p->pnt);
         } else p = newnode(ASSIGN,p,i->initp,0,p->lno,p->pnt);
         reltree(IR_EXPR(optim(p)));
+        eltinit(i);             /* C99: what wasn't a constant */
         i = i->initnext;
         initlist->initnext = initfree;
         initfree = initlist;
