@@ -665,7 +665,10 @@ dooff:
                         addoff(offset);
                         if(arg & INDIRECT || (!datflag && (sc != DIRECT
                                     && sc != EXTERND && sc != STATICD))) {
-                            if(isftn(rp->type)) os(",pcr");
+                            if(isftn(rp->type) || (mflag && rp->offset
+                                        == INCODE && (sc == EXTERN
+                                        || sc == EXTDEF)))
+                                os(",pcr");     /* -m: rodata (D90) */
 #ifndef USE_YREG
                             else os(yind);
 #endif
@@ -781,6 +784,7 @@ olbl(n)
 on(s)
 char *s;
 {
+    if (mflag) putc('_',code);  /* CMOC's names (D90) */
     fprintf(code,"%s",s);
 }
 

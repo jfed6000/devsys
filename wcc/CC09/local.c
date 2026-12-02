@@ -63,7 +63,7 @@ defvar(ptr,size,scope)
 SYM ptr;
 char scope;
 {
-     fprintf(code,"%s%c rmb %d\n",symname(ptr),scope,size);
+     fprintf(code,"%s%s%c rmb %d\n",mflag ? "_" : "",symname(ptr),scope,size);
 }
 
 

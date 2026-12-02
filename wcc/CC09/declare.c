@@ -39,6 +39,11 @@ extern int initeq;      /* inits.c */
  * value is returned in (doreturn, stats.c) */
 SYM curfunc, retbuf;
 
+/* -m (CMOC's convention, D90): a function returning a long gets the
+ * address to store it at as a hidden first parameter; doreturn (stats.c)
+ * makes "return e;" "*rethid = e;" */
+SYM rethid;
+
 /* step 34, C89: the declaration settype() just read was an enum, which
  * needs no declarator ("enum color { RED, GREEN };") */
 static int enumdecl;
@@ -49,13 +54,24 @@ static int enumdecl;
 static int asmfn;
 
 
+/* no pointer and no function in type t (D90) */
+static
+noptr(t)
+register int t;
+{
+    for ( ; t & XTYPE; t = decref(t))
+        if ((t & XTYPE) != ARRAY) return 0;
+    return 1;
+}
+
+
 extdef()
 {
     register SYM ptr;
     register symrec *p;
     SYM ptemp;
     CELL dimptr, tdp;
-    int size,ssize,tsc,sclass,type,temp;
+    int size,ssize,tsc,sclass,type,temp,isconst;
     CELL eptr;
 
     while (sym == RBRACE) {
@@ -84,6 +100,7 @@ extdef()
     }
 
     if ((type = settype(&size,&dimptr,&eptr)) == UNDECL) type = INT;
+    isconst = qconst;   /* const among the specifiers (D90) */
 
 #ifdef FUNCNAME
      fnline = symline;
@@ -144,6 +161,12 @@ onlist:
             if (isary(temp) && tdp && car(tdp) == 0 && sym == ASSIGN)
                 tdp = withcell(tdp,0);
             ssize = sizeup(ptr,tdp,size);
+            /* -m: a const object without a pointer in it, declared extern
+             * or defined with a value, is in the code, as CMOC's rodata
+             * (D90); OS-9 code can't hold a pointer (position independent) */
+            if (mflag && isconst && noptr(temp)
+                    && (tsc == EXTERN || (tsc == EXTDEF && sym == ASSIGN)))
+                SP_OFFSET(ptr,INCODE);
             if (!isftn(temp)) {
                 if (sym == ASSIGN) initialise(ptr,tsc,temp);
                 /* C89: a typedef names a type and needs no size:
@@ -573,6 +596,20 @@ SYM fptr;
 
     IR_STLEVSP(stlev,paramlev);
     offset = 2 + (MAXREG * 2);
+    rethid = 0;
+    if (mflag && (ftype == LONG || ftype == ULONG)) {
+        static SYM hidsym;      /* one, in no table, for every function */
+
+        if (!hidsym) hidsym = symanon();
+        p = SYMP(rethid = hidsym);
+        p->type = incref(ftype);
+        p->size = POINTSIZE;
+        p->storage = AUTO;
+        p->blklev = 1;
+        p->offset = offset;
+        p->next = 0;
+        offset += POINTSIZE;
+    }
     while (p1) {
         int size;
 
@@ -627,6 +664,7 @@ SYM fptr;
     block(-paramlev);
 
     clear(&p2);
+    rethid = 0;
     clear(&labelist);
     if (asmfn & 1) {
         if (!(asmfn & 2)) fprintf(code," rts\n");
@@ -647,6 +685,18 @@ SYM fptr;
 block(stkadj)
 int stkadj;
 {
+    getsym();
+    blkbody(stkadj);
+}
+
+
+/* a block's declarations and statements, to its '}'. C99 (step 34,
+ * nitros9-c-libs' tests): a declaration after a statement starts an inner
+ * block that ends at the same '}', so its names are known from there on,
+ * its room is taken there and its initialisers run there */
+blkbody(stkadj)
+int stkadj;
+{
     register expnode *p;
     struct initstruct *i;
     register SYM varlist;
@@ -654,7 +704,6 @@ int stkadj;
 
     varlist = vlist;
     vlist = 0;
-    getsym();
     ++blklev;
     savlev = stlev + stkadj;
 
@@ -689,7 +738,13 @@ int stkadj;
         initlist = i;
     }
 
-    while (sym != RBRACE && sym != EOF) statement();
+    while (sym != RBRACE && sym != EOF) {
+        if (!kflag && (issclass() || istype())) {
+            blkbody(0);
+            break;
+        }
+        statement();
+    }
 
 #ifdef REGCONTS
     if (vlist) IR_CLRCONTS();

@@ -13,6 +13,7 @@ extern int bank_ok();
 extern char *bank_ptr();
 extern int basesize();
 extern int blanks();
+extern int blkbody();
 extern int blkdef();
 extern int block();
 extern char *cgets();

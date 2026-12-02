@@ -63,6 +63,8 @@ char **argv;
                                 sflag = 1; break;
                             case 'k':       /* K&R: void is an int */
                                 kflag = 1; break;
+                            case 'm':       /* CMOC's convention (D90) */
+                                mflag = 1; break;
 #ifdef  PTREE
                             case 'd':
                                 dflag = 1;

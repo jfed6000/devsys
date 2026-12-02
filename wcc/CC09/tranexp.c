@@ -544,6 +544,16 @@ expnode *node;
         }
     }
 
+    /* -m (CMOC's convention, D90): a long result goes where a hidden
+     * last-pushed pointer says; _flacc, where wcc's code expects it */
+    if (mflag && (node->type == LONG || node->type == ULONG)) {
+        fprintf(code," leax _flacc,y\n pshs x\n");
+        sp -= 2;
+#ifdef REGCONTS
+        clrconts();
+#endif
+    }
+
     tranexp(node->left);
 #ifdef REGPARMS
     if (rhs) {
@@ -557,6 +567,8 @@ expnode *node;
     }
 #endif
     gen(CALL,NODE,node->left);
+    if (mflag && (node->type == LONG || node->type == ULONG))
+        fprintf(code," leax _flacc,y\n");
 
     sp = xmodstk(oldsp,node->type);     /* devsys: see xmodstk */
 

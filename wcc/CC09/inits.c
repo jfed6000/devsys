@@ -26,6 +26,7 @@ register SYM ptr;
     register char *p;
     register CELL dimp;
     register int count;
+    int incode = 0;     /* -m: in the code, no vsect (D90) */
 
     switch (tsc) {
         case TYPEDEF:
@@ -37,6 +38,8 @@ register SYM ptr;
             vsect(DDP);     /* dp variable section */
             break;
         default:
+            if (incode = (blklev == 0 && SG_OFFSET(ptr) == INCODE
+                          && tsc == EXTDEF)) break;  /* -m: rodata (D90) */
             vsect(NDP);     /* non-dp variable section */
             break;
     }
@@ -77,7 +80,7 @@ register SYM ptr;
         ilist(type,ptr,type == STRUCT ? SG_X(ptr) : SG_DIMS(ptr),0);
     else if (!ilist(type,ptr,SG_DIMS(ptr),1)) iskip();
 out:
-    endsect();
+    if (!incode) endsect();
     datstring = 0;
 }
 

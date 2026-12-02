@@ -46,7 +46,7 @@ extern  expnode *dregcont,      /* D register content */
 #endif
 
 static  expnode *emit(), *getptest(), *gettest(), *sidexp();
-static  doasm();
+static  doasm(), asmline(), kwis();
 
 static  SYM checklabel();
 
@@ -431,7 +431,7 @@ dofor()
  * static local) and returns the buffer's address in D; the caller reads
  * it at once (optnode makes the call *(address)). As PCC did: the value
  * must be copied before the function is called again. */
-extern SYM curfunc, retbuf;
+extern SYM curfunc, retbuf, rethid;
 
 static expnode *
 structret(e)
@@ -480,6 +480,13 @@ doreturn()
                 if (ftype == VOID) error(M_VOID_RETURN);    /* C89 */
                 else novoid(ptr);
                 cvt(ptr,isptr(ftype) ? INT : ftype);
+                if (rethid) {   /* -m: *hidden = e (D90) */
+                    register expnode *b;
+
+                    b = optnode(newnode(NAME,0,0,rethid,ptr->lno,ptr->pnt));
+                    b = optnode(newnode(STAR,b,0,0,ptr->lno,ptr->pnt));
+                    ptr = optnode(newnode(ASSIGN,b,ptr,0,ptr->lno,ptr->pnt));
+                }
             }
 #ifdef  WPASS1
             ir_tree(OP_RETVAL,ptr);
@@ -704,10 +711,38 @@ labstruc *tl,*fl;
  * so a character is the line's own only when lptr is past line[0]. */
 #define REALCH  (lptr > line && lptr <= line + LINESIZE)
 
+/* one line of it; CMOC's "section rodata" ... "endsection" and "section
+ * code" (debug.c) become comments: in wcc's psect the read-only data is
+ * code where it stands (D90) */
+static
+asmline(b,n)
+register char *b;
+{
+    register char *p = b;
+
+    b[n] = '\0';
+    while (*p && *p != ' ' && *p != '\t') ++p;    /* past a label */
+    while (*p == ' ' || *p == '\t') ++p;
+    if ((p[0] | 0x20) == 's' && kwis(p,"section")
+            || (p[0] | 0x20) == 'e' && kwis(p,"endsection"))
+        putc('*',code);
+    fprintf(code,"%s\n",b);
+}
+
+/* the word at p is kw, in any case */
+static
+kwis(p,kw)
+register char *p, *kw;
+{
+    while (*kw && (*p | 0x20) == *kw) ++p, ++kw;
+    return !*kw && (!*p || *p == ' ' || *p == '\t');
+}
+
 static
 doasm()
 {
     register int depth = 0, text = 0;
+    char buf[LINESIZE];
 
     while (cc == ' ' || cc == '\t') getch();
     if (cc != '{') {
@@ -724,18 +759,17 @@ doasm()
         }
         if (!REALCH) {
             if (lptr != line && text) {     /* a line ended */
-                putc('\n',code);
+                asmline(buf,text);
                 text = 0;
             }
         } else {
             if (cc == '{') ++depth;
             else if (cc == '}' && depth-- == 0) break;
-            putc(cc,code);
-            text = 1;
+            if (text < sizeof buf - 1) buf[text++] = cc;
         }
         getch();
     }
-    if (text) putc('\n',code);
+    if (text) asmline(buf,text);
     fprintf(code,"*} asm\n");
     getch();                /* past the '}' */
 #ifdef REGCONTS

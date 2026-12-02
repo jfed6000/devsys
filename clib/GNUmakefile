@@ -74,7 +74,8 @@ SYS	:= $(call R,syslib,$(sys))
 # below may use them: make takes a pattern rule's prerequisite only if it is
 # in make's directory listing or named in an ordinary rule, and on cygwin the
 # files are was.exe and the like (stat finds "was", the listing doesn't)
-all: $(HOSTTOOLS) $(LIB)/cstart.r $(LIB)/clib.l $(LIB)/clibt.l $(LIB)/sys.l
+all: $(HOSTTOOLS) $(LIB)/cstart.r $(LIB)/clib.l $(LIB)/clibt.l $(LIB)/sys.l \
+     $(LIB)/cmoc_cstart.r $(LIB)/cmoc.l
 
 .PHONY: all clean
 .SECONDARY:
@@ -87,6 +88,15 @@ $(LIB)/sys.l: $(SYS) | $(LIB)
 	cat $^ >$@
 $(LIB)/cstart.r: $(OBJ)/sys.a/cstart.r | $(LIB)
 	cp $< $@
+
+# wcc's CMOC mode (wcc68 -m, D90), for programs built against
+# nitros9-c-libs: its startup, and what that library uses and doesn't
+# define (CMOC's helpers, _lushr, __tidyup); linked after it
+CMOCL	:= $(patsubst %,$(OBJ)/cmoc/%.r,tidyup dword divmod) $(OBJ)/imath/clushr.r
+$(LIB)/cmoc_cstart.r: $(OBJ)/cmoc/cstart.r | $(LIB)
+	cp $< $@
+$(LIB)/cmoc.l: $(CMOCL) | $(LIB)
+	cat $^ >$@
 
 # The sources say "use /dd/defs/os9defs.a", as on OS-9. On Linux that path
 # may hold some other install, so the copy was reads says "use os9defs.a"
@@ -119,6 +129,10 @@ $(OBJ)/$(1)/%.r: $(K)/$(1)/%.a $(LAS) | $(OBJ)/$(1)
 endef
 $(foreach d,lib.a fmath imath tmath sys.a,$(eval $(call ASM,$(d))))
 
+$(OBJ)/cmoc/%.r: $(SRC)/cmoc/%.a $(LAS) | $(OBJ)/cmoc
+	$(UNDD) <$< >$(OBJ)/cmoc/$*.a
+	cd $(OBJ)/cmoc && $(LAS) -i=$(abspath $(SRC)/defs) -o=$*.r $*.a
+
 # sys.l: NitrOS9's names as constants. The .p files are the .d files
 # through asm2rma.sed (OS-9 sed: "use" files with RMA's syntax)
 $(OBJ)/syslib/%.p: $(SRC)/syslib/%.d $(SRC)/syslib/asm2rma.sed | $(OBJ)/syslib
@@ -131,7 +145,7 @@ $(OBJ)/syslib/%.r: $(SRC)/syslib/%.a $(OBJ)/syslib/%.p $(LAS)
 	$(UNDD) <$< >$(OBJ)/syslib/$*.a
 	cd $(OBJ)/syslib && $(LAS) -i=$(abspath $(SRC)/defs) -o=$*.r $*.a
 
-DIRS	:= $(addprefix $(OBJ)/,lib.c lib.a fmath imath tmath sys.a syslib)
+DIRS	:= $(addprefix $(OBJ)/,lib.c lib.a fmath imath tmath sys.a syslib cmoc)
 $(DIRS) $(LIB):
 	mkdir -p $@
 

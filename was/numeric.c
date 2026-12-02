@@ -607,7 +607,7 @@ _getnum (ZILCH)
             CTyp = 0x20;
             break;
         default:
-            if (LwasmMode && (_digit == '0') &&
+            if ((_digit == '0') &&    /* RMA mode too: CMOC's asm (D90) */
                 ((SrcChar[1] == 'x') || (SrcChar[1] == 'X')) &&
                 (_chcodes[(int) SrcChar[2]] & 0x20))
             {

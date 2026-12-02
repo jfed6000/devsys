@@ -18,6 +18,7 @@
 #include "ir.h"
 
 static DBLETYPE normaliz();
+static funcname();
 
 #define     isdigit(c)  (chartab[c]==DIGIT)
 
@@ -54,6 +55,9 @@ getsym()
 #endif
     char name[NAMESIZE+1];
 
+    /* a declaration's "const" counts from its first token (D90) */
+    if (sym == SEMICOL || sym == LBRACE || sym == RBRACE) qconst = 0;
+
     blanks();
     if (cc==EOF) {sym=EOF; return; }
 
@@ -69,9 +73,15 @@ getsym()
     switch(sym) {
         case LETTER:
             getword(name);
+            if (blklev && name[0] == '_' && strcmp(name,"__func__") == 0) {
+                funcname();     /* C99 (step 34) */
+                sym = STRING;
+                break;
+            }
             ptr=lookup(name);
             if((sym=SG_TYPE(ptr))==KEYWORD){
                 if((symval=SG_STORAGE(ptr))==QUALK){
+                    if (name[0] == 'c') qconst = 1;  /* -m (D90) */
                     getsym();   /* const, volatile: nothing to do yet */
                     return;
                 }
@@ -368,7 +378,7 @@ char *name;
     }
     *p = '\0';
 
-    if (!str[1]) {  /* name is 1 char */
+    if (!str[1] && !mflag) {    /* name is 1 char (-m: '_' added anyway) */
         *name++ = UNIQUE;   /* prepend __ if it could be a register name */
         *name++ = UNIQUE;
     }
@@ -695,7 +705,9 @@ pstr()
 static direct FILE *sfile;
 extern direct int datstring;
 
-qstr()
+/* a string constant's start: its file and label (qstr, funcname) */
+static
+qbegin()
 {
         switch(datstring) {
                 case 0:
@@ -723,11 +735,45 @@ qstr()
                 IR_STRLAB(sfile);
 #endif
         }
-        getch();
-
 #ifdef  SPLIT
         putc('s',sfile);
 #endif
+}
+
+/* its end */
+static
+qend()
+{
+#ifdef  SPLIT
+        putc('\0',sfile);
+        ++stringlen;
+#else
+        oc('\0');
+        putc('\n',sfile);
+        scount = 0;
+#endif
+}
+
+/* C99's __func__ (step 34, nitros9-c-libs' tests): in a function, a
+ * string constant holding its name */
+static
+funcname()
+{
+        extern SYM curfunc;
+        register char *p = symname(curfunc);
+
+        if (p[0] == UNIQUE && p[1] == UNIQUE && p[2] && !p[3])
+                p += 2;         /* a 1-character name (getword) */
+        qbegin();
+        while (*p) oc(*p++);
+        qend();
+}
+
+qstr()
+{
+        qbegin();
+        getch();
+
 fillstr:
         while(cc!='"') {
                 if ((lptr-line)==0) {
@@ -752,14 +798,7 @@ fillstr:
                 goto fillstr;
         }
 
-#ifdef  SPLIT
-        putc('\0',sfile);
-        ++stringlen;
-#else
-        oc('\0');
-        putc('\n',sfile);
-        scount = 0;
-#endif
+        qend();
 }
 
 

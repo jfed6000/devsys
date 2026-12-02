@@ -1122,9 +1122,10 @@ def suite_progs(dsk):
 # then their module and data may fill all 8 slots, so F$Fork may refuse them
 # (D25): the suite reports what the kernel does.
 TOPWIN = [("wco68", 24200), ("wlink", 24200)]
-# wcc68p1 (33K) and wcc68p2 (26K) get the next size that frees slot 7, not
-# 48,600: padded that far, pass 2's one data block ran out of memory
-TOPBIG = [("was", 48600), ("wcc68p1", 40900), ("wcc68p2", 32700)]
+# wcc68p2 (27K) gets the next size that frees slot 7, not 48,600: padded
+# that far, pass 2's one data block ran out of memory. wcc68p1 (41,464
+# bytes since D90) has outgrown 40,193-40,960, so it goes to 48,600 as was
+TOPBIG = [("was", 48600), ("wcc68p1", 48600), ("wcc68p2", 32700)]
 
 
 def suite_topwin(dsk):

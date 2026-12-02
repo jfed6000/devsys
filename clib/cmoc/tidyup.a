@@ -1,0 +1,9 @@
+ psect tidyup_a,0,0,1,0,0
+
+* devsys (step 34, D90): nitros9-c-libs' __exit calls __tidyup, which
+* that library doesn't define (its tidyup.as exports _tidyup). Linked
+* only when nothing else defines it.
+
+__tidyup: lbra _tidyup
+
+ endsect

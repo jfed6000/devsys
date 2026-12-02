@@ -7,6 +7,9 @@
  *                                                                  *
  *   code, .text, data, .data, others  the psect's code             *
  *   bss, .bss, name,bss               a vsect (uninitialised data) *
+ *   rwdata                            a vsect: CMOC's initialised  *
+ *                                     data (fdb there is idata,    *
+ *                                     D90)                         *
  *   _constant(s), name,constant       constants, counted from 0    *
  *                                     (like a csect)               *
  *   __os9                             type, lang, attr, rev,       *
@@ -322,7 +325,7 @@ do_section (ZILCH)
         SecKind = SEC_CONST;
     }
     else if ((strcmp (name, "bss") == 0) || (strcmp (name, ".bss") == 0) ||
-             (strcmp (flags, "bss") == 0))
+             (strcmp (flags, "bss") == 0) || (strcmp (name, "rwdata") == 0))
     {
         SecKind = SEC_BSS;
     }

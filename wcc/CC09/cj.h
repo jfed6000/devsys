@@ -383,6 +383,9 @@ typedef struct initstruct {
                          * a function definition no prologue or epilogue
                          * (step 34, nitros9-c-libs' printf.c) */
 #define NORTSK      50  /* CMOC's __norts__: no rts after an asm function */
+#define INCODE      1   /* -m: a global's offset (else unused) when it is a
+                         * const object in the code, read ,pcr as CMOC
+                         * puts it in rodata (D90) */
 #define ENUMC       30  /* storage of an enumeration constant: offset is
                          * its value */
 #define ENUMTAG     31  /* storage of an enum's tag */
@@ -618,6 +621,10 @@ global direct int   lineno,     /* current line number */
                     callflag,   /* function call flag */
                     sflag,      /* suppress stack checking code */
                     kflag,      /* -k: K&R, void is an int (step 34) */
+                    qconst,     /* the lexer dropped a "const" (D90) */
+                    mflag,      /* -m: CMOC's calling convention: C names
+                                 * get a '_', a long result goes through a
+                                 * hidden pointer (step 34, D90) */
 #ifdef PROF
                     pflag,      /* if set generate profile calls */
 #endif

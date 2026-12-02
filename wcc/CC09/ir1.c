@@ -394,7 +394,7 @@ ir_header()
 {
     IRPUT(IR_REQ);
     IRPUT(OP_HEADER);
-    put2(sflag);
+    put2(sflag | (mflag << 1));     /* -m in bit 1 (D90) */
 #ifdef PROF
     put2(pflag);
 #else
@@ -513,6 +513,7 @@ od(n)
 on(s)
 char *s;
 {
+    if (mflag) putc('_',code);  /* CMOC's names (D90) */
     fprintf(code,"%s",s);
 }
 

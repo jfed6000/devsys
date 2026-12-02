@@ -354,7 +354,9 @@ request(op)
 
     switch (op) {
         case OP_HEADER:
-            sflag = get2();
+            a = get2();
+            sflag = a & 1;
+            mflag = (a >> 1) & 1;   /* -m (D90) */
 #ifdef PROF
             pflag = get2();
 #else
