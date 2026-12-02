@@ -122,14 +122,16 @@ getword(word,count)
 register char	*word;
 register int	count;
 {
-	while(--count > 0 && (isalnum(cch) || cch == '_')) {
+	/* '$' inside a name (F$Link), as OS-9's headers and gcc have it; a
+	 * name still starts with a letter or '_', so $1F stays a number */
+	while(--count > 0 && (isalnum(cch) || cch == '_' || cch == '$')) {
 		*word++ = cch;
 		gch(KEEPSP);
 	}
 	*word = '\0';
 
 /* eat any excess chars from word */
-	while(isalnum(cch) || cch == '_')
+	while(isalnum(cch) || cch == '_' || cch == '$')
 		gch(KEEPSP);
 }
 

@@ -118,7 +118,7 @@ char **argv;
 				case 'd':
 					if (isalpha(*++p) || *p == '_') {
 						q = p;
-						while (isalnum(*q) || *q == '_') ++q;
+						while (isalnum(*q) || *q == '_' || *q == '$') ++q;
 						c = *q;
 						*q = '\0';
 						if (c == '=') q++;

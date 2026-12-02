@@ -380,7 +380,9 @@ char *name;
 an(c)
 int c;
 {
-    return (chartab[c]==LETTER || chartab[c]==DIGIT);
+    /* '$' inside a name (F$Link: OS-9's headers, gcc); a name still
+     * starts with a letter or '_' (chartab), so $ alone is no name */
+    return (chartab[c]==LETTER || chartab[c]==DIGIT || c=='$');
 }
 
 install(word,typ)
