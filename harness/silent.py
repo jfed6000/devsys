@@ -55,6 +55,8 @@ proof for the native chain (native.py cc builds and runs longret.c).
               run like longret.
  15. dollar   '$' inside names (D85): harness/native/dollar.c, built and
               run like longret.
+ 16. stdarg   <stdarg.h> (D88): harness/native/stdarg.c, built and run
+              like longret.
 
   python3 harness/silent.py [--keep]
 """
@@ -145,6 +147,10 @@ def check_c89():
 
 def check_dollar():
     return build_and_run("dollar")
+
+
+def check_stdarg():
+    return build_and_run("stdarg")
 
 
 def check_voiderr():
@@ -297,7 +303,7 @@ def main():
                         ("export", check_export), ("proto", check_proto),
                         ("c89", check_c89), ("voiderr", check_voiderr),
                         ("datetime", check_datetime), ("structs", check_structs),
-                        ("dollar", check_dollar)):
+                        ("dollar", check_dollar), ("stdarg", check_stdarg)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")
