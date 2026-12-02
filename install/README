@@ -15,6 +15,10 @@ Where things are:
   /dd/DEFS/ncl        nitros9-c-libs' C headers, and in /dd/LIB its
                       library ncl.l with cmoc_cstart.r and cmoc.l:
                       wcc -C builds against them (CMOC's convention)
+  /dd/DEVSYS/NCL      nitros9-c-libs' library sources; to rebuild
+                      /dd/LIB/ncl.l on this machine (about 4 minutes):
+                        chd /dd/DEVSYS/NCL
+                        shell <mklib
   /dd/SYS/wcc68.msg   the C compiler's error messages
   /dd/SYS/n9mod.opt   was options for a NitrOS9 module source
   /dd/SYS/n9obj.opt   was options for a NitrOS9 object source (section)

@@ -422,44 +422,56 @@ def suite_ncl(dsk):
     return lines, check
 
 
-def suite_ncllib(dsk):
-    """nitros9-c-libs' lib/ built on the F256 (D92): each .as by was (run
-    from lib/, as harness/ncl.py does), each .c by wcc -C -s -2 -r, the
-    members merged into ncl.l in the order ncl.py works out on Linux (wlink
-    reads a library once); each member compared with the host's (the
-    assembly date aside), then the F256's ncl.l used: hello built with it
-    and run."""
+def stage_ncllib(dsk, root):
+    """nitros9-c-libs' lib/ and include/ on the image under ROOT (as in
+    their tree: "use ../include/os9.d" from lib/), an empty ROOT/obj, and
+    the commands that build its library there (D92): each .as by was run
+    from lib/, each .c by wcc -C -s -2 -r, then the members merged in the
+    order ncl.py works out on Linux (wlink reads a library once) into
+    ROOT/obj/ncl.l. Every redirection overwrites (">-"): the shell won't
+    redirect into a file that exists, and the procedure may run again.
+    Returns (ncl module, member order, command lines)."""
     ncl = put_ncl(dsk)
     obj = os.path.join(ncl.WORK, "lib")
     built = sorted(f[:-2] for f in os.listdir(obj) if f.endswith(".r"))
     order, _ = ncl.link_order(obj, built)
-    for d in ("T/L", "T/L/lib", "T/L/include", "T/L/obj"):
+    for d in (root, f"{root}/lib", f"{root}/include", f"{root}/obj"):
         os9("makdir", f"{dsk},{d}", check=False)
     inc = os.path.join(ncl.SRC, "include")
-    for root, dirs, files in os.walk(inc):
-        rel = os.path.relpath(root, inc)
-        target = "T/L/include" if rel == "." else "T/L/include/" + rel
+    for top, dirs, files in os.walk(inc):
+        rel = os.path.relpath(top, inc)
+        target = f"{root}/include" if rel == "." else f"{root}/include/{rel}"
         os9("makdir", f"{dsk},{target}", check=False)
         for f in files:
-            put(os.path.join(root, f), f"{dsk},{target}/{f}", text=True)
+            put(os.path.join(top, f), f"{dsk},{target}/{f}", text=True)
     src = os.path.join(ncl.SRC, "lib")
-    lines = ["chd /dd/T/L/lib"]
+    dd = "/dd/" + root
+    lines = [f"chd {dd}/lib"]
     for m in order:
         for ext in (".c", ".as", ".asm"):
             if os.path.exists(os.path.join(src, m + ext)):
                 break
-        put(os.path.join(src, m + ext), f"{dsk},T/L/lib/{m}{ext}", text=True)
+        put(os.path.join(src, m + ext), f"{dsk},{root}/lib/{m}{ext}", text=True)
         if ext == ".c":
-            lines.append(f"wcc -C -s -2 -r=/dd/T/L/obj {m}.c >{m}.out >>{m}.err")
+            lines.append(f"wcc -C -s -2 -r={dd}/obj {m}.c >-{m}.out >>-{m}.err")
         else:
-            lines.append(f"was {m}{ext} -o=/dd/T/L/obj/{m}.r >{m}.out >>{m}.err")
+            lines.append(f"was {m}{ext} -o={dd}/obj/{m}.r >-{m}.out >>-{m}.err")
     # merge in pieces: the shell's line is short
-    lines.append("chd /dd/T/L/obj")
+    lines.append(f"chd {dd}/obj")
     parts = []
     for i in range(0, len(order), 12):
         parts.append(f"p{len(parts):02d}")
-        lines.append("merge " + " ".join(m + ".r" for m in order[i:i + 12]) + f" >{parts[-1]}")
-    lines.append("merge " + " ".join(parts) + " >ncl.l")
+        lines.append("merge " + " ".join(m + ".r" for m in order[i:i + 12]) + f" >-{parts[-1]}")
+    lines.append("merge " + " ".join(parts) + " >-ncl.l")
+    return ncl, order, lines
+
+
+def suite_ncllib(dsk):
+    """nitros9-c-libs' lib/ built on the F256 (D92) by stage_ncllib's
+    commands, each member compared with the host's (the assembly date
+    aside), then the F256's ncl.l used: hello built with it and run."""
+    ncl, order, lines = stage_ncllib(dsk, "T/L")
+    obj = os.path.join(ncl.WORK, "lib")
     put(os.path.join(ncl.SRC, "unittest", "hello.c"), f"{dsk},T/L/hello.c", text=True)
     lines += ["del /dd/LIB/ncl.l", "copy ncl.l /dd/LIB/ncl.l", "chd /dd/T/L",
               "wcc -C -s -2 hello.c -f=nl_hello -n=hello >hello.cout >>hello.cerr",

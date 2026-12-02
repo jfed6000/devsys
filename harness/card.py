@@ -13,6 +13,9 @@
         /dd/DEFS/ncl, /dd/LIB/ncl.l, cmoc_cstart.r, cmoc.l
                         wcc -C (D91): nitros9-c-libs' headers and library
                         (harness/ncl.py), our CMOC-mode runtime
+        /dd/DEVSYS/NCL  nitros9-c-libs' lib/ and include/, and mklib, which
+                        builds its library on the F256 and installs it as
+                        /dd/LIB/ncl.l (D92): chd there, shell <mklib
         /dd/SYS         make.default; wcc68.msg (wcc68's messages);
                         n9mod.opt and n9obj.opt (was options for NitrOS9
                         sources); help entries in helpmsg
@@ -221,8 +224,21 @@ def build(image, out, platform, extra=()):
         put(f, f"{out},{NDEFS}/{os.path.basename(f)}", text=True)
     for name, path in n["libs"]:
         put(path, f"{out},LIB/{name}.l")
-    # wcc -C (D91): nitros9-c-libs' headers and library, our CMOC runtime
-    native.put_ncl(out)
+    # wcc -C (D91): nitros9-c-libs' headers and library, our CMOC runtime;
+    # its sources and mklib, which builds the library on the F256 (D92)
+    _, _, lines = native.stage_ncllib(out, f"{D}/NCL")
+    mk = os.path.join(WORK, "mklib")
+    with open(mk, "w") as f:
+        f.write("\n".join(["* mklib - build nitros9-c-libs' library on the F256 (devsys D92)",
+                           "* and install it as /dd/LIB/ncl.l, wcc -C's library.",
+                           "*   chd /dd/DEVSYS/NCL",
+                           "*   shell <mklib",
+                           "* About 4 minutes. Each member's messages: lib/NAME.out, .err.",
+                           "date -t",
+                           "echo building nitros9-c-libs' library"] + lines +
+                          ["del /dd/LIB/ncl.l", "copy ncl.l /dd/LIB/ncl.l",
+                           "echo installed /dd/LIB/ncl.l", "date -t"]) + "\n")
+    put(mk, f"{out},{D}/NCL/mklib", text=True)
     for kind in ("mod", "obj"):
         p = os.path.join(WORK, f"n9{kind}.opt")
         with open(p, "w") as f:

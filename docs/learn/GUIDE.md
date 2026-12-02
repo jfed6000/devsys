@@ -240,3 +240,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-02 — ch 7 "What their tests taught": wcc -C on the F256, and 0x1234 * 16 folded with 32 bits on Linux (one load more than the 6809).
 - 2026-12-02 — ch 7 "What their tests taught": the library built on the F256 itself, 151 members identical to Linux, ~3.5 minutes.
 - 2026-12-02 — ch 7: the same library from CMOC and from us: 109 of 120 assembly members identical, lwasm's long forward ,pcr, the C members 10% smaller from wcc (7,110 vs 7,858 bytes).
+- 2026-12-02 — ch 7: mklib on the card rebuilds /dd/LIB/ncl.l on the machine.
