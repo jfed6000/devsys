@@ -3,7 +3,11 @@
  * table held them all: the same name at another offset or type was an
  * error), also through incomplete types and typedefs; struct assignment
  * (the library's _strass); initialised automatic arrays and structs;
- * structs as arguments and return values. */
+ * structs as arguments and return values. Incomplete declarations
+ * (D86): "struct tag;", a typedef of a struct not yet defined (as
+ * nitros9-c-libs' os.h has: "typedef struct os_time _os_time;"), used
+ * after the definition, and typedefs that need no size: void, an array
+ * of unknown size, each object of it getting its own size. */
 
 #include <stdio.h>
 
@@ -15,6 +19,22 @@ union w { long len; char c; };
 struct s3 { char tag; struct a in; char *len; };
 struct big { int v[20]; char odd; };
 struct big gb1, gb2, *gbp = &gb2;
+
+struct ot;                          /* incomplete */
+typedef struct ot OT;               /* a typedef of it */
+typedef struct ot *OTP;
+OT *otp;                            /* a pointer to it, before the definition */
+struct ot { char yr, mo; int day; };
+OT ot1 = { 26, 12, 1 };             /* complete now */
+union uu;
+typedef union uu UU;
+union uu { long l; char c[4]; };
+typedef void V;
+typedef int IA[];
+IA ia1 = { 1, 2 };                  /* each its own size */
+IA ia2 = { 3, 4, 5 };
+
+int otday(p) OTP p; { return p->day + p->mo; }
 
 int bad = 0;
 
@@ -106,6 +126,28 @@ main ()
         check (b2.v[19] == 114 && b2.odd == 'z' && gb1.v[19] == 57, "big");
         w = fib(mk(0, 1), 10);
         check (w.x == 55 && w.y == 89, "recursion");
+    }
+    {
+        OT lo;
+        UU u;
+        typedef char LC[];
+        LC c1 = "ab", c2 = "wxyz";
+        struct lk;
+        typedef struct lk LK;
+        struct lk { int a; LK *next; } l1, l2;
+
+        otp = &ot1;
+        lo = ot1;
+        lo.day = 30;
+        u.l = 0; u.c[3] = 1;
+        l1.next = &l2; l2.a = 6;
+        check (otday(otp) == 13 && lo.day + lo.yr == 56 && sizeof(OT) == 4
+               && sizeof lo == 4, "incomplete struct");
+        check (u.l == 1 && sizeof(UU) == 4, "incomplete union");
+        check (sizeof ia1 == 4 && sizeof ia2 == 6 && ia2[2] == 5
+               && sizeof c1 == 3 && sizeof c2 == 5 && c2[3] == 'z',
+               "typedef array");
+        check (l1.next->a == 6, "local incomplete");
     }
     if (bad)
         printf ("structs: %d wrong\n", bad);

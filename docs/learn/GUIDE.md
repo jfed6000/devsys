@@ -231,3 +231,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-01 — ch 7 "Structs as values (step 34, stage 3)": member lists in the dimension list, _strass for assignment and initialised locals, a struct argument on the stack (the f(q, 7) code), struct returns through a static buffer (PCC's way).
 - 2026-12-01 — ch 7 "Following the standard": promotion (K&R unsigned-preserving vs C89 value-preserving, (c - 201) < 0, the asrb/lsrb trap).
 - 2026-12-01 — ch 7 "Where a name ends: $": tokens, wcpp cutting F$Load into F, the pwcryp.c text it changed, $ continuing but not starting a name (#$FF in #asm), dollar.c.
+- 2026-12-01 — ch 7 "Incomplete types": struct tag; and typedefs of incomplete types, the tag held in the size field, typedefs need no size, the shared first-dimension cell bug (typedef int A[]).

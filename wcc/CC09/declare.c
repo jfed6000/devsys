@@ -85,7 +85,9 @@ extdef()
         ptr = ptemp;     /* decl ptr to register */
 
         if (ptr == 0) {
-            if (temp != STRUCT && temp != UNION && !enumdecl) identerr();
+            /* C89: "struct tag;" declares an incomplete struct (step 34) */
+            if (temp != STRUCT && temp != UNION && temp != USTRUCT
+                    && !enumdecl) identerr();
             goto next;
         }
 /*
@@ -127,10 +129,19 @@ extdef()
             p->storage = tsc;
             p->x = eptr;
 onlist:
+            /* C89: "typedef int A[]; A a = {1, 2};" -- the initialiser sets
+             * the first dimension, which must be this object's own, not
+             * the typedef's shared cell (step 34) */
+            if (isary(temp) && tdp && car(tdp) == 0 && sym == ASSIGN)
+                tdp = withcell(tdp,0);
             ssize = sizeup(ptr,tdp,size);
             if (!isftn(temp)) {
                 if (sym == ASSIGN) initialise(ptr,tsc,temp);
-                else if (ssize == 0 && tsc!=EXTERN) sizerr();
+                /* C89: a typedef names a type and needs no size:
+                 * "typedef struct s S;", "typedef void V;", "typedef int
+                 * A[];" (step 34) */
+                else if (ssize == 0 && tsc != EXTERN && tsc != TYPEDEF)
+                    sizerr();
                 else switch(tsc) {
                         case STATICD:
                         case STATIC:
@@ -258,7 +269,9 @@ blkdef()
         temp = declarator(&ptemp,&tdp,type);
         ptr = ptemp;
         if (ptr == 0) {
-            if (temp != STRUCT && temp != UNION && !enumdecl) identerr();
+            /* C89: "struct tag;" declares an incomplete struct (step 34) */
+            if (temp != STRUCT && temp != UNION && temp != USTRUCT
+                    && !enumdecl) identerr();
             goto next;
         }
         if (isftn(temp) || sclass == EXTERN) {
@@ -288,7 +301,10 @@ blkdef()
         p->next = vlist;
         vlist = ptr;
 
-        if (!(ssize = sizeup(ptr,tdp,size)) && sym != ASSIGN) sizerr();
+        if (isary(temp) && tdp && car(tdp) == 0 && sym == ASSIGN)
+            tdp = withcell(tdp,0);      /* its own first dimension */
+        if (!(ssize = sizeup(ptr,tdp,size)) && sym != ASSIGN
+                && stemp != TYPEDEF) sizerr();  /* a type needs no size */
         /* C89 (step 34): an automatic array or struct with a { } or
          * string initialiser. Its constants go into an anonymous static
          * copy (initialise(), as a static local's), and block() copies it
@@ -1152,6 +1168,22 @@ next:
             *ellist = p->x;
             type = p->type;
             getsym();
+            /* C89 (step 34): a typedef of a struct that was incomplete
+             * then ("typedef struct s S;") is that struct once it is
+             * defined: its size field holds the tag (as optim() resolves
+             * a variable's), and the member list's cell goes after the
+             * typedef's own cells (copied: that list is shared) */
+            if (btype(type) == USTRUCT) {
+                register SYM tag = *size;
+
+                if (bank_ok(tag) && SG_STORAGE(tag) == STRTAG
+                        && SG_TYPE(tag) == STRUCT) {
+                    type = modtype(type,STRUCT);
+                    *size = SG_SIZE(tag);
+                    *ellist = SG_X(tag);
+                    *dimptr = withcell(*dimptr,SG_DIMS(tag));
+                }
+            }
             return type;
         }
     }
