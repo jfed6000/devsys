@@ -83,6 +83,10 @@ char **argv;
 						cflag = TRUE;
 						break;
 
+					case 'C':     /* CMOC's convention, nitros9-c-libs (D91) */
+						Cflag = TRUE;
+						break;
+
 					case 'd':                /* make identifier (define) (C) */
 					case 'D':
 						if (*(p + 1) == '\0')
@@ -311,6 +315,14 @@ saver:
 					 * -k also drops __DCC__ and changes macros) */
 				splcat ("-U__STDC__");
 
+			if (Cflag) {	/* nitros9-c-libs' headers, and only them:
+					 * wcpp searches DEFS only without -I (D91) */
+				if (!(p = chkccdev ()))
+					error ("can't find default drive");
+				sprintf (ofn, "-I=%s/defs/ncl", p);
+				splcat (ofn);
+			}
+
 			for (m = 0; m < maccnt;) {
 				splcat (macarray[m++]);                 /* tack on "defines" */
 			}
@@ -363,6 +375,9 @@ saver:
 
 			if (kflag)
 				splcat ("-k");          /* K&R: void is an int */
+
+			if (Cflag)
+				splcat ("-m");          /* CMOC's convention (D90) */
 
 			if (pflag)
 				splcat ("-p");          /* wants profiler code */
@@ -476,7 +491,8 @@ saver:
 	if (bflag) {
 		strcpy (ofn, mainline);	/* use cstart.r or whatever */
 	} else {
-		sprintf (ofn, "%s%s%s", p, libdir, mainline);	/* global */
+		sprintf (ofn, "%s%s%s", p, libdir,	/* global */
+			 Cflag ? "cmoc_cstart.r" : mainline);
 	}
 	splcat (ofn);
 
@@ -512,8 +528,21 @@ saver:
 		splcat (ofn);
 	}
 
-	sprintf (ofn, "-l=%s%sclib%s.l", xflag ? "" : p, xflag ? "" : libdir, tflag ? "t" : "");
-	splcat (ofn);
+	if (Cflag) {
+		/* nitros9-c-libs as ncl.l, then what it lacks (cmoc.l). wlink
+		 * reads a library once: two pairs of its members call each
+		 * other, so it is named twice, and again after cmoc.l (D90) */
+		sprintf (ofn, "-l=%s%sncl.l", p, libdir);
+		splcat (ofn);
+		splcat (ofn);
+		sprintf (ofn, "-l=%s%scmoc.l", p, libdir);
+		splcat (ofn);
+		sprintf (ofn, "-l=%s%sncl.l", p, libdir);
+		splcat (ofn);
+	} else {
+		sprintf (ofn, "-l=%s%sclib%s.l", xflag ? "" : p, xflag ? "" : libdir, tflag ? "t" : "");
+		splcat (ofn);
+	}
 
 	trmcat ();
 	lasfilp = 0;
@@ -766,6 +795,8 @@ usage()
 		"   -2           Use Level 2-only optimizations",
 		"   -a           Stop after generating assembly",
 		"   -c           Include C comments in assembly",
+		"   -C           CMOC's convention, for nitros9-c-libs",
+		"                (/dd/defs/ncl, /dd/lib/ncl.l)",
 		"   -dSYM[=val]  Define a preprocessor symbol",
 		"   -f=<path>    Output to path",
 		"   -k           K&R C: no __STDC__, void is an int",

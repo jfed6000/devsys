@@ -8,3 +8,5 @@ Opts  : -f=<path>  output program (a bare name goes to /dd/cmds)
         -l=<file>  library                  -ls sys.l
         -n=<name>  module name              -s  no stack checks
         -T=<dir>   temporary files (default /dd/tmp)
+        -C         CMOC's convention: nitros9-c-libs
+                   (/dd/defs/ncl, /dd/lib/ncl.l)

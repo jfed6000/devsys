@@ -10,6 +10,9 @@
                         by the host was)
         /dd/DEFS        CoCoC's C headers, devsys's os9defs.a
         /dd/DEFS/NITROS9  NitrOS9 main's defs/ and its recipe's defsfile
+        /dd/DEFS/ncl, /dd/LIB/ncl.l, cmoc_cstart.r, cmoc.l
+                        wcc -C (D91): nitros9-c-libs' headers and library
+                        (harness/ncl.py), our CMOC-mode runtime
         /dd/SYS         make.default; wcc68.msg (wcc68's messages);
                         n9mod.opt and n9obj.opt (was options for NitrOS9
                         sources); help entries in helpmsg
@@ -218,6 +221,8 @@ def build(image, out, platform, extra=()):
         put(f, f"{out},{NDEFS}/{os.path.basename(f)}", text=True)
     for name, path in n["libs"]:
         put(path, f"{out},LIB/{name}.l")
+    # wcc -C (D91): nitros9-c-libs' headers and library, our CMOC runtime
+    native.put_ncl(out)
     for kind in ("mod", "obj"):
         p = os.path.join(WORK, f"n9{kind}.opt")
         with open(p, "w") as f:

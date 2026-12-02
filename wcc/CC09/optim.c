@@ -210,7 +210,15 @@ makezero:           tree->op=CONST;
                 if(lhs->op==CONST) {
 doop:               tree->op=CONST;
                     tree->sux = 0;
+#ifdef _OS9
                     tree->val.num=constop(op,lhs->val.num,rhs ? rhs->val.num : 0);
+#else
+                    /* the 6809's 16-bit int (D91): with Linux's 32 bits,
+                     * 0x1234 * 16 stayed 74560, written as 9024 but not
+                     * the same constant to the register tracking */
+                    tree->val.num=(int) (short) constop(op,lhs->val.num,
+                                                        rhs ? rhs->val.num : 0);
+#endif
                     tree->left=tree->right=NULL;
                     release(lhs);
                     release(rhs);

@@ -357,6 +357,71 @@ def suite_cc(dsk):
     return lines, check
 
 
+# nitros9-c-libs tests built by wcc -C on the F256 (D91): self-contained
+# ones (no cgfx headers, no other test forked)
+NCL_PROGS = ["hello", "ctypetest", "printtest", "stringtest", "lmultest",
+             "intmathtest", "utimetest"]
+
+
+def put_ncl(dsk):
+    """wcc -C's files (D91): nitros9-c-libs' headers in /dd/DEFS/ncl, its
+    library as /dd/LIB/ncl.l (built on Linux by harness/ncl.py), our
+    cmoc_cstart.r and cmoc.l. Returns the ncl module."""
+    import ncl
+    ncl.setup()
+    os.makedirs(os.path.join(ncl.WORK, "CMDS"), exist_ok=True)
+    ncl.build_lib()
+    for f in ("cmoc_cstart.r", "cmoc.l"):
+        put(os.path.join(CLIB, f), f"{dsk},LIB/{f}")
+    put(os.path.join(ncl.WORK, "ncl.l"), f"{dsk},LIB/ncl.l")
+    inc = os.path.join(ncl.SRC, "include")
+    for root, dirs, files in os.walk(inc):
+        rel = os.path.relpath(root, inc)
+        target = "DEFS/ncl" if rel == "." else "DEFS/ncl/" + rel
+        os9("makdir", f"{dsk},{target}", check=False)
+        for f in files:
+            put(os.path.join(root, f), f"{dsk},{target}/{f}", text=True)
+    return ncl
+
+
+def suite_ncl(dsk):
+    """wcc -C on the F256 (D91): some of nitros9-c-libs' tests compiled
+    there against its library and headers, each module the same as the
+    host passes make (harness/ncl.py, the same flags: -s, wco68 -2), and
+    each run as their CI runs it and judged as it judges."""
+    ncl = put_ncl(dsk)
+    os9("makdir", f"{dsk},T/M", check=False)
+    lines = ["chd /dd/T/M"]
+    for n in NCL_PROGS:
+        put(os.path.join(ncl.SRC, "unittest", n + ".c"), f"{dsk},T/M/{n}.c", text=True)
+        # its own file name (cc's hello is in CMDS too), the module's name
+        # as the host build's
+        lines += [f"wcc -C -s -2 {n}.c -f=nc_{n} -n={n} >{n}.cout >>{n}.cerr",
+                  f"nc_{n} >>>-{n}.out"]
+
+    def check():
+        good = 0
+        for n in NCL_PROGS:
+            err = ncl.build_test(n)
+            ref = os.path.join(ncl.WORK, "CMDS", n)
+            out = os.path.join(WORK, "ncl", n)
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            got = get(f"{dsk},CMDS/nc_{n}", out)
+            same = not err and got and open(out, "rb").read() == open(ref, "rb").read()
+            text = (os9_text(f"{dsk},T/M/{n}.out") or "").strip()
+            ok, fails = ncl.verdict(n, text)
+            if not same:
+                print(f"  ncl {n}: {'differs from the host build' if got else 'not built'}")
+                print("  " + (os9_text(f"{dsk},T/M/{n}.cerr") or "").strip().replace("\n", "\n  ")[:600])
+            elif not ok:
+                print(f"  ncl {n}: identical, but {fails} [FAIL] lines")
+            good += same and (ok or n == "longtest")
+        print(f"ncl: {good} of {len(NCL_PROGS)} nitros9-c-libs tests built by wcc -C on "
+              f"the F256 identical to the host passes, and passing")
+        return good == len(NCL_PROGS)
+    return lines, check
+
+
 MAKEDIR = os.path.join(HERE, "native", "make")
 
 
@@ -1215,7 +1280,7 @@ def suite_topwin(dsk):
 
 
 SUITES = {"was": suite_las, "las": suite_las, "link": suite_link, "cc": suite_cc, "make": suite_make,
-          "progs": suite_progs,
+          "progs": suite_progs, "ncl": suite_ncl,
           "self": suite_self, "lw": suite_lw,
           "obj": suite_obj, "img": suite_img, "topwin": suite_topwin}
 DEFAULT = ["was", "link", "cc", "make"]
