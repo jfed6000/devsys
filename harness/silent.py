@@ -57,6 +57,9 @@ proof for the native chain (native.py cc builds and runs longret.c).
               run like longret.
  16. stdarg   <stdarg.h> (D88): harness/native/stdarg.c, built and run
               like longret.
+ 17. cmocasm  CMOC's asm { } and asm functions (D89): harness/native/
+              cmocasm.c, built and run like longret; its asm text must
+              reach the assembler untouched by wco68 (a bsr stays a bsr).
 
   python3 harness/silent.py [--keep]
 """
@@ -151,6 +154,13 @@ def check_dollar():
 
 def check_stdarg():
     return build_and_run("stdarg")
+
+
+def check_cmocasm():
+    ok, msg = build_and_run("cmocasm")
+    text = open(os.path.join(WORK, "cmocasm", "x.a"), "rb").read().decode("latin-1")
+    kept = "bsr   cmasm1" in text
+    return ok and kept, msg + ("" if kept else "; wco68 changed the asm text")
 
 
 def check_voiderr():
@@ -303,7 +313,8 @@ def main():
                         ("export", check_export), ("proto", check_proto),
                         ("c89", check_c89), ("voiderr", check_voiderr),
                         ("datetime", check_datetime), ("structs", check_structs),
-                        ("dollar", check_dollar), ("stdarg", check_stdarg)):
+                        ("dollar", check_dollar), ("stdarg", check_stdarg),
+                        ("cmocasm", check_cmocasm)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

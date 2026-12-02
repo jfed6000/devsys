@@ -292,7 +292,7 @@ SETTLE_PRAGMAS = "pcaspcr,nosymbolcase,condundefzero,undefextern,dollarnotlocal,
 # regwidth that wcc68's register tracking keeps char and int apart (D53);
 # unsgn that an unsigned comparison with 0 tests no stale carry (D59);
 # proto C89 prototypes (D77); c89 C89's other features (D78); dollar '$' in
-# names (D85); stdarg <stdarg.h> (D88)
+# names (D85); stdarg <stdarg.h> (D88); cmocasm CMOC's asm (D89)
 CC_PROGS = [("hello", HELLO, "hello from wcc on the F256: 45"),
             ("longret", os.path.join(HERE, "native", "longret.c"), "longret: all right"),
             ("clibtest", os.path.join(HERE, "native", "clibtest.c"), "clibtest: all right"),
@@ -303,7 +303,8 @@ CC_PROGS = [("hello", HELLO, "hello from wcc on the F256: 45"),
             ("datetime", os.path.join(HERE, "native", "datetime.c"), "datetime: all right"),
             ("structs", os.path.join(HERE, "native", "structs.c"), "structs: all right"),
             ("dollar", os.path.join(HERE, "native", "dollar.c"), "dollar: all right"),
-            ("stdarg", os.path.join(HERE, "native", "stdarg.c"), "stdarg: all right")]
+            ("stdarg", os.path.join(HERE, "native", "stdarg.c"), "stdarg: all right"),
+            ("cmocasm", os.path.join(HERE, "native", "cmocasm.c"), "cmocasm: all right")]
 # programs whose bytes depend on when they are compiled (__DATE__): only
 # what they print is checked
 CC_DATED = ("datetime",)

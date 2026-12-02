@@ -379,6 +379,10 @@ typedef struct initstruct {
 #define QUALK       28  /* const and volatile (step 34, C89): dropped by
                          * the lexer, so allowed wherever a qualifier is */
 #define ENUMK       29  /* the keyword enum (step 34, C89) */
+#define ASMK        49  /* CMOC's asm: "asm { text }" a statement, before
+                         * a function definition no prologue or epilogue
+                         * (step 34, nitros9-c-libs' printf.c) */
+#define NORTSK      50  /* CMOC's __norts__: no rts after an asm function */
 #define ENUMC       30  /* storage of an enumeration constant: offset is
                          * its value */
 #define ENUMTAG     31  /* storage of an enum's tag */

@@ -46,6 +46,7 @@ extern  expnode *dregcont,      /* D register content */
 #endif
 
 static  expnode *emit(), *getptest(), *gettest(), *sidexp();
+static  doasm();
 
 static  SYM checklabel();
 
@@ -70,6 +71,7 @@ contin:
                 case FOR:       dofor();        return;
                 case DO:        dodo();         break;
                 case GOTO:      dogoto();       break;
+                case ASMK:      doasm();        return;
                 case ELSE:
                     error(M_NO_IF_FOR_ELSE);
                     getsym();
@@ -691,3 +693,53 @@ labstruc *tl,*fl;
     }
 }
 #endif
+
+
+/* CMOC's "asm { text }" (step 34, nitros9-c-libs): the text between the
+ * braces goes to the output line by line as it is, as #asm's does (after
+ * wcpp, so macros in it are expanded), between two comment lines that
+ * tell wco68 to leave it alone; braces inside it nest. The lexer
+ * stands just past "asm". getch() gives a ' ' between two lines (getlin,
+ * get.c): first with lptr at "", then with lptr at the new line's start,
+ * so a character is the line's own only when lptr is past line[0]. */
+#define REALCH  (lptr > line && lptr <= line + LINESIZE)
+
+static
+doasm()
+{
+    register int depth = 0, text = 0;
+
+    while (cc == ' ' || cc == '\t') getch();
+    if (cc != '{') {
+        error(M_SYNTAX_ERROR);
+        junk();
+        return;
+    }
+    getch();
+    fprintf(code,"*asm {\n");     /* wco68 leaves it as it is (main.c) */
+    for (;;) {
+        if (cc == EOF) {
+            error(M_FUNCTION_UNFINISHED);
+            return;
+        }
+        if (!REALCH) {
+            if (lptr != line && text) {     /* a line ended */
+                putc('\n',code);
+                text = 0;
+            }
+        } else {
+            if (cc == '{') ++depth;
+            else if (cc == '}' && depth-- == 0) break;
+            putc(cc,code);
+            text = 1;
+        }
+        getch();
+    }
+    if (text) putc('\n',code);
+    fprintf(code,"*} asm\n");
+    getch();                /* past the '}' */
+#ifdef REGCONTS
+    IR_CLRCONTS();          /* the text may change any register */
+#endif
+    getsym();
+}

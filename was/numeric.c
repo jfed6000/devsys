@@ -546,10 +546,10 @@ get_param (ZILCH)
                 return 0;
             }
 
-            if (LwasmMode && (*SrcChar == '\''))
+            if (*SrcChar == '\'')
             {
-                ++SrcChar;      /* lwasm allows a closing quote: 'A' */
-            }
+                ++SrcChar;      /* lwasm allows a closing quote: 'A' (in */
+            }                   /* RMA mode too: CMOC's asm, step 34) */
 
             break;
         default:

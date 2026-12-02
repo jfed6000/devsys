@@ -130,6 +130,26 @@ unsigned x,y;
 static direct int datflag,endflag;
 #define DIRECT  2
 
+/* wcc68 brackets CMOC's asm text with these (stats.c, step 34) */
+#define ASMBEG  "*asm {"
+#define ASMEND  "*} asm"
+
+/* lwasm's export and extern lines (CMOC's asm text in wcc's output, step
+ * 34): the first field names a symbol defined or used elsewhere, not a
+ * label here, so the line goes out as it is */
+static int
+isnames(m)
+register char *m;
+{
+    char lc[10];
+    register char *p = lc;
+
+    while (*m && p < lc + sizeof lc - 1) *p++ = *m++ | 0x20;
+    *p = '\0';
+    return !*m && (strcmp(lc,"export") == 0 || strcmp(lc,"extern") == 0
+                   || strcmp(lc,"external") == 0 || strcmp(lc,"import") == 0);
+}
+
 optimise()
 {
     char line[LINESIZE];
@@ -150,6 +170,29 @@ optimise()
 #endif
         p = line;
 
+        if (*p == '*' && strcmp(p,ASMBEG) == 0) {
+            /* asm text (CMOC's asm { }, step 34): written as it is, after
+             * the code before it and any label waiting for an instruction
+             * (an asm function's own); to the optimiser such a label is
+             * then one it hasn't seen defined, as a forward reference;
+             * first the endsect of a vsect, which waits to merge one */
+            endsect();
+            while (inscount) delete();
+            for ( ; l; l = L_NEXTL(l)) {
+                OPUTS(LAB(l)->lname);
+                if (L_LFLAGS(l) & GLOBAL) OPUTC(':');
+                OPUTC('\n');
+            }
+            while (IGETS(line,LINESIZE,in) != NULL
+                    && strcmp(line,ASMEND) != 0) {
+                ++inlcnt;
+                OPUTS(line);
+                OPUTC('\n');
+            }
+            ++inlcnt;
+            continue;
+        }
+
         if(*p == '\0' || *p == '*')
             continue;
 
@@ -160,6 +203,10 @@ optimise()
         /* scrutinise the first character for a match
          * before bothering 'strcmp()', he's very busy
          */
+        if (((*mnem | 0x20) == 'e' || (*mnem | 0x20) == 'i')
+                && isnames(mnem))
+            goto put;
+
         switch(*mnem) {
             case 'e':
                 if (strcmp(mnem,"endsect") == 0) {

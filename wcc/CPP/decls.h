@@ -10,6 +10,7 @@ extern int an();
 extern int chkpost();
 extern char *copystr();
 extern int delmac();
+extern int dirblanks();
 extern int docond();
 extern int dodefine();
 extern int doelif();

@@ -234,3 +234,5 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-01 — ch 7 "Incomplete types": struct tag; and typedefs of incomplete types, the tag held in the size field, typedefs need no size, the shared first-dimension cell bug (typedef int A[]).
 - 2026-12-01 — ch 7 "What type is 0xFFFF?": a constant's type, K&R's 0xFFFF as -1, C89's lists for decimal and hex, -2147483648L > 0, LONG_MIN, the & 0xffffL rule under -k.
 - 2026-12-01 — ch 7 "stdarg.h: walking up the stack": argument layout, the promotions, &last + sizeof last, the char low byte, 40000 as a long.
+- 2026-12-02 — ch 7 "Inline assembly, CMOC's way": stage 5 as an MVP, printf.c's asm functions and __norts__, blocks preprocessed first (indented #ifndef), why wco68 must leave hand-written asm alone (printf 8 bytes shorter), the *asm { markers, EXTERNAL and 'A' in RMA mode.
+- 2026-12-02 — ch 7 "Two calling conventions": what an ABI is, CMOC's _ names and hidden-pointer long returns vs wcc's _flacc, CMOC's own output, C3/LLVM rewriting scripts, the CMOC mode plan (_flacc as the hidden pointer, return as *hidden = e).

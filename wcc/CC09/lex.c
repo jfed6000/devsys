@@ -332,7 +332,8 @@ static char kwtypes[] = {
     DOUBLE, FLOAT, TYPEDEF, STATIC, SIZEOF, INT, CHAR, SHORT, LONG, INT,
     CHAR, SHORT, LONG, SIGN, UNSIGN, FLOAT, AUTO, EXTERN, DIRECT, REG,
     GOTO, RETURN, IF, WHILE, ELSE, SWITCH, CASE, BREAK, CONTIN, DO,
-    DEFAULT, FOR, STRUCT, UNION, SIGN, UNSIGN, VOIDK, QUALK, QUALK, ENUMK
+    DEFAULT, FOR, STRUCT, UNION, SIGN, UNSIGN, VOIDK, QUALK, QUALK, ENUMK,
+    ASMK, NORTSK
 };
 #define KWMOS   9
 
@@ -345,7 +346,7 @@ lexinit()
         "char\0short\0long\0signed\0unsigned\0float\0auto\0extern\0direct\0"
         "register\0goto\0return\0if\0while\0else\0switch\0case\0break\0"
         "continue\0do\0default\0for\0struct\0union\0signed\0unsigned\0"
-        "void\0const\0volatile\0enum";
+        "void\0const\0volatile\0enum\0asm\0__norts__";
     for (i = 0; i < sizeof kwtypes; ++i) {
         mosflg = (i >= KWMOS && i < KWMOS + 7);
         install(p,kwtypes[i]);

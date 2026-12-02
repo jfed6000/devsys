@@ -43,6 +43,11 @@ SYM curfunc, retbuf;
  * needs no declarator ("enum color { RED, GREEN };") */
 static int enumdecl;
 
+/* step 34: CMOC's "asm" (1) and "__norts__" (2) before a function
+ * definition (nitros9-c-libs' printf.c): its body is asm statements, so
+ * no prologue, no epilogue, and an rts unless __norts__ */
+static int asmfn;
+
 
 extdef()
 {
@@ -65,6 +70,10 @@ extdef()
         getsym();
         return;
     }
+
+    for (asmfn = 0; sym == KEYWORD && (symval == ASMK || symval == NORTSK);
+            getsym())
+        asmfn |= (symval == ASMK) ? 1 : 2;
 
     switch (sclass = setclass()) {
         case REG:
@@ -490,6 +499,14 @@ SYM fptr;
     paramlev = 0;
 
     p1 = arglist;
+    if (asmfn & 1) {    /* CMOC's asm function: only its name */
+#ifdef FUNCNAME
+        fprintf(code," ttl %.8s,%.10s,%d\n",cp,filename,fnline);
+#else
+        fprintf(code," ttl %.8s\n",cp);
+#endif
+        nlabel(cp,(sclass != STATIC));
+    } else {
 #ifdef REGPARMS /* FIXME: see if we can do this for static funcs */
     if (p1) {
 # ifdef DEBUG
@@ -552,6 +569,7 @@ SYM fptr;
     IR_STARTFUNC(cp,(sclass != STATIC));
 # endif
 #endif
+    }
 
     IR_STLEVSP(stlev,paramlev);
     offset = 2 + (MAXREG * 2);
@@ -610,10 +628,15 @@ SYM fptr;
 
     clear(&p2);
     clear(&labelist);
-    IR_FUNCRET();
+    if (asmfn & 1) {
+        if (!(asmfn & 2)) fprintf(code," rts\n");
+        IR_LASTST(0);
+    } else {
+        IR_FUNCRET();
 
-    /* generate stack reservation */
-    IR_ENDFUNC();
+        /* generate stack reservation */
+        IR_ENDFUNC();
+    }
 
     blklev = 0;
     if (sym == EOF) error(M_FUNCTION_UNFINISHED);

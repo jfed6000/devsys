@@ -317,9 +317,10 @@ AsmblLin (ZILCH)
         }
     }
 
-    /* lwasm: struct, endstruct and the fields between (lwstruct.c) */
+    /* export and extern; lwasm: struct, endstruct and the fields
+     * between (lwstruct.c) */
 
-    if (LwasmMode && ! MacDefining && ! FalseIf && ! InRept)
+    if ( ! MacDefining && ! FalseIf && ! InRept)
     {
         int r = st_line ();
 

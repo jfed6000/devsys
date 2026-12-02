@@ -989,6 +989,37 @@ list: rmb 2                list: rmb 20
 <h3><code>stdarg.h</code>: walking up the stack (step 34)</h3>
 <p><code>printf</code> takes any number of arguments. C89's way to write such a function yourself is <code>&lt;stdarg.h&gt;</code>: <code>va_start(ap, last)</code> points <code>ap</code> just past the last named parameter, <code>va_arg(ap, int)</code> reads the next argument as an <code>int</code> and moves on, and <code>va_end(ap)</code> finishes. With wcc all three are short macros, because of how a call lays out its arguments. They are pushed last first, so the first sits at the lowest address and each following one directly above it. Each is also widened on the way: a <code>char</code> goes as a 2-byte <code>int</code>, a <code>float</code> as an 8-byte <code>double</code>. So the next argument starts at <code>(char *) &amp;last + sizeof last</code>, and reading one is a cast and a step.</p>
 <p>The <code>char</code> case works by luck of byte order. A <code>char</code> argument fills a 2-byte slot, and since the 6809 is big-endian its value is in the slot's second byte, which is where <code>&amp;c</code> points. One byte past it is the next slot. The function doesn't know the types of its extra arguments, so the caller has to agree with it. In C89, <code>40000</code> is a <code>long</code>, because it doesn't fit in a 16-bit <code>int</code>, so it goes as 4 bytes, and a function reading it with <code>va_arg(ap, int)</code> gets the wrong half. The test program hit exactly that before it was corrected.</p>
+<h3>Inline assembly, CMOC's way (step 34)</h3>
+<p>Stage 5's goal (D89) is a working product rather than all of C89: wcc programs built against <code>nitros9-c-libs</code> exactly as that library is written, with its own unit tests as the proof. Building its <code>lib/</code> with our tools met CMOC's inline assembly first. <code>printf.c</code> is C only in name:</p>
+<pre>__norts__ asm int
+printf(const char *fmt, ...)
+{
+    asm
+    {
+_putc   EXTERNAL
+        pshs  u
+        leau  C3_PRINTF_ARGS,s
+        ...
+        bra   printf1
+    }
+}</pre>
+<p>An <code>asm</code> function gets no prologue or epilogue: its body is its code, and the arguments are where the caller left them (the return address at <code>0,s</code>). <code>__norts__</code> means "don't add an <code>rts</code> either"; this one ends by branching into the next function. wcc already had <code>#asm</code> lines, copied to the output untouched, but CMOC's blocks differ in one way: the preprocessor runs over them first, so <code>C3_PRINTF_ARGS</code> becomes a number and an indented <code>#ifndef</code> inside the block is obeyed. So wcpp now recognises a directive after blanks (C89 allows that; wcpp wanted the <code>#</code> in column 1), and wcc68 takes the block's lines from wcpp's output as they are, counting braces to find its end.</p>
+<p><strong>Why the optimizer must not touch it.</strong> wco68 improves wcc's code: it lengthens a branch it can't measure (<code>bsr</code> to <code>lbsr</code>), merges two identical tails into one, rewrites <code>x,y</code> operands. In code wcc made itself that is safe, since wcc68 never relies on an instruction's size. Hand-written assembly may: a table of branches, data placed between instructions, a jump computed from a length. Run through wco68, <code>printf</code> came out 8 bytes shorter. So wcc68 now brackets each block with two comment lines, <code>*asm {</code> and <code>*} asm</code>, and wco68 writes what lies between them exactly as it came; <code>printf</code> is now the same byte for byte with and without the optimizer. CMOC itself never optimizes inline assembly either.</p>
+<p>The text is lwasm's dialect, and wcc's output is RMA's, so was's RMA mode learned the two pieces that were unambiguous: <code>_putc EXTERNAL</code> (a declaration RMA never needed, since an undefined name is already external) and <code>'%'</code> with a closing quote (RMA writes <code>'%</code>). Neither was legal RMA before, so no RMA source changes meaning.</p>
+
+<h3>Two calling conventions (step 34)</h3>
+<p>With the syntax handled, the library compiled, but a wcc program still couldn't use it, because a library is more than its sources: it assumes how functions call each other. That agreement is the <em>calling convention</em>, or ABI. CMOC's and wcc's agree on most of it. Both push arguments last first, widen a <code>char</code> to 2 bytes, and return an <code>int</code> in D. They disagree on two things:</p>
+<table>
+<tr><th></th><th>CMOC (the library)</th><th>wcc (Microware's)</th></tr>
+<tr><td>C name <code>strlen</code> in assembly</td><td><code>_strlen</code></td><td><code>strlen</code></td></tr>
+<tr><td>returning a <code>long</code></td><td>the caller passes a hidden pointer, pushed last; the function stores the value there</td><td>the function leaves it in <code>_flacc</code> and points X at it</td></tr>
+</table>
+<p>You can see CMOC do it. Compiling <code>lv = gl(3, 100000L);</code> with CMOC gives</p>
+<pre>        LEAX  -14,U       address of struct/union to be returned by gl()
+        PSHS  X           hidden argument
+        LBSR  _gl</pre>
+<p>The library's other two compilers get its assembly through scripts in that repository that rewrite it at build time: one for C3 (first argument in D) and one for LLVM. LLVM mostly brings its own library anyway: 83 of its 299 functions come from picolibc, and the rest are its own code. The owner chose CMOC's convention, the library's base form, so wcc gets a CMOC mode instead. Two tricks keep it small. Names get their <code>_</code> as the lexer reads them. And a caller in CMOC mode passes <code>_flacc</code> <em>as</em> the hidden pointer: the function stores its result where wcc's code already expects it, so everything after the call stays as it is. A function wcc compiles in CMOC mode turns <code>return e;</code> into <code>*hidden = e;</code>, an ordinary assignment wcc68 already knows how to make.</p>
+
 <h3>Building the C library ourselves</h3>
 <p>Until step 18 every devsys C program linked against CoCoC's <code>clib.l</code>, <code>sys.l</code> and <code>cstart.r</code>: binaries made in 2022 by tools that kept 8 characters of a name. Now <code>clib/</code> holds their sources (our fork of CoCoC's KLibc and SysLib), and <code>clib/GNUmakefile</code> builds them with our own wcc68, wco68 and <code>was</code>. A library is just its members' object files written one after another, in a fixed order. Order matters because wlink reads a library once, front to back, and takes a member only if it defines something still missing. So a member has to come before the members it calls.</p>
 <p><strong>How do you know a rebuilt library is right?</strong> Compare it with the one it replaces. <code>harness/libdiff.py</code> takes two libraries apart into members and compares each one's code, data, definitions, references and fixups. With <code>--names8</code> it first cuts every name to 8 characters on both sides, so a member that differs only by longer names counts as the same. Of the 134 members of <code>clib.l</code>, 126 came out identical, and each of the other 8 had a reason we could point to. Some sources changed in CoCoC after 2022, when the time functions were rewritten in C. CoCoC's compiler changed too: one <code>char</code> increment became <code>addd #1</code> where it had been <code>addb #1</code>, one byte longer, and CoCoC's own current compiler makes the same code. One difference was our own D43 fix. The comparison also found real problems:</p>

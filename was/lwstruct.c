@@ -237,9 +237,10 @@ st_field (name, size, sub)
 }
 
 /* ******************************************************************** *
- * st_line() - AsmblLin, lwasm mode, before the label is defined: a     *
- *             struct, endstruct or field line. Returns -1 for any      *
- *             other line (assembled as usual), else AsmblLin's result. *
+ * st_line() - AsmblLin, before the label is defined: an export or     *
+ *             extern line (both modes), or in lwasm mode a struct,     *
+ *             endstruct or field line. Returns -1 for any other line   *
+ *             (assembled as usual), else AsmblLin's result.            *
  * ******************************************************************** */
 
 int
@@ -271,15 +272,7 @@ st_line (ZILCH)
 
     op[n] = '\0';
 
-    if (st_kw (op, "struct"))
-    {
-        mult = -1;
-    }
-    else if (st_kw (op, "endstruct") || st_kw (op, "ends"))
-    {
-        mult = -2;
-    }
-    else if (st_kw (op, "export"))      /* lw_names (lwobj.c) */
+    if (st_kw (op, "export"))           /* lw_names (lwobj.c) */
     {
         mult = -4;
     }
@@ -291,6 +284,18 @@ st_line (ZILCH)
              st_kw (op, "import"))
     {
         mult = -6;
+    }
+    else if ( ! LwasmMode)              /* RMA: only the names (CMOC's */
+    {                                   /* asm in wcc's output, step 34) */
+        return -1;
+    }
+    else if (st_kw (op, "struct"))
+    {
+        mult = -1;
+    }
+    else if (st_kw (op, "endstruct") || st_kw (op, "ends"))
+    {
+        mult = -2;
     }
     else if ( ! InStruct)
     {
