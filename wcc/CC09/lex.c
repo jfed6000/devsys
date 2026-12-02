@@ -453,7 +453,7 @@ register numptrs np;
 {
     long i;
     DBLETYPE n, scale(), normaliz();
-    int exp, esign, digcount = 0;
+    int exp, esign, digcount = 0, big;
     register char *cp;
 
     i = 0;
@@ -486,14 +486,19 @@ register numptrs np;
                 getch();
             }
 
+        /* C89 (step 34): a hex or octal constant is the first of int,
+         * unsigned int, long, unsigned long that holds it, so 0xFFFF is
+         * 65535 and 0x80000000 positive; K&R (-k): 0xFFFF is the int -1 */
         if (suffix()) goto retlong;     /* explicit long */
 
         if ((i & 0xFFFF0000) == 0) {    /* number is <= 16 bits */
+            if (!kflag && (i & 0x8000L)) numuns = 1;
             *np.ip = i;
             return INT;
         }
 
 retlong:
+        if (!kflag && (i & 0x80000000L)) numuns = 1;
         *np.lp = i;
         return LONG;
     }
@@ -555,10 +560,16 @@ fraction:
         return DOUBLE;
     }
 
+    /* C89 (step 34): a decimal constant is the first of int, long,
+     * unsigned long that holds it: 2147483648 to 4294967295 are unsigned
+     * longs, bigger ones an overflow. K&R (-k): a long with those bits,
+     * as the 6809's wcc68 always took them (Linux's said overflow) */
 #ifdef _LIL_END
-    if (*(int64_t *)&n > __INT32_MAX__) return 0;
+    if (*(int64_t *)&n > 0xFFFFFFFFLL) return 0;
+    big = (*(int64_t *)&n > __INT32_MAX__) && !kflag;
     *np.lp = *((long*)&n);
-    if (suffix()) {                 /* explicitly long */
+    if (suffix() | big) {           /* explicitly long, or too big */
+        numuns |= big;
 longint:
 # ifdef DEBUG
         fprintf(stderr,"number: n=%08lX\n",*((long*)&n));
@@ -571,7 +582,9 @@ longint:
     }
 #else /* big endian */
     if (*((long*)&n)) return 0;     /*  overflow  */
-    if (suffix()) {             /* explicitly long */
+    big = *((long*)&n+1) < 0 && !kflag;     /* 2^31 and up */
+    if (suffix() | big) {       /* explicitly long, or too big */
+        numuns |= big;
 longint:
 # ifdef DEBUG
 #  ifdef MWOS

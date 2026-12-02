@@ -232,3 +232,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-01 — ch 7 "Following the standard": promotion (K&R unsigned-preserving vs C89 value-preserving, (c - 201) < 0, the asrb/lsrb trap).
 - 2026-12-01 — ch 7 "Where a name ends: $": tokens, wcpp cutting F$Load into F, the pwcryp.c text it changed, $ continuing but not starting a name (#$FF in #asm), dollar.c.
 - 2026-12-01 — ch 7 "Incomplete types": struct tag; and typedefs of incomplete types, the tag held in the size field, typedefs need no size, the shared first-dimension cell bug (typedef int A[]).
+- 2026-12-01 — ch 7 "What type is 0xFFFF?": a constant's type, K&R's 0xFFFF as -1, C89's lists for decimal and hex, -2147483648L > 0, LONG_MIN, the & 0xffffL rule under -k.

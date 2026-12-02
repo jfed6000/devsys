@@ -1,9 +1,11 @@
 /* c89.c - C89 features in wcc68 other than prototypes (docs/DESIGN.md
  * D78-D81, D84, step 34 stages 2 and 4): constant suffixes (u, l in
  * either order, f), '\a', const and volatile, enum, void, *"abc",
- * value-preserving promotion. Each test fails if wcc68 reads the source
- * the K&R way: -1 < 10U is false in C89 (an unsigned compare), 40000U is
- * an unsigned int, not a long, an unsigned char is an int in arithmetic. */
+ * value-preserving promotion, the types of big constants (D87). Each test
+ * fails if wcc68 reads the source the K&R way: -1 < 10U is false in C89
+ * (an unsigned compare), 40000U is an unsigned int, not a long, an
+ * unsigned char is an int in arithmetic, 0xFFFF is 65535 (an unsigned
+ * int), 2147483648 an unsigned long. */
 
 #include <stdio.h>
 
@@ -17,6 +19,7 @@ enum color col = BLUE;
 enum { ONE = 1, TWO };
 int arr[LAST];
 int x = 3;
+long lhex = 0xFFFF, lu = 40000U;   /* unsigned constants, folded (D87) */
 
 void *vp;
 void setx(void) { x = 4; return; }
@@ -69,6 +72,23 @@ main ()
                 || (uc >> 1) != 100 || (uc - 300) / 2 != -50
                 || uc / 2 != 100 || uc / 4 != 50 || (uc >> 3) != 25)
             { printf ("promotion wrong\n"); ++bad; }
+    }
+    {
+        long l;     /* the first type that holds it (D87) */
+
+        if (!(2147483648 > 0) || sizeof(2147483648) != 4
+                || !(4294967295 > 0) || 4294967295 != 0xFFFFFFFF)
+            { printf ("decimal unsigned long wrong\n"); ++bad; }
+        if (!(-2147483648L > 0)) { printf ("-2147483648L wrong\n"); ++bad; }
+        l = -2147483648L;       /* an unsigned long 2^31, into a long */
+        if (l >= 0 || l + 1 != -2147483647L) { printf ("l wrong\n"); ++bad; }
+        if (!(0xFFFF > 0) || !(0x8000 > 0) || sizeof(0xFFFF) != 2
+                || !(0177777 > 0)) { printf ("0xFFFF wrong\n"); ++bad; }
+        l = 0xFFFF;
+        if (l != 65535L || !(0x80000000 > 0) || !(2147483648L > 0)
+                || !(4294967295U > 0)) { printf ("hex long wrong\n"); ++bad; }
+        if (0x7FFF < 0 || 32767 != 0x7FFF) { printf ("small wrong\n"); ++bad; }
+        if (lhex != 65535L || lu != 40000L) { printf ("static long wrong\n"); ++bad; }
     }
     if (bad)
         printf ("c89: %d wrong\n", bad);

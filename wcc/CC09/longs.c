@@ -227,15 +227,24 @@ register expnode *ptr;
 }
 
 
+/* a 16-bit word of a long constant as the 6809's int: on Linux an int
+ * is 32 bits, so (int) 0x80000000 was not 0 and the low word was loaded
+ * with "ldd #0" where the 6809 wrote "clra / clrb" (devsys, step 34) */
+#ifdef _OS9
+#define WORD16(x) ((int) (x))
+#else
+#define WORD16(x) ((int) (short) (x))
+#endif
+
 pushcon(p)
 register expnode *p;
 {
     register long *p1;
 
     if ((p1 = p->val.lp) && *p1) {
-        gen(LOAD,DREG,CONST,(int) *p1);
+        gen(LOAD,DREG,CONST,WORD16(*p1));
         gen(PUSH,DREG);
-        gen(LOAD,DREG,CONST,(int) (*p1 >> 16));
+        gen(LOAD,DREG,CONST,WORD16(*p1 >> 16));
         gen(PUSH,DREG);
     } else {
         gen(LOAD,DREG,CONST,0);

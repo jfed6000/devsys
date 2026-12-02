@@ -899,6 +899,15 @@ fixf:
             switch (t) {
                 case LONG:
                 case ULONG:
+                    /* a constant too (step 34): "long a = 0xFFFF;" (an
+                     * unsigned int in C89, D87) or "= 40000U" was not
+                     * constant enough for a static initialiser */
+                    if (node->op == CONST) {
+                        register long *ptr = (long *)grab(sizeof(long));
+                        *ptr = (long) (unsigned short) node->val.num;
+                        node->val.lp = ptr;
+                        goto fixl;
+                    }
                     op=UTOL;
                     break;
 #ifdef  DOFLOATS

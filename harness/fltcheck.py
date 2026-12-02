@@ -6,7 +6,8 @@ Step 18 (D52): wcc68 on Linux keeps a float or double constant in the
 negate it, convert it to and from int, long, float) as the 6809's
 cfloats.a does (wcc/CC09/fp6809.c). This compiles batches of generated
 declarations with both and compares what they write: the Linux wcc68
-(wcc/CC09/wcc68) against native/bin/wcc68 on harness/os9run.py's model.
+(wcc/CC09/wcc68) against native/bin/wcc68p1 and wcc68p2 on harness/os9run.py's
+model.
 
   python3 harness/fltcheck.py [--count N] [--batch N] [--seed S] [--keep]
 
@@ -28,7 +29,10 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
 HOST = os.path.join(DEVSYS, "wcc/CC09/wcc68")
-NATIVE = os.path.join(DEVSYS, "native/bin/wcc68")
+# on the F256 wcc68 is two passes since step 34 (D74): pass 1's output is
+# pass 2's input (wcc joins them with a pipe; here a file)
+NATIVE1 = os.path.join(DEVSYS, "native/bin/wcc68p1")
+NATIVE2 = os.path.join(DEVSYS, "native/bin/wcc68p2")
 MSG = os.path.join(DEVSYS, "wcc/CC09/wcc68.msg")
 
 
@@ -107,6 +111,10 @@ EDGES = [
     "double a = 1.00000000000000000000000000000000000000000000000000000000000001;",
     "long a = 40000;", "double a = 65535;", "long a = 32768;", "int a = 32767;",
     "unsigned a = 65535;", "long a = -40000;",
+    # big integer constants' types (D87): unsigned long, overflow, hex
+    "long a = 2147483648;", "long a = 4294967295;", "long a = 4294967296;",
+    "long a = -2147483648L;", "long a = 0xFFFF;", "long a = 0x80000000;",
+    "int a = 2147483648 > 0;", "int a = 0xFFFF > 0;", "long a = 65536L > 0;",
 ]
 
 
@@ -116,8 +124,14 @@ def run_native(root, name, text):
     for x in os.listdir(root):
         if x.startswith("cstr"):
             os.remove(os.path.join(root, x))
+    w = os.path.join(root, name + ".w")
     p = subprocess.run([sys.executable, os.path.join(HERE, "os9run.py"), "--root", root,
-                        NATIVE, name + ".i", f"-o={name}.a"], capture_output=True)
+                        "--stdout", w, NATIVE1, name + ".i"], capture_output=True)
+    if p.returncode == 0:
+        p = subprocess.run([sys.executable, os.path.join(HERE, "os9run.py"), "--root", root,
+                            "--stdin", w, NATIVE2, f"-o={name}.a"], capture_output=True)
+    if os.path.exists(w):
+        os.remove(w)
     out = os.path.join(root, name + ".a")
     body = open(out, "rb").read().replace(b"\r", b"\n") if os.path.exists(out) else b""
     if os.path.exists(out):
