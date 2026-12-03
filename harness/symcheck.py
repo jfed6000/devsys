@@ -14,6 +14,9 @@ git revision (default HEAD) on every input, in three builds:
             fill and switch as they do on the 6809
   short16   wcc/CC09-short16: bank16 with blocks filled only to 7,424
             bytes, as when the window is at $E000 (D69)
+  split     wcc/CC09-split: wcc68 as two passes (step 34, D74), run by
+            wcc68s: pass 1 writes the intermediate file, pass 2 the code
+  splitwin  wcc/CC09-splitwin: the split with one window, as bankwin
 
 Each run must give the reference's exit status, messages and assembly.
 Inputs: every C source in CoCoC (through the devsys wcpp), the
@@ -44,7 +47,8 @@ import lwdiff  # noqa: E402
 
 WORK = os.path.join(HERE, "out", "symcheck")
 BUILDS = {"plain": "wcc/CC09/wcc68", "bankwin": "wcc/CC09-bankwin/wcc68",
-          "bank16": "wcc/CC09-bank16/wcc68", "short16": "wcc/CC09-short16/wcc68"}
+          "bank16": "wcc/CC09-bank16/wcc68", "short16": "wcc/CC09-short16/wcc68",
+          "split": "wcc/CC09-split/wcc68s", "splitwin": "wcc/CC09-splitwin/wcc68s"}
 
 
 def make(d):

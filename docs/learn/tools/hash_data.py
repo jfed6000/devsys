@@ -3,10 +3,10 @@
 
 Reads the Level 2 F256 defs (os9.d, scf.d, rbf.d, wildbits.d, the files
 level2/wildbits/defsfile uses) from corpus/nitros9/defs, takes every label in
-the order the files define it, and models las's symbol table: character-sum
+the order the files define it, and models `was`'s symbol table: character-sum
 hash into 64 buckets, an unbalanced binary tree per bucket (was/symtab.c).
 
-This is a model, not a run of las: it includes labels that conditional
+This is a model, not a run of `was`: it includes labels that conditional
 assembly might skip, and compares names exactly as written.
 
 Usage: python3 docs/learn/tools/hash_data.py [--json]

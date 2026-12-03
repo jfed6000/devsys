@@ -1,4 +1,5 @@
 #include "cj.h"
+#include "ir.h"
 
 #ifdef ERROR	/* work around a header bug on some OS9/6809 installs */
 # undef ERROR
@@ -87,6 +88,12 @@ getlin()
 #ifdef SPLIT
                                 p2file(filename);
 #endif
+#ifdef WPASS1
+                                {   /* pass 2 gets it (ir1.c) */
+                                    extern direct int irnewfile;
+                                    irnewfile = 1;
+                                }
+#endif
                                 if(cgets() == NULL)
                                         return EOF;
                                 continue;
@@ -116,6 +123,9 @@ getlin()
                                 x = atoi(line);
                                 if(cgets() == NULL)
                                         return EOF;
+#ifdef WPASS1   /* pass 2 prints it, in order (ir1.c) */
+                                ir_ppmsg(n,temp,lno,x,line);
+#else
                                 if (lno)
                                         eprintf("%s:%d: ",filename,lno);
                                 else
@@ -132,6 +142,7 @@ getlin()
                                                 putchar(' ');
                                         puts("^");
                                 }
+#endif
                                 if (n == FATERR)
 #ifdef  SPLIT
                                         tidy();

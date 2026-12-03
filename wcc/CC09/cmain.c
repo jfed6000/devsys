@@ -6,6 +6,7 @@
 
 #define MAIN
 #include "cj.h"
+#include "ir.h"
 #include <signal.h>
 
 
@@ -60,6 +61,10 @@ char **argv;
 #endif
                             case 's':
                                 sflag = 1; break;
+                            case 'k':       /* K&R: void is an int */
+                                kflag = 1; break;
+                            case 'm':       /* CMOC's convention (D90) */
+                                mflag = 1; break;
 #ifdef  PTREE
                             case 'd':
                                 dflag = 1;
@@ -103,21 +108,26 @@ char **argv;
                 getkeys();
 #endif
 
+#ifdef WPASS1
+        ir_header();
+#endif
         preinit();
         getsym();
         while(sym!=EOF)
                 extdef();          /* go do it!!! */
 
-        epilogue();
+        IR_EPILOGUE();
 
         if(ferror(code))
                 fatal(M_ERROR_WRITING_ASSEMBLY);
         fflush(stdout);
 
+#ifndef WPASS1   /* pass 2 has the count (ir2.c) */
         if (errcount) {
                 fprintf(stderr,"errors: %d\n",errcount);
                 errexit();
         }
+#endif
         symdone();
         exit(0);
 }

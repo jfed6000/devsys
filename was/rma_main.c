@@ -30,7 +30,7 @@ extern direct MACDSCR *NowMac;      /* part9.c */
 extern direct int d00d8, d00da;     /* part9.c */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 main (int argc, char *argv[])
 #else
 main (argc, argv)
@@ -317,9 +317,10 @@ AsmblLin (ZILCH)
         }
     }
 
-    /* lwasm: struct, endstruct and the fields between (lwstruct.c) */
+    /* export and extern; lwasm: struct, endstruct and the fields
+     * between (lwstruct.c) */
 
-    if (LwasmMode && ! MacDefining && ! FalseIf && ! InRept)
+    if ( ! MacDefining && ! FalseIf && ! InRept)
     {
         int r = st_line ();
 
@@ -906,7 +907,7 @@ nstmacdf (ZILCH)
 }
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 e_report (char *report)
 #else
 e_report (report)
@@ -951,7 +952,7 @@ static unsigned DlChunk[DLMAX];
 static int NDl;
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 dl_save (SYMH sym)
 #else
 dl_save (sym)
@@ -1049,7 +1050,7 @@ settle (ZILCH)
 }
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 errexit (char *report)
 #else
 errexit (report)

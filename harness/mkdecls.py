@@ -123,13 +123,14 @@ def main():
         t = funcs[name]
         args = plist[name] if protos else ""
         return f"extern {t}{'' if t.endswith('*') else ' '}{name}({args});"
-    # wcc68 is K&R C, without void: those declarations are Linux's only
+    # void ones are Linux's only (the tools build K&R-style on the 6809):
+    # under "#ifndef _OS9", which wcpp always defines and Linux never does
     for n in funcs:
         if funcs[n] == "void" and n not in cond:
-            cond[n] = "__STDC__"
+            cond[n] = "!_OS9"
     lines += [decl(n) for n in sorted(funcs, key=str.lower) if n not in cond]
     for macro in sorted(set(cond.values())):
-        lines += ["", f"#ifdef {macro}"]
+        lines += ["", f"#ifndef {macro[1:]}" if macro[0] == "!" else f"#ifdef {macro}"]
         lines += [decl(n) for n in sorted(funcs, key=str.lower) if cond.get(n) == macro]
         lines.append(f"#endif /* {macro} */")
     lines += ["", f"#endif /* {guard} */", ""]

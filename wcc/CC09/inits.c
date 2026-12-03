@@ -7,6 +7,7 @@
 */
 
 #include "cj.h"
+#include "ir.h"
 static ilist();
 static defobject();
 static datdef();
@@ -14,6 +15,65 @@ static iskip();
 extern direct int stringlen;
 direct int datstring;
 
+/* C99 (D93): an automatic array or struct may be initialised with values
+ * known only at run time (getopttest's char *argv[] = { arg0, ... }).
+ * While blkdef reads its static copy (autoinit), an element that isn't a
+ * constant puts zeros there and is kept, with its byte offset (ioff
+ * counts every byte the copy gets), in autoelts: a node with the offset
+ * in val, the element's type, the expression as read (left) and the next
+ * (right); block() assigns them after copying the object in */
+int autoinit;
+expnode *autoelts;
+static unsigned ioff;
+
+/* the bytes of a scalar of type t */
+tsize(t)
+{
+    switch (t) {
+        case CHAR:
+        case UCHAR:
+            return 1;
+        case LONG:
+        case ULONG:
+#ifdef  DOFLOATS
+        case FLOAT:
+#endif
+            return 4;
+#ifdef  DOFLOATS
+        case DOUBLE:
+            return 8;
+#endif
+    }
+    return 2;
+}
+
+/* a parsed expression's copy, node for node */
+static expnode *
+tcopy(p)
+register expnode *p;
+{
+    register expnode *q;
+
+    if (!p) return NULL;
+    q = newnode(0,0,0,0,0,0);
+    *q = *p;
+    q->left = tcopy(p->left);
+    q->right = tcopy(p->right);
+    return q;
+}
+
+/* the start of an automatic object's static copy (blkdef) */
+autostart()
+{
+    autoinit = 1;
+    autoelts = NULL;
+    ioff = 0;
+}
+
+
+/* step 34: set when the caller has read the = already (blkdef, an
+ * automatic array or struct initialised from a static copy) */
+int initeq;
 
 initialise(ptr,tsc,type)
 register SYM ptr;
@@ -21,6 +81,7 @@ register SYM ptr;
     register char *p;
     register CELL dimp;
     register int count;
+    int incode = 0;     /* -m: in the code, no vsect (D90) */
 
     switch (tsc) {
         case TYPEDEF:
@@ -32,6 +93,8 @@ register SYM ptr;
             vsect(DDP);     /* dp variable section */
             break;
         default:
+            if (incode = (blklev == 0 && SG_OFFSET(ptr) == INCODE
+                          && tsc == EXTDEF)) break;  /* -m: rodata (D90) */
             vsect(NDP);     /* non-dp variable section */
             break;
     }
@@ -44,13 +107,14 @@ register SYM ptr;
             nlabel(p,0);        /* local to file */
         }
     } else {
-        olbl(SG_OFFSET(ptr));  /* function local */
+        IR_DOLBL(SG_OFFSET(ptr));  /* function local */
         nl();
     }
 
     if (type == (CHAR | ARRAY) || type == (UCHAR | ARRAY)) {
         datstring = 1;
-        getsym();
+        if (initeq) initeq = 0;     /* the caller read the = (step 34) */
+        else getsym();
         if (sym == STRING) {
             dimp = SG_DIMS(ptr);
             if ((count = car(dimp)) == 0) setcar(dimp,stringlen);
@@ -63,14 +127,15 @@ register SYM ptr;
         datstring = POINTSIZE;
     } else {
         datstring = POINTSIZE;
-        getsym();
+        if (initeq) initeq = 0;
+        else getsym();
     }
 
     if (type == STRUCT || isary(type))
         ilist(type,ptr,type == STRUCT ? SG_X(ptr) : SG_DIMS(ptr),0);
     else if (!ilist(type,ptr,SG_DIMS(ptr),1)) iskip();
 out:
-    endsect();
+    if (!incode) endsect();
     datstring = 0;
 }
 
@@ -147,6 +212,7 @@ out:
 
 zero(n)
 {
+    ioff += n;
     ot("rzb ");
     od(n);
     nl();
@@ -157,9 +223,12 @@ register int type;
 {
     register expnode *p, *p2;
     int addon, done, t;
+    expnode *raw = NULL;
     extern direct int datflag;
 
-    if ((p = optim(parsexp(LEV_2))) == NULL) return 0;
+    if ((p = parsexp(LEV_2)) == NULL) return 0;
+    if (autoinit) raw = tcopy(p);
+    p = optim(p);
 
     addon = 0;
     done = 1;
@@ -209,16 +278,14 @@ err:
             case DIRECT:
             case EXTERND:
                 defword();
-                datflag = 1;
-                deref(NODE,p2,addon);
-                datflag = 0;
+                IR_DATAREF(p2,addon);
                 nl();
         }
     else switch (p->op) {
 #ifdef  DOFLOATS
             case FCONST:
                 if (type == FLOAT) D_TOF(p->val.fp, p->val.dp);
-#ifdef __STDC__
+#ifndef _OS9
                 datdef(p->val.dp,type); /* a pointer, not an int (step 33) */
                 break;
 #endif
@@ -231,7 +298,7 @@ err:
                 break;
             case STRING:
                 defword();
-                label(p->val.num);
+                IR_DLABEL(p->val.num);
                 break;
             default:
                 done = 0;
@@ -239,6 +306,20 @@ err:
         }
 finish:
     reltree(p);
+    if (autoinit) {
+        if (done) {
+            ioff += tsize(type);
+            reltree(raw);
+        } else {            /* C99: zeros now, the value at run time */
+            p = newnode(0,0,0,ioff,0,0);
+            p->type = type;
+            p->left = raw;
+            p->right = autoelts;
+            autoelts = p;
+            zero(tsize(type));
+            done = 1;
+        }
+    }
     return done;
 }
 
@@ -264,7 +345,8 @@ register int *p;
         case ULONG:     size = (LONGSIZE/2);    break;
 #ifdef DOFLOATS
         case FLOAT:     size = (FLOATSIZE/2);   flt = 1; break;
-        case DOUBLE:    size = (DOUBLESIZE/2);  flt = 1; break;
+        case DOUBLE:    size = (DOUBLESIZE/2);  flt = 1; break;   /* -m: defcon
+                                                 * writes 2 words (D94) */
 #endif
     }
     defcon(p,size,flt);

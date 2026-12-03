@@ -4,6 +4,7 @@
 #ifndef DECLS_H
 #define DECLS_H
 
+extern int argsfile();
 extern int chgsuff();
 extern char *chkccdev();
 extern int cleanup();
@@ -11,6 +12,7 @@ extern int dummy();
 extern int findsuff();
 extern int logo();
 extern int runit();
+extern int runpipe();
 extern int splcat();
 extern int trap();
 extern int trmcat();

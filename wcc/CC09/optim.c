@@ -10,6 +10,58 @@
 #define swap(type,x,y)  {type t;t = x;x = y;y = t;}
 
 
+
+/* optim()'s work on one node whose children are done: type it, fold it,
+ * and the rewrites after (step 34: also used by strass for the nodes it
+ * builds over operands already optimised) */
+expnode *
+optnode(tree)
+register expnode *tree;
+{
+    register expnode *lhs,*rhs,*tptr;
+    int op;
+
+    tree = chtype(tree);
+    if (tree->op == CALL && (tree->type == STRUCT || tree->type == UNION)) {
+        /* a function returning a struct returns its address (step 34):
+         * the call is *(address), so f().x, s = f() and g(f()) work */
+        tree->type = incref(tree->type);
+        tree = chtype(newnode(STAR,tree,0,0,tree->lno,tree->pnt));
+    }
+
+    if (isleaf(tree)) return tree;
+
+    tree = fold(tree);
+    lhs = tree->left;
+    rhs = tree->right;
+
+    if ((op = tree->op) == QUERY && lhs->op == CONST) {
+        if (lhs->val.num) {
+            tptr = rhs->left;
+            reltree(rhs->right);
+        } else {
+            tptr = rhs->right;
+            reltree(rhs->left);
+        }
+        release(rhs);
+        release(lhs);
+        release(tree);
+        tree = tptr;
+    } else if ((op == STAR && lhs->op == AMPER)
+                        || (op == AMPER && lhs->op == STAR)) {
+        tptr = lhs->left;
+        tptr->type = tree->type;
+        tptr->size = tree->size;
+        tptr->dimptr = tree->dimptr;    /* devsys (step 34): it kept its
+                                         * own, and (*tab[1])(x) lost
+                                         * the prototype */
+        release(tree);
+        release(lhs);
+        tree=tptr;
+    }
+    return tree;
+}
+
 expnode *
 optim(tree)
 register expnode *tree;
@@ -25,38 +77,10 @@ register expnode *tree;
         if (dflag && tcount++==0) prtree(tree,"optim (before):");
 #endif
         tree->left=optim(tree->left);
+        if (tree->op == DOT || tree->op == ARROW) memberof(tree);
         tree->right=optim(tree->right);
 
-        tree = chtype(tree);
-
-        if (isleaf(tree)) goto exit;
-
-        tree = fold(tree);
-        lhs = tree->left;
-        rhs = tree->right;
-
-        if ((op = tree->op) == QUERY && lhs->op == CONST) {
-            if (lhs->val.num) {
-                tptr = rhs->left;
-                reltree(rhs->right);
-            } else {
-                tptr = rhs->right;
-                reltree(rhs->left);
-            }
-            release(rhs);
-            release(lhs);
-            release(tree);
-            tree = tptr;
-        } else if ((op == STAR && lhs->op == AMPER)
-                            || (op == AMPER && lhs->op == STAR)) {
-            tptr = lhs->left;
-            tptr->type = tree->type;
-            tptr->size = tree->size;
-            release(tree);
-            release(lhs);
-            tree=tptr;
-        }
-exit:   ;
+        tree = optnode(tree);
 #ifdef PTREE
         if (dflag && --tcount==0) prtree(tree,"optim (after):");
 #endif
@@ -186,7 +210,15 @@ makezero:           tree->op=CONST;
                 if(lhs->op==CONST) {
 doop:               tree->op=CONST;
                     tree->sux = 0;
+#ifdef _OS9
                     tree->val.num=constop(op,lhs->val.num,rhs ? rhs->val.num : 0);
+#else
+                    /* the 6809's 16-bit int (D91): with Linux's 32 bits,
+                     * 0x1234 * 16 stayed 74560, written as 9024 but not
+                     * the same constant to the register tracking */
+                    tree->val.num=(int) (short) constop(op,lhs->val.num,
+                                                        rhs ? rhs->val.num : 0);
+#endif
                     tree->left=tree->right=NULL;
                     release(lhs);
                     release(rhs);
@@ -278,9 +310,27 @@ expnode *node;
         pnode(node);
     }
 #endif
+    /* C89: a void expression's value can't be used (step 34). It may be
+     * either side of a comma, an arm of ?: (both arms, checked there),
+     * the operand of a cast (to void only, checked there) */
+    switch (node->op) {
+        case COMMA: case COLON: case CAST: case CALL: case QUERY:
+            break;
+        default:
+            novoid(lhs);
+            novoid(rhs);
+    }
+    if (node->op == QUERY) novoid(lhs);
+
     switch (op = node->op) {
         case NAME:
             rp = SYMP(sptr = node->val.sp);
+            if (rp->storage == ENUMC) {     /* an enum's name (step 34) */
+                node->op = CONST;
+                node->val.num = rp->offset;
+                xtype = 0;
+                break;
+            }
             if (rp->storage == TYPEDEF) {
                 terror(node,M_TYPEDEF_NOT_A_VARIABLE);
                 makedummy(node);
@@ -289,11 +339,19 @@ expnode *node;
             t = rp->type;
             dptr = rp->dims;
             if (btype(t) == USTRUCT) {
-                /* an incomplete struct's size field holds its tag */
+                /* an incomplete struct's size field holds its tag; after
+                 * an error with its size (reported) it may hold anything,
+                 * and reading that crashed the Linux wcc68 (devsys,
+                 * step 34) */
                 register SYM p = SG_SIZE(sptr);
-                t = modtype(t,SG_TYPE(p));
-                SP_TYPE(sptr,t);
-                sizeup(sptr,dptr,SG_SIZE(p));
+                if (bank_ok(p) && SG_STORAGE(p) == STRTAG) {
+                    t = modtype(t,SG_TYPE(p));
+                    SP_TYPE(sptr,t);
+                    /* the struct's member list cell after the type's
+                     * own cells (step 34): copied, the list is shared */
+                    dptr = withcell(dptr,SG_DIMS(p));
+                    sizeup(sptr,dptr,SG_SIZE(p));
+                }
             }
             size = SG_SIZE(sptr);
             if (isary(t) || isftn(t)) {
@@ -328,7 +386,7 @@ expnode *node;
         case FCONST:
             t = DOUBLE;
             xtype = 1;
-            size = DOUBLESIZE;
+            size = DSIZE;
             break;
 #endif
         case STRING:
@@ -337,6 +395,7 @@ expnode *node;
             break;
         case CAST:
             chkdecl(lhs);
+            if (node->type != VOID) novoid(lhs);
             if (isftn(t = node->type) || isary(t)) {
                 terror(node,M_CANNOT_CAST);
                 t = incref(t);
@@ -437,7 +496,11 @@ strcommon:
                 release (lhs);
                 t = decref(eptr->type);
             } else if (isftn(t)) t = decref(t);
-            else if (t == UNDECL) {
+            else if (isptr(t) && isftn(decref(t))) {
+                /* fp(x) for (*fp)(x) (step 34, C89): the same tree */
+                node->left = lhs = chtype(newnode(STAR,lhs,0,0,lhs->lno,lhs->pnt));
+                t = decref(lhs->type);
+            } else if (t == UNDECL) {
                 rp = SYMP(sptr = lhs->val.sp);
                 rp->type = INT | FUNCTION;
                 rp->size = INTSIZE;
@@ -452,14 +515,27 @@ strcommon:
                 terror(lhs,M_NOT_A_FUNCTION);
                 t = btype(t);
             }
-            dptr = lhs->dimptr;
+            if (lhs->dimptr && car(lhs->dimptr))
+                protoargs(node,car(lhs->dimptr));
+            dptr = dimwalk(lhs->dimptr);   /* the function level's cell */
             size = lhs->size;
         case ARG:
             chkdecl(lhs);
+            if (op == ARG && !kflag
+                    && (lhs->type == STRUCT || lhs->type == UNION)) {
+                /* a struct argument (C89, step 34): its address, and
+                 * its size in the ARG node, for docall (tranexp.c) to
+                 * copy it onto the stack */
+                node->val.num = lhs->size;
+                node->left = lhs = optnode(newnode(AMPER,lhs,0,0,
+                                                   lhs->lno,lhs->pnt));
+                t = lhs->type;
+                break;
+            }
             chkstrct(lhs);
             switch (lhs->type) {
                 case CHAR: cvt(lhs,INT); break;
-                case UCHAR: cvt(lhs,UNSIGN); break;
+                case UCHAR: cvt(lhs,kflag ? UNSIGN : INT); break;
 #ifdef  DOFLOATS
                 case FLOAT: cvt(lhs,DOUBLE); break;
 #endif
@@ -493,6 +569,8 @@ strcommon:
         case DECAFT:
             needlval(lhs,0);
             size = lhs->size;
+            if (isptr(lhs->type) && decref(lhs->type) == VOID)
+                terror(node,M_VOID_ARITH);              /* C89 */
             node->val.num = (t = lhs->type) & XTYPE ?
                     getsize(decref(t),lhs->size,lhs->dimptr) : 1;
             xtype = lhs->sux;
@@ -573,10 +651,16 @@ dblerr:         terror(node,M_BOTH_MUST_BE_INTEGRAL);
                     if (t != rhs->type || size != rhs->size)
                         ptrmis(node);
                     else {
-                        t = decref(t);
+                        if ((t = decref(t)) == VOID) terror(node,M_VOID_ARITH);
                         size = getsize(t,size,dptr);
                         if (size != 1) {
                             xtype = 2;
+                            /* devsys (step 34): the byte difference is an
+                             * int; its type and size were never set, so
+                             * tranexp read a recycled node's, and a stale
+                             * size 1 halved only B (asrb) */
+                            node->type = INT;
+                            node->size = INTSIZE;
                             eptr = newnode(CONST,0,0,size,0,0);
                             node = newnode(DIV,node,eptr,0,
                                                         node->lno,node->pnt);
@@ -599,6 +683,10 @@ dofix:
             } else t = tymatch(lhs,rhs);
             break;
         case ASSIGN:
+            if (lhs->type == STRUCT || lhs->type == UNION) {
+                release(node);      /* a = b: _strass(&a, &b, size) */
+                return strass(lhs,rhs);
+            }
             needlval(lhs,0);
             chkdecl(rhs);
             tr = chkstrct(rhs);
@@ -636,8 +724,8 @@ do_cht:
                             node->left = lhs->left;
                             release(lhs);
                             lhs = node->left;
-                            if (t == UCHAR) t = UNSIGN;
-                            else t = INT;
+                            if (t == UCHAR && kflag) t = UNSIGN;
+                            else t = INT;   /* C89: as usual() */
                         }
                         if (node->op == op + (PLUS - ASSPLUS)) node->op = op;
                 }
@@ -650,12 +738,23 @@ asserr:
             terror(node,M_TYPE_MISMATCH);
             break;
         case COLON:
+            if (lhs->type == VOID || rhs->type == VOID) {   /* C89 */
+                if (lhs->type != rhs->type) {
+                    terror(node,M_VOID_VALUE);
+                    t = INT;            /* reported once */
+                } else t = VOID;
+                break;
+            }
             if (isptr(t = lhs->type)) {
                 size = lhs->size;
                 xtype = lhs->sux;
                 dptr = lhs->dimptr;
                 if (isptr(rhs->type)) {
-                    if (t != rhs->type || lhs->size != rhs->size)
+                    if (decref(t) == VOID || decref(rhs->type) == VOID) {
+                        t = incref(VOID);   /* C89: void * with any pointer */
+                        size = 0;
+                        dptr = 0;
+                    } else if (t != rhs->type || lhs->size != rhs->size)
                         ptrmis(node);
                     else dptr = 0;
                 } else chknull(rhs);
@@ -707,7 +806,11 @@ register expnode *node;
     chkdecl(node);
     switch (t = node->type) {
         case CHAR:  cvt(node,t = INT); break;
-        case UCHAR: cvt(node,t = UNSIGN); break;
+        /* C89 (step 34, stage 4): an unsigned char becomes an int, which
+         * holds all its values ("value preserving"); K&R (-k) kept it
+         * unsigned ("unsigned preserving"). The bits are the same, the
+         * type decides signed or unsigned compares, divisions, shifts */
+        case UCHAR: cvt(node,t = kflag ? UNSIGN : INT); break;
 #ifdef  DOFLOATS
         case FLOAT: cvt(node,t = DOUBLE); break;
         case DOUBLE:
@@ -792,7 +895,7 @@ fixl:
 fixf:
                         node->val.dp = dblptr;
                         node->op = FCONST;
-                        node->size = DOUBLESIZE;
+                        node->size = DSIZE;
                         break;
                     }
                     op = ITOD;
@@ -804,6 +907,15 @@ fixf:
             switch (t) {
                 case LONG:
                 case ULONG:
+                    /* a constant too (step 34): "long a = 0xFFFF;" (an
+                     * unsigned int in C89, D87) or "= 40000U" was not
+                     * constant enough for a static initialiser */
+                    if (node->op == CONST) {
+                        register long *ptr = (long *)grab(sizeof(long));
+                        *ptr = (long) (unsigned short) node->val.num;
+                        node->val.lp = ptr;
+                        goto fixl;
+                    }
                     op=UTOL;
                     break;
 #ifdef  DOFLOATS
@@ -945,6 +1057,7 @@ register expnode *rhs;
 {
     register expnode *ptr;
 
+    if (decref(t) == VOID) terror(rhs,M_VOID_ARITH);    /* C89 */
     if ((size = getsize(decref(t),size,dptr)) == 1) return rhs;
 
     ptr = newnode(CONST,0,0,size,rhs->lno,rhs->pnt);
@@ -989,6 +1102,155 @@ register expnode *node;
         terror(node,M_UNDECLARED_VARIABLE);
         makedummy(node);
     }
+}
+
+
+/* A call to a function with a prototype (step 34, C89): h is the header
+ * cell (car the parameter types, cdr 1 for "..."). The arguments, on
+ * node->right as ARG nodes in reverse order, are already typed and
+ * promoted as in K&R; each one with a parameter is converted to the
+ * parameter's type promoted the same way (a char is passed as an int, a
+ * float as a double), so f(1) passes a long to a long parameter. */
+protoargs(node,h)
+expnode *node;
+CELL h;
+{
+    register expnode *a, *e;
+    register CELL pl;
+    int nargs, nparms, i, k, pt;
+
+    nargs = nparms = 0;
+    for (a = node->right; a; a = a->right) ++nargs;
+    for (pl = car(h); pl; pl = cdr(pl)) ++nparms;
+    if (nargs < nparms || (nargs > nparms && !cdr(h))) {
+        terror(node,M_ARGUMENT_COUNT);
+        return;
+    }
+    for (a = node->right, k = nargs - 1; a; a = a->right, --k) {
+        if (k >= nparms) continue;
+        for (pl = car(h), i = 0; i < k; ++i) pl = cdr(pl);
+        pl = car(pl);   /* not SG_TYPE(car(pl)): wcpp doesn't expand a
+                         * macro in an argument of the same macro */
+        switch (pt = SG_TYPE(pl)) {
+            case CHAR:  pt = INT; break;
+            case UCHAR: pt = UNSIGN; break;
+#ifdef DOFLOATS
+            case FLOAT: pt = DOUBLE; break;
+#endif
+        }
+        /* as an assignment to the parameter: a pointer and a number
+         * other than an integer don't mix; otherwise converted, a long
+         * to a pointer by its low word, as "p = l" does. A struct
+         * parameter takes a struct argument (its address, a->val.num
+         * its size) of the same type */
+        e = a->left;
+        if (pt == STRUCT || pt == UNION || a->val.num) {
+            if (decref(e->type) != pt || a->val.num != SG_SIZE(pl))
+                terror(e,M_TYPE_MISMATCH);
+            continue;
+        }
+        if ((isptr(pt) && !isptr(e->type) && !isint(e->type))
+                || (isptr(e->type) && !isptr(pt) && !isint(pt)))
+            terror(e,M_TYPE_MISMATCH);
+        else if (pt != e->type) cvt(e,pt);
+    }
+}
+
+
+/* C89 (step 34): an expression of type void has no value to use */
+novoid(node)
+register expnode *node;
+{
+    if (node && node->type == VOID) {
+        terror(node,M_VOID_VALUE);
+        node->type = INT;
+    }
+}
+
+
+/* C89 (step 34): each struct has its own members. The left side of a
+ * . or -> is typed; its dimension list ends in the struct's cell, whose
+ * car is the struct's member list (settype). The member named on the
+ * right is looked up there by name, and the NAME node made that record
+ * (a member of this struct only, or the table's); not found, the
+ * table's stays, as in K&R (any member name on any pointer). */
+memberof(node)
+expnode *node;
+{
+    register expnode *l, *r;
+    register CELL c;
+    SYM m;
+    char name[NAMESIZE+1];
+    int t;
+
+    l = node->left;
+    r = node->right;
+    if (!l || !r || r->op != NAME) return;
+    t = l->type;
+    if (node->op == ARROW) {
+        if (!isptr(t)) return;
+        t = decref(t);
+    }
+    if (t != STRUCT && t != UNION) return;
+    if ((c = l->dimptr) == 0) return;
+    strncpy(name,symname(r->val.sp),NAMESIZE);
+    name[NAMESIZE] = '\0';
+    for (c = car(c); c; c = cdr(c)) {
+        m = car(c);
+        if (strcmp(symname(m),name) == 0) {
+            r->val.sp = m;
+            return;
+        }
+    }
+}
+
+
+/* a copy of the dimension list d with cell e after it (step 34) */
+CELL
+withcell(d,e)
+CELL d, e;
+{
+    if (d == 0) return e;
+    return cons(car(d),withcell(cdr(d),e));
+}
+
+
+/* C89 (step 34): struct assignment. "a = b" becomes the library's
+ * _strass(&a, &b, size) (Microware's own helper, clib/klibc), its nodes
+ * typed here, so pass 2 sees an ordinary call. Its value is void:
+ * _strass doesn't return its destination (so "a = b = c" is an error,
+ * not wrong code). */
+expnode *
+strass(lhs,rhs)
+register expnode *lhs, *rhs;
+{
+    register expnode *a, *c;
+    int lno, savmos, size;
+    char *pnt;
+
+    lno = lhs->lno;
+    pnt = lhs->pnt;
+    size = lhs->size;   /* now: &*p gives p, and the * node is released */
+    if (rhs->type != lhs->type || rhs->size != lhs->size) {
+        terror(rhs,M_TYPE_MISMATCH);
+        reltree(rhs);
+        reltree(lhs);
+        return optnode(newnode(CONST,0,0,0,lno,pnt));
+    }
+    a = optnode(newnode(AMPER,lhs,0,0,lno,pnt));
+    a = optnode(newnode(ARG,a,0,0,lno,pnt));
+    c = optnode(newnode(AMPER,rhs,0,0,lno,pnt));
+    a = optnode(newnode(ARG,c,a,0,lno,pnt));
+    c = optnode(newnode(CONST,0,0,size,lno,pnt));
+    a = optnode(newnode(ARG,c,a,0,lno,pnt));
+    savmos = mosflg;
+    mosflg = 0;
+    c = newnode(NAME,0,0,lookup("_strass"),lno,pnt);
+    mosflg = savmos;
+    c = optnode(c);
+    c = optnode(newnode(CALL,c,a,0,lno,pnt));
+    c->type = VOID;
+    return c;
 }
 
 

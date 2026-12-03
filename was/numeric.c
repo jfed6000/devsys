@@ -8,13 +8,13 @@
 #include "rma.h"
 
 static int do_math (
-#ifdef __STDC__
+#ifndef _OS9
     int
 #endif
 );
 
 static int mathtyp (
-#ifdef __STDC__
+#ifndef _OS9
     int
 #endif
 );
@@ -154,7 +154,7 @@ e_ilxtRf (ZILCH)
  * ************************************************************************ */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 do_math (int precedence)
 #else
 do_math (precedence)
@@ -319,7 +319,7 @@ do_math (precedence)
 }
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 mathtyp (int tst_char)
 #else
 mathtyp (tst_char)
@@ -546,10 +546,10 @@ get_param (ZILCH)
                 return 0;
             }
 
-            if (LwasmMode && (*SrcChar == '\''))
+            if (*SrcChar == '\'')
             {
-                ++SrcChar;      /* lwasm allows a closing quote: 'A' */
-            }
+                ++SrcChar;      /* lwasm allows a closing quote: 'A' (in */
+            }                   /* RMA mode too: CMOC's asm, step 34) */
 
             break;
         default:
@@ -607,7 +607,7 @@ _getnum (ZILCH)
             CTyp = 0x20;
             break;
         default:
-            if (LwasmMode && (_digit == '0') &&
+            if ((_digit == '0') &&    /* RMA mode too: CMOC's asm (D90) */
                 ((SrcChar[1] == 'x') || (SrcChar[1] == 'X')) &&
                 (_chcodes[(int) SrcChar[2]] & 0x20))
             {

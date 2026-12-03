@@ -61,25 +61,25 @@ static direct char *MacArgBuf;        /* D00e8        */
 static char *MovMacArg ();
 
 static void putfield (
-#ifdef __STDC__
+#ifndef _OS9
     char *, int
 #endif
 );
 
 static void clrargptr (
-#ifdef __STDC__
+#ifndef _OS9
     char **
 #endif
 );
 
 static void mac_esc (
-#ifdef __STDC__
+#ifndef _OS9
     int
 #endif
 );
 
 static int gArgParm (
-#ifdef __STDC__
+#ifndef _OS9
     int m_count, int parm2
 #endif
 );
@@ -193,7 +193,7 @@ mcWrtLin (ZILCH)
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 putfield (char *strng, int whitespc)      /* l324c() */
 #else
 putfield (strng, whitespc)
@@ -239,7 +239,7 @@ add_nul (ZILCH)
  * **************************************************************** */
 
 MACDSCR * 
-#ifdef __STDC__
+#ifndef _OS9
 McNamCmp (char *srchname)
 #else
 McNamCmp (srchname)
@@ -272,7 +272,7 @@ McNamCmp (srchname)
  * **************************************************************** */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 pushMac (MACDSCR * newmac)
 #else
 pushMac (newmac)
@@ -403,7 +403,7 @@ getmacline (ZILCH)
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 mac_esc (int mychr)
 #else
 mac_esc (mychr)
@@ -544,7 +544,7 @@ endloop:
  * ************************************************************ */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 clrargptr (char **parm)
 #else
 clrargptr (parm)
@@ -566,7 +566,7 @@ clrargptr (parm)
  * **************************************************************** */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 gArgParm (int desired, int cpyflg)
 #else
 gArgParm (desired, cpyflg)

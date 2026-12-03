@@ -22,6 +22,13 @@ DCPP	:= $(DEVSYS)/wcc/CPP/wcpp
 DCC68	:= $(DEVSYS)/wcc/CC09/wcc68
 DCO68	:= $(DEVSYS)/wcc/COpt/wco68
 LAS	:= $(DEVSYS)/was/build/unix/was
+# Our tools and the wcc library are K&R C, built as before step 34 (D82):
+# wcpp without __STDC__ (so the headers' K&R declarations; not wcpp -k,
+# which also drops __DCC__ and changes macro expansion), wcc68 -k (void
+# is an int)
+KRCPP	:= -U__STDC__
+KR	:= -k
+
 HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS)
 
 # -2: Level 2 patterns, as the tools (devsys is Level 2 only, D4)
@@ -67,7 +74,8 @@ SYS	:= $(call R,syslib,$(sys))
 # below may use them: make takes a pattern rule's prerequisite only if it is
 # in make's directory listing or named in an ordinary rule, and on cygwin the
 # files are was.exe and the like (stat finds "was", the listing doesn't)
-all: $(HOSTTOOLS) $(LIB)/cstart.r $(LIB)/clib.l $(LIB)/clibt.l $(LIB)/sys.l
+all: $(HOSTTOOLS) $(LIB)/cstart.r $(LIB)/clib.l $(LIB)/clibt.l $(LIB)/sys.l \
+     $(LIB)/cmoc_cstart.r $(LIB)/cmoc.l
 
 .PHONY: all clean
 .SECONDARY:
@@ -81,6 +89,16 @@ $(LIB)/sys.l: $(SYS) | $(LIB)
 $(LIB)/cstart.r: $(OBJ)/sys.a/cstart.r | $(LIB)
 	cp $< $@
 
+# wcc's CMOC mode (wcc68 -m, D90), for programs built against
+# nitros9-c-libs: its startup, and what that library uses and doesn't
+# define (CMOC's helpers, _lushr, __tidyup); linked after it
+# (fltio, C, before flt, whose entries it calls: D94)
+CMOCL	:= $(patsubst %,$(OBJ)/cmoc/%.r,tidyup dword divmod fltio flt) $(OBJ)/imath/clushr.r
+$(LIB)/cmoc_cstart.r: $(OBJ)/cmoc/cstart.r | $(LIB)
+	cp $< $@
+$(LIB)/cmoc.l: $(CMOCL) | $(LIB)
+	cat $^ >$@
+
 # The sources say "use /dd/defs/os9defs.a", as on OS-9. On Linux that path
 # may hold some other install, so the copy was reads says "use os9defs.a"
 # and -i= gives defs/ (our os9defs.a: CoCoC's without its unfinished CMOC
@@ -90,14 +108,14 @@ UNDD	:= sed -e 's,^\( *use  *\)/[dD][dD]/[dD][eE][fF][sS]/,\1,'
 
 # lib.c's own headers (dbg.h) come after the installed ones
 $(OBJ)/lib.c/%.r: $(K)/lib.c/%.c $(HOSTTOOLS) | $(OBJ)/lib.c
-	cd $(@D) && $(DCPP) -DASMOPT -I=$(DEFS) -I=$(abspath $(K)/defs) $(abspath $<) >$*.i
-	cd $(@D) && $(DCC68) -s $*.i -o=$*.raw.a
+	cd $(@D) && $(DCPP) $(KRCPP) -DASMOPT -I=$(DEFS) -I=$(abspath $(K)/defs) $(abspath $<) >$*.i
+	cd $(@D) && $(DCC68) $(KR) -s $*.i -o=$*.raw.a
 	cd $(@D) && $(DCO68) $(OPTFLAGS) <$*.raw.a >$*.a
 	cd $(@D) && $(LAS) -o=$*.r $*.a
 
 $(OBJ)/lib.a/%.r: $(K)/lib.a/%.c $(HOSTTOOLS) | $(OBJ)/lib.a
-	cd $(@D) && $(DCPP) -I=$(DEFS) -I=$(abspath $(K)/defs) $(abspath $<) >$*.i
-	cd $(@D) && $(DCC68) -s $*.i -o=$*.raw.a
+	cd $(@D) && $(DCPP) $(KRCPP) -I=$(DEFS) -I=$(abspath $(K)/defs) $(abspath $<) >$*.i
+	cd $(@D) && $(DCC68) $(KR) -s $*.i -o=$*.raw.a
 	cd $(@D) && $(DCO68) $(OPTFLAGS) <$*.raw.a >$*.a
 	cd $(@D) && $(LAS) -o=$*.r $*.a
 
@@ -112,6 +130,17 @@ $(OBJ)/$(1)/%.r: $(K)/$(1)/%.a $(LAS) | $(OBJ)/$(1)
 endef
 $(foreach d,lib.a fmath imath tmath sys.a,$(eval $(call ASM,$(d))))
 
+# CMOC mode's C (D94): wcc68 -m, CMOC's convention
+$(OBJ)/cmoc/%.r: $(SRC)/cmoc/%.c $(HOSTTOOLS) | $(OBJ)/cmoc
+	cd $(@D) && $(DCPP) $(abspath $<) >$*.i
+	cd $(@D) && $(DCC68) -m -s $*.i -o=$*.raw.a
+	cd $(@D) && $(DCO68) $(OPTFLAGS) <$*.raw.a >$*.a
+	cd $(@D) && $(LAS) -o=$*.r $*.a
+
+$(OBJ)/cmoc/%.r: $(SRC)/cmoc/%.a $(LAS) | $(OBJ)/cmoc
+	$(UNDD) <$< >$(OBJ)/cmoc/$*.a
+	cd $(OBJ)/cmoc && $(LAS) -i=$(abspath $(SRC)/defs) -o=$*.r $*.a
+
 # sys.l: NitrOS9's names as constants. The .p files are the .d files
 # through asm2rma.sed (OS-9 sed: "use" files with RMA's syntax)
 $(OBJ)/syslib/%.p: $(SRC)/syslib/%.d $(SRC)/syslib/asm2rma.sed | $(OBJ)/syslib
@@ -124,7 +153,7 @@ $(OBJ)/syslib/%.r: $(SRC)/syslib/%.a $(OBJ)/syslib/%.p $(LAS)
 	$(UNDD) <$< >$(OBJ)/syslib/$*.a
 	cd $(OBJ)/syslib && $(LAS) -i=$(abspath $(SRC)/defs) -o=$*.r $*.a
 
-DIRS	:= $(addprefix $(OBJ)/,lib.c lib.a fmath imath tmath sys.a syslib)
+DIRS	:= $(addprefix $(OBJ)/,lib.c lib.a fmath imath tmath sys.a syslib cmoc)
 $(DIRS) $(LIB):
 	mkdir -p $@
 

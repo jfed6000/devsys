@@ -34,7 +34,7 @@ struct optns cmdopts[] = {
 
 extern FILE *MacFile;
 
-#ifdef __STDC__
+#ifndef _OS9
 static int copy_to (char *);
 #else
 static int copy_to();
@@ -77,7 +77,7 @@ senddata (ZILCH)
 }
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 addbyte (int parm)
 #else
 addbyte (parm)
@@ -173,7 +173,7 @@ _curntorg (ZILCH)
 }
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 savcurorg (int parm)
 #else
 savcurorg (parm)
@@ -193,7 +193,7 @@ savcurorg (parm)
  * ************************************************************ */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 l1780 (int parm)
 #else
 l1780 (parm)
@@ -237,7 +237,7 @@ l1780 (parm)
  * ************************************************************************ */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 _getstring (int isFCS)
 #else
 _getstring (isFCS)
@@ -475,7 +475,7 @@ cnstDef (ZILCH)
  * ************************************************************************ */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 getfc_data (int (*adr) (void), int cnt)
 #else
 getfc_data (adr, cnt)
@@ -612,7 +612,7 @@ do_nam (ZILCH)
         /* copy a string to dest_str */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 copy_to (char *dest_str)
 #else
 copy_to (dest_str)

@@ -5,6 +5,7 @@
 #define DECLS_H
 
 extern char *argcopy();
+extern int asmcopy();
 extern H bank_alloc();
 extern int bank_blocks();
 extern int bank_done();
@@ -56,10 +57,10 @@ extern char *strinst();
 extern H talloc();
 extern int tfreerec();
 
-#ifdef __STDC__
+#ifndef _OS9
 extern void finddupl();
 extern void fix();
 extern void optim();
-#endif /* __STDC__ */
+#endif /* !_OS9 */
 
 #endif /* DECLS_H */

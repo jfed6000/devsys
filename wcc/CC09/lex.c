@@ -15,8 +15,10 @@
  *************************************************/
 
 #include "cj.h"
+#include "ir.h"
 
 static DBLETYPE normaliz();
+static funcname();
 
 #define     isdigit(c)  (chartab[c]==DIGIT)
 
@@ -37,6 +39,8 @@ direct int stringlen;
 extern char *grab();
 
 
+int numuns;     /* the number just read had a u suffix (step 34) */
+
 getsym()
 {
     register SYM ptr;
@@ -50,6 +54,9 @@ getsym()
     LONGTYPE n;
 #endif
     char name[NAMESIZE+1];
+
+    /* a declaration's "const" counts from its first token (D90) */
+    if (sym == SEMICOL || sym == LBRACE || sym == RBRACE) qconst = 0;
 
     blanks();
     if (cc==EOF) {sym=EOF; return; }
@@ -66,9 +73,19 @@ getsym()
     switch(sym) {
         case LETTER:
             getword(name);
+            if (blklev && name[0] == '_' && strcmp(name,"__func__") == 0) {
+                funcname();     /* C99 (step 34) */
+                sym = STRING;
+                break;
+            }
             ptr=lookup(name);
             if((sym=SG_TYPE(ptr))==KEYWORD){
-                if((symval=SG_STORAGE(ptr))==SIZEOF){
+                if((symval=SG_STORAGE(ptr))==QUALK){
+                    if (name[0] == 'c') qconst = 1;  /* -m (D90) */
+                    getsym();   /* const, volatile: nothing to do yet */
+                    return;
+                }
+                if(symval==SIZEOF){
                     sym=SIZEOF;
                     symval = LEV_14;    /* high level unary operator */
                 }
@@ -120,19 +137,25 @@ donum:
             }
             break;
 
-        case PRIME: pstr(); sym=CONST; break;
+        case PRIME: pstr(); sym=CONST; numuns=0; break;
         case QUOTE: qstr(); sym=STRING; break;
         default:
             getch();
             switch(sym) {
-#ifdef  DOFLOATS
                 case DOT:
+#ifdef  DOFLOATS
                     if(isdigit(cc)) {
                         numtype=number(DOUBLE,&n);
                         goto donum;
                     }
-                    break;
 #endif
+                    if (cc == '.') {    /* ... (step 34, C89) */
+                        getch();
+                        if (cc == '.') getch();
+                        else error(M_ELLIPSIS);
+                        sym = ELLIPSIS;
+                    }
+                    break;
                 case AMPER :
                     switch(cc) {
                         case '&':
@@ -319,7 +342,8 @@ static char kwtypes[] = {
     DOUBLE, FLOAT, TYPEDEF, STATIC, SIZEOF, INT, CHAR, SHORT, LONG, INT,
     CHAR, SHORT, LONG, SIGN, UNSIGN, FLOAT, AUTO, EXTERN, DIRECT, REG,
     GOTO, RETURN, IF, WHILE, ELSE, SWITCH, CASE, BREAK, CONTIN, DO,
-    DEFAULT, FOR, STRUCT, UNION, SIGN, UNSIGN
+    DEFAULT, FOR, STRUCT, UNION, SIGN, UNSIGN, VOIDK, QUALK, QUALK, ENUMK,
+    ASMK, NORTSK
 };
 #define KWMOS   9
 
@@ -331,7 +355,8 @@ lexinit()
     p = "double\0float\0typedef\0static\0sizeof\0int\0char\0short\0long\0int\0"
         "char\0short\0long\0signed\0unsigned\0float\0auto\0extern\0direct\0"
         "register\0goto\0return\0if\0while\0else\0switch\0case\0break\0"
-        "continue\0do\0default\0for\0struct\0union\0signed\0unsigned";
+        "continue\0do\0default\0for\0struct\0union\0signed\0unsigned\0"
+        "void\0const\0volatile\0enum\0asm\0__norts__";
     for (i = 0; i < sizeof kwtypes; ++i) {
         mosflg = (i >= KWMOS && i < KWMOS + 7);
         install(p,kwtypes[i]);
@@ -353,7 +378,7 @@ char *name;
     }
     *p = '\0';
 
-    if (!str[1]) {  /* name is 1 char */
+    if (!str[1] && !mflag) {    /* name is 1 char (-m: '_' added anyway) */
         *name++ = UNIQUE;   /* prepend __ if it could be a register name */
         *name++ = UNIQUE;
     }
@@ -366,7 +391,9 @@ char *name;
 an(c)
 int c;
 {
-    return (chartab[c]==LETTER || chartab[c]==DIGIT);
+    /* '$' inside a name (F$Link: OS-9's headers, gcc); a name still
+     * starts with a letter or '_' (chartab), so $ alone is no name */
+    return (chartab[c]==LETTER || chartab[c]==DIGIT || c=='$');
 }
 
 install(word,typ)
@@ -414,16 +441,34 @@ int size;
 }
 
 
+/* step 34, C89: a number's suffix, u or U and l or L in either order
+ * (once each). Returns 1 for l; numuns is 1 for u, and primary() makes
+ * the constant unsigned. An unsigned decimal up to 65535 is an int. */
+
+static
+suffix()
+{
+    int l = 0;
+
+    for (;;) {
+        if ((cc == 'u' || cc == 'U') && !numuns) numuns = 1;
+        else if ((cc == 'l' || cc == 'L') && !l) l = 1;
+        else return l;
+        getch();
+    }
+}
+
 #ifdef  DOFLOATS
 number(type,np)
 register numptrs np;
 {
     long i;
     DBLETYPE n, scale(), normaliz();
-    int exp, esign, digcount = 0;
+    int exp, esign, digcount = 0, big;
     register char *cp;
 
     i = 0;
+    numuns = 0;
 #ifdef FP6809
     *(int64_t *) &n = 0;
 #else
@@ -452,17 +497,19 @@ register numptrs np;
                 getch();
             }
 
-        if (cc == 'L' || cc == 'l') {   /* explicit long */
-            getch();
-            goto retlong;
-        }
+        /* C89 (step 34): a hex or octal constant is the first of int,
+         * unsigned int, long, unsigned long that holds it, so 0xFFFF is
+         * 65535 and 0x80000000 positive; K&R (-k): 0xFFFF is the int -1 */
+        if (suffix()) goto retlong;     /* explicit long */
 
         if ((i & 0xFFFF0000) == 0) {    /* number is <= 16 bits */
+            if (!kflag && (i & 0x8000L)) numuns = 1;
             *np.ip = i;
             return INT;
         }
 
 retlong:
+        if (!kflag && (i & 0x80000000L)) numuns = 1;
         *np.lp = i;
         return LONG;
     }
@@ -519,28 +566,36 @@ fraction:
             esign=1;
         } else esign=0;
         *np.dp = scale(n,digcount,esign);
+        if (cc=='f' || cc=='F' || cc=='l' || cc=='L') getch();  /* C89: a
+                                         * float or long double: a double */
         return DOUBLE;
     }
 
+    /* C89 (step 34): a decimal constant is the first of int, long,
+     * unsigned long that holds it: 2147483648 to 4294967295 are unsigned
+     * longs, bigger ones an overflow. K&R (-k): a long with those bits,
+     * as the 6809's wcc68 always took them (Linux's said overflow) */
 #ifdef _LIL_END
-    if (*(int64_t *)&n > __INT32_MAX__) return 0;
+    if (*(int64_t *)&n > 0xFFFFFFFFLL) return 0;
+    big = (*(int64_t *)&n > __INT32_MAX__) && !kflag;
     *np.lp = *((long*)&n);
-    if (cc=='l' || cc=='L') {       /* explicitly long */
-        getch();
+    if (suffix() | big) {           /* explicitly long, or too big */
+        numuns |= big;
 longint:
 # ifdef DEBUG
         fprintf(stderr,"number: n=%08lX\n",*((long*)&n));
 # endif
         return LONG;
-    } else if (*np.lp > __INT16_MAX__) {    /* implicitly long */
+    } else if (*np.lp > (numuns ? 0xFFFF : __INT16_MAX__)) {   /* implicitly long */
         goto longint;
     } else {    /*  int  */
         return INT;
     }
 #else /* big endian */
     if (*((long*)&n)) return 0;     /*  overflow  */
-    if (cc=='l' || cc=='L') {   /* explicitly long */
-        getch();
+    big = *((long*)&n+1) < 0 && !kflag;     /* 2^31 and up */
+    if (suffix() | big) {       /* explicitly long, or too big */
+        numuns |= big;
 longint:
 # ifdef DEBUG
 #  ifdef MWOS
@@ -550,7 +605,7 @@ longint:
 # endif	/* DEBUG */
         *np.lp = *((long*)&n+1);
         return LONG;
-    } else if (*((short*)&n+2) || *((short*)&n+3) < 0) {
+    } else if (*((short*)&n+2) || (!numuns && *((short*)&n+3) < 0)) {
         /* devsys: and 32768..65535, as on Linux (K&R: a decimal constant
          * too big for an int is long; 65535 was the int -1) */
         goto longint;   /* too big for int */
@@ -650,7 +705,9 @@ pstr()
 static direct FILE *sfile;
 extern direct int datstring;
 
-qstr()
+/* a string constant's start: its file and label (qstr, funcname) */
+static
+qbegin()
 {
         switch(datstring) {
                 case 0:
@@ -675,14 +732,48 @@ qstr()
                 putc('l',sfile);
                 putw(symval = getlabel(),sfile);
 #else
-                fprintf(sfile,"%c%d",UNIQUE,symval = getlabel());
+                IR_STRLAB(sfile);
 #endif
         }
-        getch();
-
 #ifdef  SPLIT
         putc('s',sfile);
 #endif
+}
+
+/* its end */
+static
+qend()
+{
+#ifdef  SPLIT
+        putc('\0',sfile);
+        ++stringlen;
+#else
+        oc('\0');
+        putc('\n',sfile);
+        scount = 0;
+#endif
+}
+
+/* C99's __func__ (step 34, nitros9-c-libs' tests): in a function, a
+ * string constant holding its name */
+static
+funcname()
+{
+        extern SYM curfunc;
+        register char *p = symname(curfunc);
+
+        if (p[0] == UNIQUE && p[1] == UNIQUE && p[2] && !p[3])
+                p += 2;         /* a 1-character name (getword) */
+        qbegin();
+        while (*p) oc(*p++);
+        qend();
+}
+
+qstr()
+{
+        qbegin();
+        getch();
+
 fillstr:
         while(cc!='"') {
                 if ((lptr-line)==0) {
@@ -707,14 +798,7 @@ fillstr:
                 goto fillstr;
         }
 
-#ifdef  SPLIT
-        putc('\0',sfile);
-        ++stringlen;
-#else
-        oc('\0');
-        putc('\n',sfile);
-        scount = 0;
-#endif
+        qend();
 }
 
 
@@ -769,6 +853,7 @@ dobslash()
         getch();
 
         switch(c) {
+                case 'a': return 7;     /* BEL (C89) */
                 case 'n': return NEWLINE;
                 case 'l': return LINEFEED;
                 case 't': return TAB_CHAR;

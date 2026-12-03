@@ -1,6 +1,6 @@
 # native/GNUmakefile - cross-build the devsys tools for the 6809 (phase 7)
 #
-# Builds was, wlink and DCC (wcc, wcpp, wcc68, wco68) as OS-9 Level 2
+# Builds was, wlink and DCC (wcc, wcpp, wcc68p1/p2, wco68) as OS-9 Level 2
 # modules, compiled on Linux by devsys's own DCC and linked by its own wlink
 # against devsys's C library (clib/, step 18). The result is what goes onto the F256:
 #
@@ -21,6 +21,13 @@ DCC68	:= $(DEVSYS)/wcc/CC09/wcc68
 DCO68	:= $(DEVSYS)/wcc/COpt/wco68
 LAS	:= $(DEVSYS)/was/build/unix/was
 LLINK	:= $(DEVSYS)/wlink/wlink
+# Our tools and the wcc library are K&R C, built as before step 34 (D82):
+# wcpp without __STDC__ (so the headers' K&R declarations; not wcpp -k,
+# which also drops __DCC__ and changes macro expansion), wcc68 -k (void
+# is an int)
+KRCPP	:= -U__STDC__
+KR	:= -k
+
 HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS) $(LLINK)
 
 # -2: the optimizer's Level 2 patterns (D4). Level 2 data starts at
@@ -48,8 +55,10 @@ was_MEM		:= 8
 # No stack checks (-s) in these: they don't recurse, and every call into
 # them comes from a checked function. The symbol accessors are was's
 # hottest calls, and the 6-byte check per function is room was needs: the
-# module must stay at most 48,384 bytes (6 blocks ending by $FD00, D37)
-was_NOCHECK	:= symtab bank defsimg module preload findcmd
+# module must stay at most 48,384 bytes (6 blocks ending by $FD00, D37).
+# labels, sizing and macros joined for lwasm's export/extern (D76): none
+# asks more than 32 bytes beyond the check's 64-byte margin
+was_NOCHECK	:= symtab bank defsimg module preload findcmd labels sizing macros
 
 wlink_DIR	:= $(DEVSYS)/wlink
 wlink_OBJS	:= rlink_main globals rl_02 rl_03 misc rl_05 util lwsel bigbuf
@@ -61,15 +70,23 @@ wcpp_OBJS	:= main misc scan dues eval history lex macros parse
 wcpp_DEFS	:= -DDCC
 wcpp_MEM	:= 135
 
-wcc68_DIR	:= $(DEVSYS)/wcc/CC09
-wcc68_OBJS	:= cmain misc build optim stats longs floats inits get codgen \
-		   local lex tranexp regscont declare bool scale symdb bank
-# wcc68 must stay at most 48,384 bytes (6 blocks ending by $FD00, D25):
-# no -DPROF (no "wcc -p" natively), -s (no stack checks, as natively).
-# It starts small (F$Fork won't fill all 8 slots) and grows with sbrk.
-wcc68_DEFS	:= -DREGCONTS
-wcc68_MEM	:= 10
-wcc68_CC	:= -s
+# wcc68 as two passes (step 34, D74): pass 1 reads the C and writes the
+# intermediate file, pass 2 writes the assembly; the one-pass wcc68 (48,076
+# bytes, 308 under its limit, D25) is now Linux's only. Its flags: no
+# -DPROF (no "wcc -p" natively), -s (no stack checks, as natively); each
+# pass starts small (F$Fork won't fill all 8 slots) and grows with sbrk
+wcc68p1_DIR	:= $(DEVSYS)/wcc/CC09
+wcc68p1_OBJS	:= cmain misc build optim stats inits get local lex declare \
+		   scale symdb bank ir1
+wcc68p1_DEFS	:= -DREGCONTS -DWPASS1
+wcc68p1_MEM	:= 10
+wcc68p1_CC	:= -s
+wcc68p2_DIR	:= $(DEVSYS)/wcc/CC09
+wcc68p2_OBJS	:= ir2 misc longs floats codgen local tranexp regscont bool \
+		   symdb bank
+wcc68p2_DEFS	:= -DREGCONTS -DWPASS2
+wcc68p2_MEM	:= 10
+wcc68p2_CC	:= -s
 
 wco68_DIR	:= $(DEVSYS)/wcc/COpt
 wco68_OBJS	:= main parse labels inst optim match misc ctype bank
@@ -89,11 +106,11 @@ make_OBJS	:= check input macro main make reader rules files
 make_DEFS	:=
 make_CC		:= -s
 
-TOOLS	:= was wlink wcpp wcc68 wco68 wcc make
+TOOLS	:= was wlink wcpp wcc68p1 wcc68p2 wco68 wcc make
 # The tools that map RAM blocks into windows (F$MapBlk): topslot.py
 # reports their room and whether slot 7 is free (D69). TOPSLOT= skips
 # it, for a build with no Python (make check, step 33)
-MAPPERS	:= was wlink wcc68 wco68
+MAPPERS	:= was wlink wcc68p1 wcc68p2 wco68
 TOPSLOT	?= python3 $(DEVSYS)/harness/topslot.py
 
 all: $(TOOLS)
@@ -105,8 +122,8 @@ define TOOL
 $(1): $(BIN)/$(1)
 
 $(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) | $(OBJ)/$(1)
-	cd $(OBJ)/$(1) && $(DCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(DEVSYS)/clib/include $$< >$$*.i
-	cd $(OBJ)/$(1) && $(DCC68) $$($(1)_CC) $$(if $$(filter $$*,$$($(1)_NOCHECK)),-s) $$*.i -o=$$*.raw.a
+	cd $(OBJ)/$(1) && $(DCPP) $(KRCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(DEVSYS)/clib/include $$< >$$*.i
+	cd $(OBJ)/$(1) && $(DCC68) $(KR) $$($(1)_CC) $$(if $$(filter $$*,$$($(1)_NOCHECK)),-s) $$*.i -o=$$*.raw.a
 	cd $(OBJ)/$(1) && $(DCO68) $(OPTFLAGS) <$$*.raw.a >$$*.a
 	cd $(OBJ)/$(1) && $(LAS) -l -s -o=$$*.r $$*.a >$$*.lst || { grep -B1 -A1 '\*\*\*' $$*.lst; exit 1; }
 

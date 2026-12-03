@@ -8,3 +8,5 @@ Opts  : -o=<path>   output module (a bare name goes to /dd/cmds)
         -m          linkage map      -s      symbol table
         --lwlink, --mw  force lwlink's or Microware's module layout
                     (normally chosen from the objects)
+        --args=<file>  more arguments from a file (for lines
+                    longer than the shell's)

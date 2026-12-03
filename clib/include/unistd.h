@@ -3,6 +3,7 @@
 
 #include <ansi.h>
 #include <sys/types.h>
+#include <stdint.h>	/* intptr_t, for brk and sbrk (devsys, step 34) */
 /*
  * UNIX-type system calls and functions implemented
  */

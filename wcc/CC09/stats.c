@@ -8,6 +8,7 @@
 */
 
 #include "cj.h"
+#include "ir.h"
 
 /*******************************
  *                             *
@@ -45,12 +46,13 @@ extern  expnode *dregcont,      /* D register content */
 #endif
 
 static  expnode *emit(), *getptest(), *gettest(), *sidexp();
+static  doasm(), asmline(), kwis();
 
 static  SYM checklabel();
 
 statement()
 {
-   if (sym!=SEMICOL) lastst=0;
+   if (sym!=SEMICOL) IR_LASTST(0);
 
 contin:
 
@@ -69,6 +71,7 @@ contin:
                 case FOR:       dofor();        return;
                 case DO:        dodo();         break;
                 case GOTO:      dogoto();       break;
+                case ASMK:      doasm();        return;
                 case ELSE:
                     error(M_NO_IF_FOR_ELSE);
                     getsym();
@@ -113,21 +116,23 @@ doif()
     labstruc tl,fl;
     register int et;
 
+    IR_LABNEW(tl);
+    IR_LABNEW(fl);
     getsym();
     ptr = getptest();
 
-    tl.labnum = fl.labnum = 0;
+    IR_SETNUM2(tl,fl,0);
 #ifdef REGCONTS
-    tl.labdreg = tl.labxreg = fl.labdreg = fl.labxreg = NULL;
+    IR_LABNOREGS2(tl,fl);
 #endif
 
     if (et = (sym == SEMICOL)) {
         getsym();
-        dotest(ptr,&tl,&fl,FALSE);
-        uselabel(&fl);
+        IR_TEST(ptr,tl,fl,FALSE);
+        IR_USELABEL(fl);
     } else {
-        dotest(ptr,&tl,&fl,TRUE) ;
-        uselabel(&tl);
+        IR_TEST(ptr,tl,fl,TRUE) ;
+        IR_USELABEL(tl);
         statement();
     }
     if (sym==KEYWORD && symval==ELSE) {
@@ -135,19 +140,17 @@ doif()
         if (sym != SEMICOL) {
             if (et == 0) {
                 et = 1;
-                gen(JMP,tl.labnum = getlabel(),0);
+                IR_JMP(IR_SETNUM(tl,IR_NEWLAB()));
 #ifdef REGCONTS
-                tl.labdreg = dregcont;
-                tl.labxreg = xregcont;
-                dregcont = treecopy(fl.labdreg);
-                xregcont = treecopy(fl.labxreg);
+                IR_REGSTOLAB(tl);
+                IR_REGSFROMLAB(fl);
 #endif
-                uselabel(&fl);
+                IR_USELABEL(fl);
             }
             statement();
         }
     }
-    uselabel(et ? &tl : &fl);
+    IR_USELABP(et ? LABREF(tl) : LABREF(fl));
 }
 
 
@@ -157,38 +160,39 @@ dowhile()
     labstruc brk,cnt,*savbreak,*savcont;
     register int tlab;
 
+    IR_LABNEW(brk);
+    IR_LABNEW(cnt);
     savbreak = breakptr;
     savcont = contptr;
-    breakptr = &brk;
-    contptr = &cnt;
+    breakptr = LABREF(brk);
+    contptr = LABREF(cnt);
 
     getsym();
 
-    brk.labnum =  0;
+    IR_SETNUM(brk, 0);
 #ifdef REGCONTS
-    brk.labdreg = brk.labxreg = NULL;
+    IR_LABNOREGS(brk);
 #endif
-    cnt.labnum = getlabel();
+    IR_SETNUM(cnt,IR_NEWLAB());
 #ifdef REGCONTS
-    cnt.labdreg = dregcont;
-    cnt.labxreg = xregcont;
-    dregcont = xregcont = NULL;
+    IR_REGSTOLAB(cnt);
+    IR_REGSNONE();
 #endif
-    brk.labsp = cnt.labsp = sp;
+    IR_LABSP2(brk,cnt);
 
     ptr = getptest();
     if (sym == SEMICOL)
         tlab = cnt.labnum;
     else {
-        gen(JMP,cnt.labnum,0);
-        label(tlab = getlabel());
+        IR_JMP(cnt.labnum);
+        IR_LABEL(tlab = IR_NEWLAB());
         statement();
     }
 
-    uselabel(&cnt);
-    cnt.labnum = tlab;
-    dotest(ptr,&cnt,&brk,FALSE);
-    uselabel(&brk);
+    IR_USELABEL(cnt);
+    IR_SETNUM(cnt,tlab);
+    IR_TEST(ptr,cnt,brk,FALSE);
+    IR_USELABEL(brk);
 
     breakptr = savbreak;
     contptr = savcont;
@@ -202,6 +206,7 @@ doswitch()
     casnode *savcase,*savlast,*cptr,*temp;
     int savdef,tests;
 
+    IR_LABNEW(brk);
     getsym();
     ++swflag;
 
@@ -211,17 +216,18 @@ doswitch()
     caseptr = NULL;
 
     savbreak = breakptr;
-    breakptr = &brk;
+    breakptr = LABREF(brk);
 
-    brk.labnum = deflabel = 0;
+    IR_SETNUM(brk,deflabel = 0);
 #ifdef REGCONTS
-    brk.labdreg = brk.labxreg = NULL;
+    IR_LABNOREGS(brk);
 #endif
-    brk.labsp = sp;
+    IR_LABSP(brk);
 
     need(LPAREN);
     if (ptr = optim(parsexp(LEV_0))) {
            chkdecl(ptr);
+           novoid(ptr);
            switch(ptr->type) {
                case CHAR:
                case UCHAR:
@@ -232,38 +238,37 @@ doswitch()
                default: integerr(ptr);
                         makedummy(ptr);
            }
-           ldxexp(ptr);
+           IR_SWITCHVAL(ptr);
            reltree(ptr);
     }
     else experr();
     need(RPAREN);
 
-    gen(JMP,tests=getlabel(),0);
+    IR_JMP(tests=IR_NEWLAB());
     statement();
 
-    if (lastst == 0) gen(JMP,setlabel(&brk),0);
+    IR_JMPLABIF0(brk);
 
-    label(tests);
+    IR_LABEL(tests);
     cptr = caseptr;
     while (cptr) {
         temp = cptr->clink;
-        gen(JMPEQ,cptr->clab,cptr->cval);
+        IR_JMPEQ(cptr->clab,cptr->cval);
         cptr->clink = freecase;
         freecase = cptr;
         cptr = temp;
     }
 
 #ifdef REGCONTS
-    clrconts();
+    IR_CLRCONTS();
 #endif
     if (deflabel) {
-        gen(JMP,deflabel,0);
+        IR_JMP(deflabel);
 #ifdef REGCONTS
-        dregcont = treecopy(brk.labdreg);
-        xregcont = treecopy(brk.labxreg);
+        IR_REGSFROMLAB(brk);
 #endif
     }
-    uselabel(&brk);
+    IR_USELABEL(brk);
 
     --swflag;
     caseptr = savcase;
@@ -283,7 +288,7 @@ docase()
     val=constexp(0);
     need(COLON);
 #ifdef REGCONTS
-    clrconts();     /* clear register contents */
+    IR_CLRCONTS();     /* clear register contents */
 #endif
 
     if (swflag) {
@@ -297,7 +302,7 @@ docase()
         ptr->clink = NULL;
 
         ptr->cval = val;
-        label(ptr->clab = getlabel());
+        IR_LABEL(ptr->clab = IR_NEWLAB());
     } else swcherr();
 }
 
@@ -307,10 +312,10 @@ dodefault()
     getsym();
     if (swflag == 0) swcherr();
     if (deflabel) error(M_MULTIPLE_DEFAULTS);
-    else label(deflabel = getlabel());
+    else IR_LABEL(deflabel = IR_NEWLAB());
     need(COLON);
 #ifdef REGCONTS
-    clrconts();     /* clear register contents */
+    IR_CLRCONTS();     /* clear register contents */
 #endif
 }
 
@@ -326,27 +331,29 @@ dodo()
     labstruc brk,cnt,*savbreak,*savcont;
     int looptop;
 
+    IR_LABNEW(brk);
+    IR_LABNEW(cnt);
     savbreak = breakptr;
     savcont = contptr;
-    breakptr = &brk;
-    contptr = &cnt;
+    breakptr = LABREF(brk);
+    contptr = LABREF(cnt);
 
-    brk.labsp = cnt.labsp = sp;
-    brk.labnum = cnt.labnum = 0;
+    IR_LABSP2(brk,cnt);
+    IR_SETNUM2(brk,cnt,0);
 #ifdef REGCONTS
-    brk.labdreg = brk.labxreg = cnt.labdreg = cnt.labxreg = NULL;
-    clrconts();         /* clear register contents */
+    IR_LABNOREGS2(brk,cnt);
+    IR_CLRCONTS();         /* clear register contents */
 #endif
     getsym();
-    label(looptop=getlabel());
+    IR_LABEL(looptop=IR_NEWLAB());
     statement();
 
     if (sym != KEYWORD || symval != WHILE) error(M_WHILE_EXPECTED);
     getsym();
-    uselabel(&cnt);
-    cnt.labnum = looptop;
-    dotest(getptest(),&cnt,&brk,FALSE);
-    uselabel(&brk);
+    IR_USELABEL(cnt);
+    IR_SETNUM(cnt,looptop);
+    IR_TEST(getptest(),cnt,brk,FALSE);
+    IR_USELABEL(brk);
 
     breakptr = savbreak;
     contptr = savcont;
@@ -359,18 +366,20 @@ dofor()
     int slab;
     register expnode *tptr = 0, *uptr = 0;
 
+    IR_LABNEW(brk);
+    IR_LABNEW(cnt);
+    IR_LABNEW(tst);
     savbreak = breakptr;
     savcont = contptr;
-    breakptr = &brk;
-    contptr = &cnt;
+    breakptr = LABREF(brk);
+    contptr = LABREF(cnt);
 
-    brk.labsp = cnt.labsp = sp;
-    brk.labnum = cnt.labnum = tst.labnum = 0;
+    IR_LABSP2(brk,cnt);
+    IR_SETNUM3(brk,cnt,tst,0);
 #ifdef REGCONTS
-    brk.labdreg = brk.labxreg = cnt.labdreg =
-                cnt.labxreg = tst.labdreg = tst.labxreg = NULL;
+    IR_LABNOREGS3(brk,cnt,tst);
 #endif
-    slab = getlabel();
+    slab = IR_NEWLAB();
 
     getsym();
     need(LPAREN);
@@ -383,7 +392,7 @@ dofor()
     if (sym!=SEMICOL) {
         /* there IS a test */
         tptr = gettest();
-        gen(JMP,setlabel(&tst),0);
+        IR_JMPLAB(tst);
     }
     need(SEMICOL);
 
@@ -393,27 +402,66 @@ dofor()
 
     /* statement */
 #ifdef REGCONTS
-    clrconts();         /* clear register contents */
+    IR_CLRCONTS();         /* clear register contents */
 #endif
-    label(slab);
+    IR_LABEL(slab);
     statement();
 
-    uselabel(&cnt);
+    IR_USELABEL(cnt);
 
     /* update code */
     if (uptr) emit(uptr);
 
     /* testcode */
     if (tptr) {
-        uselabel(&tst);
-        cnt.labnum = slab;
-        dotest(tptr,&cnt,&brk,FALSE);
-    } else gen(JMP,slab,0);
+        IR_USELABEL(tst);
+        IR_SETNUM(cnt,slab);
+        IR_TEST(tptr,cnt,brk,FALSE);
+    } else IR_JMP(slab);
 
-    uselabel(&brk);
+    IR_USELABEL(brk);
 
     breakptr = savbreak;
     contptr = savcont;
+}
+
+
+/* C89 (step 34): a function returning a struct copies the value into a
+ * static buffer of its own (made at its first return, emitted as a
+ * static local) and returns the buffer's address in D; the caller reads
+ * it at once (optnode makes the call *(address)). As PCC did: the value
+ * must be copied before the function is called again. */
+extern SYM curfunc, retbuf, rethid;
+
+static expnode *
+structret(e)
+expnode *e;
+{
+    register symrec *p;
+    register expnode *b;
+    int size, lno;
+    char *pnt;
+    CELL d;
+
+    lno = e->lno;
+    pnt = e->pnt;
+    size = SG_SIZE(curfunc);
+    if (!retbuf) {
+        d = SG_DIMS(curfunc);
+        retbuf = symanon();
+        p = SYMP(retbuf);
+        p->type = ftype;
+        p->size = size;
+        p->dims = dimwalk(d);       /* past the function's cell */
+        p->storage = STATIC;
+        p->blklev = 1;
+        SP_OFFSET(retbuf,IR_NEWLAB());
+        locstat(SG_OFFSET(retbuf),size,0);
+    }
+    b = optnode(newnode(NAME,0,0,retbuf,lno,pnt));
+    reltree(IR_EXPR(strass(b,e)));  /* _strass(&buf, &value, size) */
+    b = optnode(newnode(NAME,0,0,retbuf,lno,pnt));
+    return optnode(newnode(AMPER,b,0,0,lno,pnt));
 }
 
 
@@ -426,8 +474,23 @@ doreturn()
         if (ptr=parsexp(LEV_0)) {
             ptr=optim(ptr);
             chkdecl(ptr);
-            chkstrct(ptr);
-            cvt(ptr,isptr(ftype) ? INT : ftype);
+            if (ftype == STRUCT || ftype == UNION) ptr = structret(ptr);
+            else {
+                chkstrct(ptr);
+                if (ftype == VOID) error(M_VOID_RETURN);    /* C89 */
+                else novoid(ptr);
+                cvt(ptr,isptr(ftype) ? INT : ftype);
+                if (rethid) {   /* -m: *hidden = e (D90) */
+                    register expnode *b;
+
+                    b = optnode(newnode(NAME,0,0,rethid,ptr->lno,ptr->pnt));
+                    b = optnode(newnode(STAR,b,0,0,ptr->lno,ptr->pnt));
+                    ptr = optnode(newnode(ASSIGN,b,ptr,0,ptr->lno,ptr->pnt));
+                }
+            }
+#ifdef  WPASS1
+            ir_tree(OP_RETVAL,ptr);
+#else
 #ifdef  SPLIT
             pass2(RETURN,ptr,ftype);
 #else
@@ -464,40 +527,42 @@ common:
                     lddexp(ptr);
             }
 #endif
+#endif
             reltree(ptr);
         }
     }
 
-    xmodstk(0,ftype);       /* devsys: see xmodstk (codgen.c) */
-    gen(RETURN,0,0);
-    lastst=RETURN;
+    IR_RETEND();       /* devsys: see xmodstk (codgen.c) */
+    IR_LASTST(RETURN);
 }
 
 
 dobreak()
 {
-    if (breakptr) modnjmp(breakptr);
+    if (breakptr) IR_MODNJMP(breakptr);
     else error(M_BREAK_ERROR);
     getsym();
-    lastst=BREAK;
+    IR_LASTST(BREAK);
 }
 
 
 docont()
 {
-    if (contptr) modnjmp(contptr);
+    if (contptr) IR_MODNJMP(contptr);
     else error(M_CONTINUE_ERROR);
     getsym();
-    lastst=CONTIN;
+    IR_LASTST(CONTIN);
 }
 
 
+#ifndef WPASS1	/* pass 1 asks pass 2 (ir.h) */
 modnjmp(labptr)
 register labstruc *labptr;
 {
     modstk(labptr->labsp);
     gen(JMP,setlabel(labptr),0);
 }
+#endif
 
 
 dogoto()
@@ -509,12 +574,12 @@ dogoto()
     if (sym != NAME) error(M_LABEL_REQUIRED);
     else {
         if (ptr = checklabel()) {
-            gen(GOTO,SG_OFFSET(ptr),0);
+            IR_GOTO(SG_OFFSET(ptr));
             SYMP(ptr)->x |= GONETO;
         }
         getsym();
     }
-    lastst=GOTO;
+    IR_LASTST(GOTO);
 }
 
 
@@ -527,12 +592,12 @@ dolabel()
         if ((p = SYMP(ptr))->storage == STATIC) multidef();
         else {
             p->storage = STATIC;
-            gen(LABEL,p->offset,0);
+            IR_GLABEL(p->offset);
             SYMP(ptr)->x |= DEFINED;
         }
     }
 #ifdef REGCONTS
-    clrconts();         /* clear register contents */
+    IR_CLRCONTS();         /* clear register contents */
 #endif
     getsym();
     getsym();
@@ -557,7 +622,7 @@ checklabel()
         }
         pushdown(ptr);
     }
-    lab = getlabel();
+    lab = IR_NEWLAB();
     p = SYMP(ptr);
     p->type = LABEL;
     p->storage = AUTO;
@@ -593,7 +658,7 @@ register expnode *ptr;
             ptr->op = DECBEF;
             break;
     }
-    ptr = tranexp(ptr);
+    ptr = IR_EXPR(ptr);
     reltree(ptr);
     return ptr;
 }
@@ -616,12 +681,15 @@ gettest()
 {
     register expnode *ptr;
 
-    if (ptr = optim(parsexp(LEV_0))) chkdecl(ptr);
-    else error(M_CONDITION_NEEDED);
+    if (ptr = optim(parsexp(LEV_0))) {
+        chkdecl(ptr);
+        novoid(ptr);
+    } else error(M_CONDITION_NEEDED);
     return ptr;
 }
 
 
+#ifndef WPASS1	/* pass 1 asks pass 2 (ir.h) */
 dotest(ptr,tl,fl,nj)
 register expnode *ptr;
 labstruc *tl,*fl;
@@ -630,4 +698,82 @@ labstruc *tl,*fl;
         tranbool(ptr,tl,fl,nj);
         reltree(ptr);
     }
+}
+#endif
+
+
+/* CMOC's "asm { text }" (step 34, nitros9-c-libs): the text between the
+ * braces goes to the output line by line as it is, as #asm's does (after
+ * wcpp, so macros in it are expanded), between two comment lines that
+ * tell wco68 to leave it alone; braces inside it nest. The lexer
+ * stands just past "asm". getch() gives a ' ' between two lines (getlin,
+ * get.c): first with lptr at "", then with lptr at the new line's start,
+ * so a character is the line's own only when lptr is past line[0]. */
+#define REALCH  (lptr > line && lptr <= line + LINESIZE)
+
+/* one line of it; CMOC's "section rodata" ... "endsection" and "section
+ * code" (debug.c) become comments: in wcc's psect the read-only data is
+ * code where it stands (D90) */
+static
+asmline(b,n)
+register char *b;
+{
+    register char *p = b;
+
+    b[n] = '\0';
+    while (*p && *p != ' ' && *p != '\t') ++p;    /* past a label */
+    while (*p == ' ' || *p == '\t') ++p;
+    if ((p[0] | 0x20) == 's' && kwis(p,"section")
+            || (p[0] | 0x20) == 'e' && kwis(p,"endsection"))
+        putc('*',code);
+    fprintf(code,"%s\n",b);
+}
+
+/* the word at p is kw, in any case */
+static
+kwis(p,kw)
+register char *p, *kw;
+{
+    while (*kw && (*p | 0x20) == *kw) ++p, ++kw;
+    return !*kw && (!*p || *p == ' ' || *p == '\t');
+}
+
+static
+doasm()
+{
+    register int depth = 0, text = 0;
+    char buf[LINESIZE];
+
+    while (cc == ' ' || cc == '\t') getch();
+    if (cc != '{') {
+        error(M_SYNTAX_ERROR);
+        junk();
+        return;
+    }
+    getch();
+    fprintf(code,"*asm {\n");     /* wco68 leaves it as it is (main.c) */
+    for (;;) {
+        if (cc == EOF) {
+            error(M_FUNCTION_UNFINISHED);
+            return;
+        }
+        if (!REALCH) {
+            if (lptr != line && text) {     /* a line ended */
+                asmline(buf,text);
+                text = 0;
+            }
+        } else {
+            if (cc == '{') ++depth;
+            else if (cc == '}' && depth-- == 0) break;
+            if (text < sizeof buf - 1) buf[text++] = cc;
+        }
+        getch();
+    }
+    if (text) asmline(buf,text);
+    fprintf(code,"*} asm\n");
+    getch();                /* past the '}' */
+#ifdef REGCONTS
+    IR_CLRCONTS();          /* the text may change any register */
+#endif
+    getsym();
 }

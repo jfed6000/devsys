@@ -17,7 +17,7 @@ void * getmem ();
 
 
 static void SetArow (                  /* L204a() */
-#ifdef __STDC__
+#ifndef _OS9
 SYMH parm
 #endif
 );
@@ -49,7 +49,11 @@ do_label (ZILCH)
     if (*SrcChar == ':')
     {
         ++SrcChar;
-        LblTyp |= CODENT;
+
+        if ( ! LwasmMode)
+        {
+            LblTyp |= CODENT;   /* RMA: "label:" is global; lwasm: a label */
+        }
     }
 
     if (LwasmMode && sec_export (AltLbl))
@@ -236,7 +240,7 @@ lblnumeric (ZILCH)
 }
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 SetArow (SYMH parm)                  /* L204a() */
 #else
 SetArow (parm)
@@ -266,7 +270,7 @@ SetArow (parm)
  * ******************************************************************** */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 l2069 (int newmode)
 #else
 l2069 (newmode)
@@ -294,7 +298,7 @@ l2069 (newmode)
  * ************************************************************************ */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 l20a4 (int address)
 #else
 l20a4 (address)
@@ -429,7 +433,7 @@ phaserr (ZILCH)
  * ******************************************************************** */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 RefCreat (SYMH mylabel, int rtyp, int adrs)      /*   L21c9()  */
 #else
 RefCreat (mylabel, rtyp, adrs)    /*   L21c9()  */
@@ -446,7 +450,7 @@ RefCreat (mylabel, rtyp, adrs)    /*   L21c9()  */
 
 
 void *
-#ifdef __STDC__
+#ifndef _OS9
 getmem (int memreq)
 #else
 getmem (memreq)

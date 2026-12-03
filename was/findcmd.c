@@ -23,7 +23,7 @@ CODFORM *fcscan ();
  * **************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 cmdsort (CODFORM *tbl, CODFORM *end)
 #else
 cmdsort (tbl, end)
@@ -69,7 +69,7 @@ static unsigned char rc_first[27], nm_first[27];
 #endif
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 cmdfirst (CODFORM *tbl, CODFORM *end, unsigned char *first)
 #else
 cmdfirst (tbl, end, first)
@@ -116,7 +116,7 @@ cmdinit (ZILCH)
  * **************************************************************** */
 
 CODFORM *
-#ifdef __STDC__
+#ifndef _OS9
 FindCmd (char *src_str, CODFORM *cod_strt, CODFORM *cod_stop)
 #else
 FindCmd (src_str, cod_strt, cod_stop)
@@ -257,7 +257,7 @@ FindCmd (src_str, cod_strt, cod_stop)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 MovLbl (char *destpos)
 #else
 MovLbl (destpos)

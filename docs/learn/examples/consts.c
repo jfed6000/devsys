@@ -1,4 +1,4 @@
-/* consts.c - double constants as dcc68 writes them (toolchain.html,
+/* consts.c - double constants as wcc68 writes them (toolchain.html,
  * chapter 7). Compiled by CoCoC's Linux dcc68 and by devsys's. */
 double one = 1.0;
 double half = 0.5;

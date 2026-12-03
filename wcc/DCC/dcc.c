@@ -29,6 +29,10 @@ int *cptr;
 		kill (childid, 2);
 		wait(cptr);
 	}
+	if (childid2) {         /* pass 1, beside pass 2 (runpipe) */
+		kill (childid2, 2);
+		wait(cptr);
+	}
 
 	if (newopath) {
 		close (1);
@@ -51,6 +55,59 @@ int code;
 }
 
 
+#define ARGSFAIL(f, a) error(f, a)
+#define ARGSMEM(n) malloc(n)
+
+/* --args=FILE: more arguments, read from FILE, separated by blanks or
+ * line ends, in place of that argument (devsys D100; was has it too).
+ * The OS-9 shell takes about 200 characters a line, and a program of
+ * many files needs more. Returns the new count; *avp the new vector. */
+#define MAXARGS 200
+static char *argvx[MAXARGS + 1];
+
+argsfile(ac, avp)
+int ac;
+char ***avp;
+{
+    char **av = *avp;
+    char word[256];
+    FILE *f;
+    int c, n, i, nx;
+
+    for (i = 0; i < ac; ++i)
+        if (strncmp(av[i], "--args=", 7) == 0)
+            break;
+    if (i == ac)
+        return ac;              /* none: argv as it is */
+    for (nx = i = 0; i < ac; ++i) {
+        if (strncmp(av[i], "--args=", 7) != 0) {
+            if (nx < MAXARGS) argvx[nx++] = av[i];
+            continue;
+        }
+        if ((f = fopen(av[i] + 7, "r")) == NULL)
+            ARGSFAIL("can't open --args file %s", av[i] + 7);
+        do {
+            n = 0;
+            /* 0x0d and 0x0a, not '\n': on OS-9 '\n' is CR */
+            while ((c = getc(f)) != EOF && c != ' ' && c != '\t'
+                    && c != 0x0d && c != 0x0a)
+                if (n < (int) sizeof(word) - 1)
+                    word[n++] = c;
+            if (n) {
+                word[n] = '\0';
+                if (nx >= MAXARGS)
+                    ARGSFAIL("more than %d arguments", MAXARGS);
+                argvx[nx] = ARGSMEM(n + 1);
+                strcpy(argvx[nx++], word);
+            }
+        } while (c != EOF);
+        fclose(f);
+    }
+    argvx[nx] = 0;
+    *avp = argvx;
+    return nx;
+}
+
 main (argc, argv)
 int argc;
 char **argv;
@@ -59,6 +116,7 @@ char **argv;
 	int           suffix, j, m, deltmpflg;
 	register char *p;
 
+	argc = argsfile (argc, &argv);
 	j = 0;
 	while ((--argc > 0) && (++j < 100)) {
 		if (*(p = *++argv) == '-') {
@@ -77,6 +135,14 @@ char **argv;
 
 					case 'c':                        /* include comments (C) */
 						cflag = TRUE;
+						break;
+
+					case 'C':     /* CMOC's convention, nitros9-c-libs (D91) */
+						Cflag = TRUE;
+						break;
+
+					case 'F':     /* with -C, floats: CMOC's --mc6839 (D94) */
+						Fflag = TRUE;
 						break;
 
 					case 'd':                /* make identifier (define) (C) */
@@ -303,8 +369,19 @@ saver:
 			if (edition)	/* explicit edition number */
 				splcat (edition);
 
-			if (kflag)	/* we want maximum K&R compatibility */
-				splcat ("-k");
+			if (kflag)	/* K&R C: no __STDC__ (step 34, D82; wcpp's own
+					 * -k also drops __DCC__ and changes macros) */
+				splcat ("-U__STDC__");
+
+			if (Cflag) {	/* nitros9-c-libs' headers, and only them:
+					 * wcpp searches DEFS only without -I (D91) */
+				if (!(p = chkccdev ()))
+					error ("can't find default drive");
+				sprintf (ofn, "-I=%s/defs/ncl", p);
+				splcat (ofn);
+				if (Fflag)	/* the headers then declare atof ... */
+					splcat ("-D_CMOC_MC6839_");
+			}
 
 			for (m = 0; m < maccnt;) {
 				splcat (macarray[m++]);                 /* tack on "defines" */
@@ -324,7 +401,8 @@ saver:
 			close (newopath);
 			newopath = 0;
 
-			/* now compile it */
+			/* now compile it: pass 1 and pass 2 at once, through a
+			 * pipe (step 34, D74) */
 			strcpy (srcfile, destfile);
 			frkprmp = parmbuf;
 			thisfilp = srcfile;
@@ -352,11 +430,14 @@ saver:
 				}
 			}
 
-			sprintf (ofn, "-o=%s", destfile);
-			splcat (ofn);
-
 			if (sflag)
 				splcat ("-s");          /* no stack checking */
+
+			if (kflag)
+				splcat ("-k");          /* K&R: void is an int */
+
+			if (Cflag)
+				splcat ("-m");          /* CMOC's convention (D90) */
 
 			if (pflag)
 				splcat ("-p");          /* wants profiler code */
@@ -365,7 +446,8 @@ saver:
 
 			trmcat ();
 			lasfilp = destfile;
-			runit (COMPILER, 0);
+			sprintf (p2parm, " -o=%s\n", destfile);
+			runpipe (COMPILER, COMPILER2, p2parm);
 			unlink (srcfile);
 		} else {
 			deltmpflg = 0;
@@ -469,12 +551,30 @@ saver:
 	if (bflag) {
 		strcpy (ofn, mainline);	/* use cstart.r or whatever */
 	} else {
-		sprintf (ofn, "%s%s%s", p, libdir, mainline);	/* global */
+		sprintf (ofn, "%s%s%s", p, libdir,	/* global */
+			 Cflag ? "cmoc_cstart.r" : mainline);
 	}
 	splcat (ofn);
 
 	if ((filcnt == 1) && (suffarray[0] != 'r')) {
 		splcat (thisfilp = destfile);
+	} else if (filcnt > LINKFILES) {
+		/* more objects than wlink's startup takes as arguments
+		 * (cstart.a's MAXARGS, 30, with the options and libraries):
+		 * their names through a file, wlink --args=FILE, in their
+		 * place in the order (D100); removed as the other temporaries */
+		FILE *af;
+
+		strcpy (argsname, tmpname);
+		chgsuff (argsname, 'k');
+		if ((af = fopen (argsname, "w")) == NULL)
+			error ("can't create '%s'", argsname);
+		for (j = 0; j < filcnt; ++j)
+			fprintf (af, "%s\n", namarray[j]);
+		fclose (af);
+		sprintf (ofn, "--args=%s", argsname);
+		splcat (ofn);
+		thisfilp = argsname;
 	} else {
 		for (thisfilp = 0, j = 0; j < filcnt; ++j) {
 			splcat (namarray[j]);
@@ -486,7 +586,8 @@ saver:
 	}
 
 	if (lgflg) {
-		sprintf (ofn, "-l=%s%scgfx.l", p, libdir);
+		/* -C: nitros9-c-libs' cgfx, built for CMOC's convention (D99) */
+		sprintf (ofn, "-l=%s%s%scgfx.l", p, libdir, Cflag ? "n" : "");
 		splcat (ofn);
 	}
 
@@ -505,8 +606,22 @@ saver:
 		splcat (ofn);
 	}
 
-	sprintf (ofn, "-l=%s%sclib%s.l", xflag ? "" : p, xflag ? "" : libdir, tflag ? "t" : "");
-	splcat (ofn);
+	if (Cflag) {
+		/* nitros9-c-libs as ncl.l, then what it lacks (cmoc.l). wlink
+		 * reads a library once: two pairs of its members call each
+		 * other, so it is named twice, and again after cmoc.l (D90) */
+		/* -F: its floating library nclf.l (D94) */
+		sprintf (ofn, "-l=%s%sncl%s.l", p, libdir, Fflag ? "f" : "");
+		splcat (ofn);
+		splcat (ofn);
+		sprintf (ofn, "-l=%s%scmoc.l", p, libdir);
+		splcat (ofn);
+		sprintf (ofn, "-l=%s%sncl%s.l", p, libdir, Fflag ? "f" : "");
+		splcat (ofn);
+	} else {
+		sprintf (ofn, "-l=%s%sclib%s.l", xflag ? "" : p, xflag ? "" : libdir, tflag ? "t" : "");
+		splcat (ofn);
+	}
 
 	trmcat ();
 	lasfilp = 0;
@@ -549,6 +664,68 @@ int code;
 }
 
 
+/* Pass 1 (parameters in parmbuf) and pass 2 (p2parm) at once, pass 1's
+ * output going to pass 2's input through a pipe (step 34, D74): the
+ * intermediate file never reaches the disk, which made the first, file-
+ * based split 20% slower. Pass 2 prints pass 1's messages and ends with
+ * its status, so pass 2's is the one that counts. */
+runpipe (cmd1, cmd2, p2parm)
+char  *cmd1, *cmd2, *p2parm;
+{
+	int s2 = 0;
+#ifdef MWOS
+	int p, save, id1, id, st, n;
+#else
+	char foo[8192];
+	int len;
+#endif
+
+	fprintf (stderr, "%6s:%s", cmd1, parmbuf);
+	fprintf (stderr, "%6s:%s", cmd2, p2parm);
+	if (zflag)
+		return 0;
+#ifdef MWOS
+	if ((p = open ("/pipe", 3)) < 0)
+		error ("can't open a pipe for '%s'", cmd1);
+	save = dup (1);                 /* pass 1's standard output */
+	close (1);
+	dup (p);
+	id1 = os9fork (cmd1, frkprmsiz, parmbuf, 1, 1, 0);
+	close (1);
+	dup (save);
+	close (save);
+	if (id1 < 0) {
+		close (p);
+		error ("can't run '%s'", cmd1);
+	}
+	childid2 = id1;
+	save = dup (0);                 /* pass 2's standard input */
+	close (0);
+	dup (p);
+	childid = os9fork (cmd2, strlen (p2parm), p2parm, 1, 1, 0);
+	close (0);
+	dup (save);
+	close (save);
+	close (p);                      /* so pass 2 sees pass 1's end */
+	if (childid < 0) {
+		childid = 0;
+		error ("can't run '%s'", cmd2);
+	}
+	for (n = 2; n; --n)
+		if ((id = wait (&st)) == childid)
+			s2 = st;
+	childid = childid2 = 0;
+#else
+	len = strlen (parmbuf) - 1;     /* without its newline */
+	sprintf (foo, "%s%.*s |%s%s", cmd1, len, parmbuf, cmd2, p2parm);
+	s2 = system (foo);
+	s2 = WIFEXITED (s2) ? WEXITSTATUS (s2) : 1;
+#endif
+	if (s2)
+		trap (s2);
+}
+
+
 char *
 chkccdev ()
 {
@@ -580,7 +757,7 @@ chkccdev ()
 }
 
 
-#ifdef __STDC__
+#ifndef _OS9
 /* Linux: printf-style with stdarg, so a char argument passes whole on a
  * 64-bit host (step 33); the 6809 keeps the K&R version */
 #include <stdarg.h>
@@ -697,9 +874,12 @@ usage()
 		"   -2           Use Level 2-only optimizations",
 		"   -a           Stop after generating assembly",
 		"   -c           Include C comments in assembly",
+		"   -C           CMOC's convention, for nitros9-c-libs",
+		"                (/dd/defs/ncl, /dd/lib/ncl.l)",
+		"   -F           with -C: floats (nclf.l; FPO9 in /dd/cmds)",
 		"   -dSYM[=val]  Define a preprocessor symbol",
 		"   -f=<path>    Output to path",
-		"   -k           Use maximum K&R compatibility mode",
+		"   -k           K&R C: no __STDC__, void is an int",
 		"   -o           Do not run optimizer",
 		"   -O           Stop after optimizing assembly code",
 		"   -p           Add profiling code",
@@ -711,11 +891,12 @@ usage()
 		"   -V           Show version info",
 		"   -w           Waste the compile (do error checking only)",
 		"   -z           Debug mode (do not run commands)",
+		"   --args=<file> More arguments, read from a file",
 		"Linker options:",
 		"   -b=<path>    Use an alternate \"cstart\"",
 		"   -e<#>        Set edition of output module",
 		"   -l=<path>    Link with a library file",
-		"   -lg          Link with cgfx.l             (Graphics library)",
+		"   -lg          Link with cgfx.l (-C: ncgfx.l) (Graphics library)",
 		"   -ll          Link with lexlib.l         (Lex helper library)",
 		"   -ls          Link with sys.l                (System library)",
 		"   -M           Ask linker for linkage map",

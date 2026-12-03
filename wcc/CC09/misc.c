@@ -8,6 +8,7 @@
 /* miscellaneous routines for the c compiler */
 
 #include "cj.h"
+#include "ir.h"
 
 
 /* byte move by count
@@ -120,6 +121,9 @@ doerr(n,errstr,lno)
 register int n;
 char errstr[];
 {
+#ifdef WPASS1
+    ir_error(n,errstr,lno);    /* pass 2 prints it, in order (ir1.c) */
+#else
     eprintf("%s:%d: *** %s ***\n", filename, lno, msg(errstr));
     if (lno == lineno) {
         eputs(line);
@@ -135,10 +139,11 @@ dopoint:
         eputs("too many errors");
         tidy();
     }
+#endif
 }
 
 
-#ifndef __STDC__	/* Linux: a macro in cj.h (step 33) */
+#ifdef _OS9	/* Linux: a macro in cj.h (step 33) */
 eprintf(fmt,s1,s2,s3,s4)
 char *fmt;
 {
@@ -247,6 +252,8 @@ istype()
             case LONG:
             case STRUCT:
             case UNION:
+            case VOIDK:
+            case ENUMK:
 #ifdef  DOFLOATS
             case DOUBLE:
             case FLOAT:
@@ -302,6 +309,7 @@ CELL dptr;
 }
 
 
+#ifndef WPASS2	/* the parser's: not in pass 2 of the split wcc68 */
 need(key)
 {
     static char ptr[] = "x expected";
@@ -336,9 +344,10 @@ junk()
 {
     while (sym != SEMICOL && sym != RBRACE && sym != EOF) getsym();
 }
+#endif
 
 
-#ifdef PTREE
+#if defined(PTREE) && !defined(WPASS2)
 getkeys()
 {
     char kname[20];
@@ -409,3 +418,54 @@ register expnode *node;
                                       node->sux, node->left,node->right);
 }
 #endif
+
+
+/* -m (D94): a double in the 6809's format (8 bytes: the sign and 55
+ * mantissa bits, its leading 1 implied, then the exponent, bias 128: the
+ * value is 0.1mmm... * 2^(e-128), e = 0 zero) as an IEEE single, CMOC's
+ * float and double: 1.mmm * 2^(e-129), biased by 127, the 24 bits rounded
+ * to nearest even. Bytes only, so the 6809 and Linux agree */
+ieee32(d,f)
+register unsigned char *d, *f;
+{
+    unsigned char m0, m1, m2;
+    int e, sign, round, sticky;
+
+    sign = d[0] & 0x80;
+    if ((e = d[7]) == 0) {
+        f[0] = f[1] = f[2] = f[3] = 0;
+        return;
+    }
+    m0 = d[0] | 0x80;           /* 1 and the first 23 bits */
+    m1 = d[1];
+    m2 = d[2];
+    round = d[3] & 0x80;
+    sticky = (d[3] & 0x7f) | d[4] | d[5] | d[6];
+    if (round && (sticky || (m2 & 1))) {
+        if (++m2 == 0 && ++m1 == 0 && ++m0 == 0) {
+            m0 = 0x80;          /* 1.111... rounded up to 10.000... */
+            ++e;
+        }
+    }
+    e -= 2;
+    if (e >= 255) {             /* too big: infinity */
+        f[0] = sign | 0x7f;
+        f[1] = 0x80;
+        f[2] = f[3] = 0;
+        return;
+    }
+    while (e <= 0) {            /* too small for a normal single:
+                                 * denormal, truncated */
+        m2 = (m2 >> 1) | (m1 << 7);
+        m1 = (m1 >> 1) | (m0 << 7);
+        m0 >>= 1;
+        if (++e == 1) {
+            e = 0;
+            break;
+        }
+    }
+    f[0] = sign | (e >> 1);
+    f[1] = ((e & 1) << 7) | (m0 & 0x7f);
+    f[2] = m1;
+    f[3] = m2;
+}

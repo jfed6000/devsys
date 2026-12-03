@@ -64,6 +64,8 @@ exit:
 }
 
 
+extern int numuns;     /* lex.c */
+
 expnode *
 primary()
 {
@@ -83,6 +85,13 @@ primary()
 #endif
         case CONST:
             nodep = newnode(sym,0,0,symval,symline,symptr);
+            if (numuns && (sym == CONST || sym == LCONST)) {
+                /* 10U: as (unsigned) 10 (step 34, C89) */
+                prim = newnode(CAST,nodep,0,0,symline,symptr);
+                prim->type = sym == CONST ? UNSIGN : ULONG;
+                prim->size = sym == CONST ? INTSIZE : LONGSIZE;
+                nodep = prim;
+            }
             getsym();
             break;
         case LPAREN:
@@ -131,6 +140,7 @@ noexp:
             } else prim = primary();
             temp = prim;
             nodep = newnode(CONST,0,0,elsize(&temp),lno,errpnt);
+            if (temp->type == VOID) error(M_VOID_SIZE);     /* C89 */
             reltree(temp);
             break;
     }
@@ -285,7 +295,7 @@ constop(op,r,l)
         case UGEQ:
         case UGT:
             {
-#ifdef __STDC__
+#ifndef _OS9
                 unsigned lp,rp;     /* step 33: no ints through pointers */
                 lp = (unsigned) l;  rp = (unsigned) r;
 #else

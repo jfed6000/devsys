@@ -7,6 +7,9 @@
  *                                                                  *
  *   code, .text, data, .data, others  the psect's code             *
  *   bss, .bss, name,bss               a vsect (uninitialised data) *
+ *   rwdata                            a vsect: CMOC's initialised  *
+ *                                     data (fdb there is idata,    *
+ *                                     D90)                         *
  *   _constant(s), name,constant       constants, counted from 0    *
  *                                     (like a csect)               *
  *   __os9                             type, lang, attr, rev,       *
@@ -28,7 +31,8 @@
  * With the export pragma, every non-local label defined inside a   *
  * section is exported (do_label), as lwasm does. Symbols that are  *
  * never defined become external references, which RMA already      *
- * does in a psect (lwasm's undefextern).                           *
+ * does in a psect (lwasm's undefextern). lw_names handles lwasm's  *
+ * export (.globl) and extern (external, import) directives.        *
  * **************************************************************** */
 
 #define NEED_CTYPE
@@ -76,7 +80,7 @@ sec_pass (ZILCH)
  * ******************************************************************** */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 symval (char *name, int dflt)
 #else
 symval (name, dflt)
@@ -198,7 +202,7 @@ os9_marker (ZILCH)
  * ******************************************************************** */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 rank_marker (char *name)
 #else
 rank_marker (name)
@@ -321,7 +325,7 @@ do_section (ZILCH)
         SecKind = SEC_CONST;
     }
     else if ((strcmp (name, "bss") == 0) || (strcmp (name, ".bss") == 0) ||
-             (strcmp (flags, "bss") == 0))
+             (strcmp (flags, "bss") == 0) || (strcmp (name, "rwdata") == 0))
     {
         SecKind = SEC_BSS;
     }
@@ -374,7 +378,7 @@ do_endsect (ZILCH)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 sec_export (char *name)
 #else
 sec_export (name)
@@ -457,4 +461,82 @@ sec_rmb (ZILCH)
     }
 
     return 1;
+}
+
+/* ******************************************************************** *
+ * lw_names() - lwasm's "export" (kind -4), ".globl" (-5) and "extern", *
+ *          "external", "import" (-6), outside a module, for st_line    *
+ *          (lwstruct.c), which has split the line: "sym export" (the   *
+ *          label is the symbol, not defined here; the operand is       *
+ *          ignored) or "export a,b,...". Export sets the global bit a  *
+ *          ':' label gets in RMA (CODENT), before or after the         *
+ *          definition; pass 2 reports one never defined. Extern only   *
+ *          names: an undefined symbol is already external.             *
+ * ******************************************************************** */
+
+int
+#ifndef _OS9
+lw_names (int kind, char *lbl)
+#else
+lw_names (kind, lbl)
+     int kind;
+     char *lbl;
+#endif
+{
+    char name[SYMLEN];
+    register SYMH s;
+    char *p;
+    int m;
+
+    if (InModule || (Label && ((kind == -5) || ! *lbl)))
+    {
+        return e_report (InModule ? "not in a module" : "bad label");
+    }
+
+    for (;;)
+    {
+        if (Label)
+        {
+            p = lbl;
+        }
+        else if (MovLbl (p = name) == 0)
+        {
+            return e_report ("symbol name expected");
+        }
+
+        if (kind != -6)
+        {
+            s = sym_find (p);
+
+            if (PASS1)
+            {
+                if ( ! s)
+                {
+                    s = sym_add (p);
+                }
+
+                if ( ! ((m = sym_msk (s)) & CODENT))
+                {
+                    sym_setmsk (s, m |= CODENT);
+
+                    if ((m & 0xc6) == (RELATIVE | CODENT | DIRENT))
+                    {
+                        ++GlobCnt;      /* as do_label counts a global */
+                    }
+                }
+            }
+            else if ( ! s || ! (sym_msk (s) & RELATIVE))
+            {
+                e_report ("exported symbol not defined");
+            }
+        }
+
+        if (Label || (*SrcChar != ','))
+        {
+            return 1;
+        }
+
+        ++SrcChar;
+        SkipSpac ();
+    }
 }

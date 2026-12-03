@@ -24,6 +24,7 @@
 */
 
 #include "cj.h"
+#include "ir.h"
 #include "bank.h"
 
 #define FIELDS(s)   ((FIELD *) bank_ptr(s))
@@ -120,6 +121,7 @@ SYM s;
     return strcpy(name,SYMP(s)->name);
 }
 
+#ifndef WPASS2	/* pass 2 of the split wcc68 keeps its own (ir2.c) */
 SYM
 lookup(name)
 char name[];
@@ -162,6 +164,24 @@ char name[];
     /* where symfree() unlinks it from: 1..128 hashtab, 129..256 mostab */
     p->down = (mosflg ? 128 : 0) + b + 1;
 
+    return s;
+}
+#endif
+
+/* A member of one struct only (step 34, C89): a record with its name,
+ * in no hash chain, so lookup() never finds it; the struct's member list
+ * does (memberof, optim.c). Never freed. */
+SYM
+symmember(name)
+char name[];
+{
+    register SYM s;
+    int len;
+
+    len = strlen(name);
+    s = bank_alloc(S_NFIELDS * sizeof(FIELD)
+                   + (len > SHORTNAME ? len : SHORTNAME) + 1);
+    strcpy(SYMP(s)->name,name);
     return s;
 }
 
@@ -215,6 +235,10 @@ SYM s;
 {
     register SYM *tab, p, n;
     int d;
+
+#ifdef WPASS1
+    ir_symgone(s);      /* pass 2 has its fields: forget them (ir1.c) */
+#endif
 
     d = SG_DOWN(s);
     if (d > 0 && d <= 256) {

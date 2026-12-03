@@ -107,7 +107,7 @@ static char SzFull;             /* ran out of chunks: the trial fails */
 static struct szitem Spare;     /* where records go once SzFull */
 
 static struct szitem *
-#ifdef __STDC__
+#ifndef _OS9
 item (int i)
 #else
 item (i)
@@ -171,7 +171,7 @@ sz_pass (ZILCH)
  * ******************************************************************** */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 sz_label (SYMH sym)
 #else
 sz_label (sym)
@@ -224,7 +224,7 @@ sz_label (sym)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 sz_pcr (int value, int len8)
 #else
 sz_pcr (value, len8)
@@ -318,7 +318,7 @@ sz_other (ZILCH)
 /* The lwasm section a code label was defined in, or -1 */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 label_sec (SYMH sym)
 #else
 label_sec (sym)
@@ -363,7 +363,7 @@ label_sec (sym)
  * label in a module is an absolute address; in a section it isn't. */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 lw_known (SYMH sym)
 #else
 lw_known (sym)
@@ -390,7 +390,7 @@ lw_known (sym)
  * ******************************************************************** */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 try_pcr (int i)
 #else
 try_pcr (i)
@@ -590,7 +590,7 @@ sz_decide (ZILCH)
 /* The decision for item i: 1 = short */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 item_short (int i)
 #else
 item_short (i)
@@ -622,7 +622,7 @@ sz_trial (ZILCH)
  * reference types (registers.c) and the symbol table listing */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 unmark (SYMH sym)
 #else
 unmark (sym)

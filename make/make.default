@@ -1,7 +1,7 @@
 * Default rules for "make" on the devsys toolchain (D45).  This file is
 * read before the "makefile"; it belongs in /dd/sys/make.default.
 *
-* Compiler name and flags.  wcc runs wcpp, wcc68, wco68, was and wlink;
+* Compiler name and flags.  wcc runs wcpp, wcc68p1, wcc68p2, wco68, was and wlink;
 * wcpp defines OS9 itself.
 CC = wcc
 CFLAGS =

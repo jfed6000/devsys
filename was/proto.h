@@ -7,7 +7,7 @@
 
 #ifndef _HAVEPROTO_
 #define _HAVEPROTO_
-#ifdef __STDC__
+#ifndef _OS9
 /* file_io.c, Linux only: the time to write (SOURCE_DATE_EPOCH) */
 struct tm *nowtm(void);
 
@@ -115,6 +115,7 @@ void sec_pass(void);
 int do_section(void);
 int do_endsect(void);
 int sec_export(char *name);
+int lw_names(int kind, char *lbl);
 int sec_org(void);
 int sec_rmb(void);
 /* module.c */
@@ -332,6 +333,7 @@ void sec_pass();
 int do_section();
 int do_endsect();
 int sec_export();
+int lw_names();
 int sec_org();
 int sec_rmb();
 /* module.c */
@@ -442,7 +444,7 @@ int st_line();
 int st_inst();
 int st_post();
 void errexit();
-#endif   /* __STDC__*/
+#endif   /* !_OS9*/
 
 /* symtab.c: always pass a symbol value as an SVAL */
 #define sym_setval(h, v) sym_setv ((h), (SVAL) (v))

@@ -27,9 +27,9 @@ typedef int32_t LONGTYPE;
 typedef int16_t INTTYPE;
 
 /* INTP: an int that can also hold a pointer (step 33, D72), for the few
- * places that turn one into the other; on the 6809 (no __STDC__) it is
- * int, as before. */
-#ifdef __STDC__
+ * places that turn one into the other; on the 6809 (_OS9, which wcpp
+ * always defines) it is int, as before. */
+#ifndef _OS9
 #  include <stdint.h>
 typedef intptr_t INTP;
 #else

@@ -21,6 +21,8 @@ typedef _BYTE nlink_t;	/* file descriptors: # of links */
 
 typedef _BYTE pid_t;	/* process ID */
 typedef unsigned uid_t;	/* user ID (we don't have groups) */
+typedef unsigned gid_t;	/* group ID (none: unistd.h's chown takes one; devsys,
+				 * step 34, used once wcpp defines __STDC__) */
 typedef unsigned id_t;	/* Object big enough to hold any "id" */
 
 typedef _BYTE mode_t;	/* Filesystem attributes, dsewrewr */

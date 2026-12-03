@@ -1,10 +1,15 @@
 @WCC
 Syntax: wcc [<opts>] <file>...
-Usage : C compiler: wcpp, wcc68, wco68, was and wlink
+Usage : C compiler: wcpp, wcc68p1, wcc68p2, wco68, was and wlink
 Opts  : -f=<path>  output program (a bare name goes to /dd/cmds)
         -r         stop at the .r object    -a  stop at assembly
-        -w         check for errors only
+        -w         check for errors only    -k  K&R C (not C89)
         -dSYM[=v]  define SYM               -o  don't optimize
         -l=<file>  library                  -ls sys.l
         -n=<name>  module name              -s  no stack checks
         -T=<dir>   temporary files (default /dd/tmp)
+        -C         CMOC's convention: nitros9-c-libs
+                   (/dd/defs/ncl, /dd/lib/ncl.l)
+        -F         with -C: floats (nclf.l, FPO9)
+        -lg        with -C: their cgfx (ncgfx.l)
+        --args=<file>  more arguments from a file

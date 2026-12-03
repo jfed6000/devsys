@@ -14,6 +14,7 @@
 #include <errno.h>
 
 #include "cj.h"
+#include "ir.h"
 
 #define GBLB ':'    /* global asm declarator */
 #define LCLB ' '    /* local asm declarator */
@@ -22,6 +23,7 @@ static direct unsigned stklab;       /* label for stack check equ value */
 
 
 
+#ifndef WPASS1
 epilogue()
 {
      dumpstrings();
@@ -29,12 +31,13 @@ epilogue()
      if(errcount)
           ol("fail source errors");
 }
+#endif
 
 
 locstat(l,size,area)
 {
      vsect(area);
-     olbl(l);
+     IR_DOLBL(l);
      fprintf(code," rmb %d\n",size);
      endsect();
 }
@@ -60,10 +63,11 @@ defvar(ptr,size,scope)
 SYM ptr;
 char scope;
 {
-     fprintf(code,"%s%c rmb %d\n",symname(ptr),scope,size);
+     fprintf(code,"%s%s%c rmb %d\n",mflag ? "_" : "",symname(ptr),scope,size);
 }
 
 
+#ifndef WPASS1	/* pass 2's, in the split wcc68 (ir.h) */
 #ifdef PROF
 profname(name,lab)
 char *name;
@@ -138,6 +142,7 @@ endfunc()
      if(!sflag)
           fprintf(code,"_%d equ %d\n\n",stklab,maxpush-callflag-64);
 }
+#endif
 
 
 defbyte()
@@ -173,6 +178,7 @@ endsect()
 /* devsys: the strings file is closed and opened again to read it, as
  * CoCoC once did, not rewound: rewind() is fseek's, which brought 400
  * bytes of library into dcc68 for this one call (D61) */
+#ifndef WPASS1
 dumpstrings()
 {
      register int c;
@@ -187,6 +193,7 @@ dumpstrings()
           rmstrings();
      }
 }
+#endif
 
 /* close and remove the strings file, if there is one: when the compile
  * ends, and on every error exit (devsys: errexit left it, D61) */
@@ -206,6 +213,9 @@ tidy()
 
      rmstrings();
      symdone();
+#ifdef WPASS1
+     ir_fatal(err);
+#endif
      _exit(err);
 }
 

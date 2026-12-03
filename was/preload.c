@@ -46,7 +46,7 @@ static int PlCount;
  * ******************************************************************** */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 preload_add (char *file)
 #else
 preload_add (file)
@@ -70,7 +70,7 @@ preload_count (ZILCH)
 }
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 plhash (char *name)
 #else
 plhash (name)
@@ -89,7 +89,7 @@ plhash (name)
 }
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 plsame (char *a, char *b)
 #else
 plsame (a, b)
@@ -115,7 +115,7 @@ plsame (a, b)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 preload_find (char *name, int *value)
 #else
 preload_find (name, value)
@@ -146,7 +146,7 @@ preload_find (name, value)
 /* ROF reading helpers */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 rword (FILE *f)
 #else
 rword (f)
@@ -160,7 +160,7 @@ rword (f)
 }
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 rname (FILE *f, char *buf, int max)
 #else
 rname (f, buf, max)
@@ -275,7 +275,7 @@ preload_load (ZILCH)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 preload_resolve (struct ref_ent *from, long *value)
 #else
 preload_resolve (from, value)
@@ -315,7 +315,7 @@ preload_resolve (from, value)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 pl_fix (struct ref_ent *from)
 #else
 pl_fix (from)

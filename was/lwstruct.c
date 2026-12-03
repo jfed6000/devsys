@@ -26,6 +26,10 @@
  *                                                                  *
  * The types are made in pass 1 and kept (getmem) for pass 2, which *
  * defines the same symbols again with the same values.             *
+ *                                                                  *
+ * st_line also takes lwasm's export, .globl, extern, external and  *
+ * import lines, whose label is not a label (lw_names, lwobj.c):    *
+ * they share its split of the line, as the struct lines do.        *
  * **************************************************************** */
 
 #define NEED_CTYPE
@@ -60,7 +64,7 @@ static SYMH InstLbl;        /* st_inst: the instance's label (its name
 /* st_find() - The struct type called name, or 0 */
 
 static STTAB *
-#ifdef __STDC__
+#ifndef _OS9
 st_find (char *name)
 #else
 st_find (name)
@@ -79,7 +83,7 @@ st_find (name)
 /* st_kw() - Is op the keyword kw (lower case), in any case? */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 st_kw (char *op, char *kw)
 #else
 st_kw (op, kw)
@@ -102,7 +106,7 @@ st_kw (op, kw)
  * ******************************************************************** */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 st_sym (char *name, int val, SYMH like)
 #else
 st_sym (name, val, like)
@@ -146,7 +150,7 @@ st_sym (name, val, like)
  *               sizeof{pref} */
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 st_define (STTAB *t, char *pref, int base, SYMH like)
 #else
 st_define (t, pref, base, like)
@@ -193,7 +197,7 @@ st_define (t, pref, base, like)
 /* st_field() - Add a field (pass 1; pass 2 has them) */
 
 static void
-#ifdef __STDC__
+#ifndef _OS9
 st_field (char *name, int size, STTAB *sub)
 #else
 st_field (name, size, sub)
@@ -233,9 +237,10 @@ st_field (name, size, sub)
 }
 
 /* ******************************************************************** *
- * st_line() - AsmblLin, lwasm mode, before the label is defined: a     *
- *             struct, endstruct or field line. Returns -1 for any      *
- *             other line (assembled as usual), else AsmblLin's result. *
+ * st_line() - AsmblLin, before the label is defined: an export or     *
+ *             extern line (both modes), or in lwasm mode a struct,     *
+ *             endstruct or field line. Returns -1 for any other line   *
+ *             (assembled as usual), else AsmblLin's result.            *
  * ******************************************************************** */
 
 int
@@ -267,7 +272,24 @@ st_line (ZILCH)
 
     op[n] = '\0';
 
-    if (st_kw (op, "struct"))
+    if (st_kw (op, "export"))           /* lw_names (lwobj.c) */
+    {
+        mult = -4;
+    }
+    else if (st_kw (op, ".globl"))
+    {
+        mult = -5;
+    }
+    else if (st_kw (op, "extern") || st_kw (op, "external") ||
+             st_kw (op, "import"))
+    {
+        mult = -6;
+    }
+    else if ( ! LwasmMode)              /* RMA: only the names (CMOC's */
+    {                                   /* asm in wcc's output, step 34) */
+        return -1;
+    }
+    else if (st_kw (op, "struct"))
     {
         mult = -1;
     }
@@ -397,6 +419,13 @@ st_line (ZILCH)
             return 0;
         }
     }
+    else if (mult < -3)                 /* export, extern */
+    {
+        if ( ! lw_names (mult, lbl))
+        {
+            return 0;
+        }
+    }
     else if (sub)                       /* a nested struct */
     {
         st_field (lbl, sub->st_size, sub);
@@ -433,7 +462,7 @@ st_line (ZILCH)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 st_inst (char *op)
 #else
 st_inst (op)

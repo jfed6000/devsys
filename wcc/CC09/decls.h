@@ -8,10 +8,13 @@ extern int addin();
 extern int an();
 extern int argdef();
 extern int assop();
+extern int autostart();
 extern unsigned bank_alloc();
+extern int bank_ok();
 extern char *bank_ptr();
 extern int basesize();
 extern int blanks();
+extern int blkbody();
 extern int blkdef();
 extern int block();
 extern char *cgets();
@@ -31,6 +34,7 @@ extern CELL cons();
 extern int constexp();
 extern int constop();
 extern int cvt();
+extern int decl1();
 extern int declarator();
 extern int declist();
 extern int decref();
@@ -71,6 +75,7 @@ extern int dowhile();
 extern int dumpstrings();
 extern int endfunc();
 extern int endsect();
+extern int enumdef();
 extern int epilogue();
 extern int eputchar();
 extern int eputs();
@@ -99,6 +104,7 @@ extern int getword();
 extern char *grab();
 extern int hash();
 extern int identerr();
+extern int ieee32();
 extern int incref();
 extern int indir();
 extern int initerr();
@@ -133,6 +139,7 @@ extern int loadxexp();
 extern int locstat();
 extern SYM lookup();
 extern int makedummy();
+extern int memberof();
 extern int modifier();
 extern int modnjmp();
 extern int modstk();
@@ -148,6 +155,7 @@ extern expnode *newnode();
 extern int nl();
 extern int nlabel();
 extern int nodecopy();
+extern int novoid();
 extern int number();
 extern int ob();
 extern int oc();
@@ -156,15 +164,19 @@ extern int ol();
 extern int olbl();
 extern int on();
 extern expnode *optim();
+extern expnode *optnode();
 extern int os();
 extern int ot();
 extern int outstr();
 extern int oz();
+extern int paramlist();
 extern expnode *parsexp();
 extern int pnode();
 extern int preinit();
 extern expnode *primary();
 extern int profname();
+extern int protoargs();
+extern int protoeq();
 extern int prtree();
 extern int pstr();
 extern int ptree();
@@ -196,10 +208,12 @@ extern int stackx();
 extern int startfunc();
 extern int statement();
 extern int storerr();
+extern expnode *strass();
 extern expnode *subtree();
 extern SYM symanon();
 extern int symdone();
 extern int symfree();
+extern SYM symmember();
 extern char *symname();
 extern int terror();
 extern int tidy();
@@ -215,14 +229,20 @@ extern int tranxexp();
 extern expnode *treecont();
 extern expnode *treecopy();
 extern int trouble();
+extern int tsize();
 extern int tymatch();
 extern int uselabel();
 extern int usual();
 extern int vsect();
 extern int walktree();
+extern CELL withcell();
 extern int xmodstk();
 extern int zero();
 extern int zeroconst();
+
+#ifndef _OS9
+extern void bank_done();
+#endif /* !_OS9 */
 
 #ifdef FP6809
 extern int fp_add();
@@ -236,9 +256,5 @@ extern int fp_neg();
 extern int fp_normaliz();
 extern dbl6809 scale();
 #endif /* FP6809 */
-
-#ifdef __STDC__
-extern void bank_done();
-#endif /* __STDC__ */
 
 #endif /* DECLS_H */

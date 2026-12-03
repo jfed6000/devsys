@@ -29,6 +29,7 @@ restart:
 	if(newline()) {
 		int	nkr = kflag ? 0 : 1;
 
+		dirblanks();
 		gch (SKIPSP);
 		while(cch == '#') {
 			/* if in K&R mode, don't skip comments */
@@ -65,7 +66,8 @@ restart:
 badhash:		error("illegal '#'");
 			}
 			if(newline() == 0) return EOF;
-			else gch (SKIPSP);
+			dirblanks();
+			gch (SKIPSP);
 		}
 
 		if(cch == '@') {		/* special asmline indicator for OS9 */
@@ -88,6 +90,17 @@ badhash:		error("illegal '#'");
 		} else goto restart;
 	}
 	return EOF;
+}
+
+/* blanks may come before a directive's '#' (C89 3.8; nitros9-c-libs'
+ * printf.c indents them): at a line's start, skip them only then, so other
+ * lines keep theirs (devsys, step 34) */
+dirblanks()
+{
+	register char	*p = lptr;
+
+	while (*p == ' ' || *p == '\t') ++p;
+	if (*p == '#') lptr = p;
 }
 
 quoexp(s,t)
@@ -122,14 +135,16 @@ getword(word,count)
 register char	*word;
 register int	count;
 {
-	while(--count > 0 && (isalnum(cch) || cch == '_')) {
+	/* '$' inside a name (F$Link), as OS-9's headers and gcc have it; a
+	 * name still starts with a letter or '_', so $1F stays a number */
+	while(--count > 0 && (isalnum(cch) || cch == '_' || cch == '$')) {
 		*word++ = cch;
 		gch(KEEPSP);
 	}
 	*word = '\0';
 
 /* eat any excess chars from word */
-	while(isalnum(cch) || cch == '_')
+	while(isalnum(cch) || cch == '_' || cch == '$')
 		gch(KEEPSP);
 }
 

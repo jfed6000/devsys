@@ -313,6 +313,11 @@ expnode *node;
             if (rhs->op == CONST) {
                 s = rhs->val.num;
 doshift:        if ((unsigned)s <= 4) {
+                    /* an unsigned char made an int (C89's promotion,
+                     * step 34): zero-extended, so a byte's shift must be
+                     * lsrb; K&R typed it unsigned, so it came as USHR */
+                    int fromuc = (lhs->op == UTOI);
+
                     /* bytes of code in-line <= setting up for
                      * call of library routine
                      */
@@ -324,7 +329,8 @@ doshift:        if ((unsigned)s <= 4) {
                                 gen(IDOUBLE);
                                 break;
                             case SHR:
-                                gen ((lhs->size == 1) ? CHALVE : HALVE);
+                                gen ((lhs->size == 1) ? (fromuc ? UCHALVE
+                                                        : CHALVE) : HALVE);
                                 break;
                             case USHR:
                                 gen ((lhs->size == 1) ? UCHALVE : UHALVE);
@@ -470,6 +476,41 @@ expnode *node;
 
     for (rhs = node; rhs = rhs->right;) {
         lhs = rhs->left;
+        if (rhs->val.num) {
+            /* a struct argument (C89, step 34): lhs is its address and
+             * the ARG node holds its size; reserve that on the stack and
+             * copy the struct there, _strass(to, from, count) */
+            int n = rhs->val.num;
+
+            tranexp(lhs);
+            switch (lhs->op) {
+                default:
+                    doload(lhs);
+                case DREG:
+                case XREG:
+                case UREG:
+#ifdef USE_YREG
+                case YREG:
+#endif
+                    ;
+            }
+            switch (lhs->op) {
+                case DREG: fprintf(code," tfr d,x\n"); break;
+                case UREG: fprintf(code," tfr u,x\n"); break;
+#ifdef USE_YREG
+                case YREG: fprintf(code," tfr y,x\n"); break;
+#endif
+            }
+            fprintf(code," leas %d,s\n ldd #%d\n pshs d\n pshs x\n"
+                         " leax 4,s\n pshs x\n",-n,n);
+            fcall("_strass");
+            fprintf(code," leas 6,s\n");
+            sp -= n;
+#ifdef REGCONTS
+            clrconts();
+#endif
+            continue;
+        }
         if (islong(lhs)) {
             if (lhs->op == LCONST) pushcon(lhs);
             else {
@@ -503,6 +544,17 @@ expnode *node;
         }
     }
 
+    /* -m (CMOC's convention, D90): a long result goes where a hidden
+     * last-pushed pointer says; _flacc, where wcc's code expects it */
+    if (mflag && (node->type == LONG || node->type == ULONG
+                  || node->type == DOUBLE)) {   /* and a double (D94) */
+        fprintf(code," leax _flacc,y\n pshs x\n");
+        sp -= 2;
+#ifdef REGCONTS
+        clrconts();
+#endif
+    }
+
     tranexp(node->left);
 #ifdef REGPARMS
     if (rhs) {
@@ -516,6 +568,9 @@ expnode *node;
     }
 #endif
     gen(CALL,NODE,node->left);
+    if (mflag && (node->type == LONG || node->type == ULONG
+                  || node->type == DOUBLE))
+        fprintf(code," leax _flacc,y\n");
 
     sp = xmodstk(oldsp,node->type);     /* devsys: see xmodstk */
 
@@ -897,6 +952,8 @@ register expnode *node;
                 node->modifier = lhs->modifier;
 fix:            node->val.sp = lhs->val.sp;
                 break;
+            case STRING:    /* *"abc", "abc"[0]: devsys (step 34), was
+                             * "compiler error - indirection" */
             case DREG:
                 gen(LOAD,XREG,NODE,lhs);
 #ifdef REGCONTS

@@ -12,6 +12,15 @@ Where things are:
                       wildbits.d ...
   /dd/LIB             C libraries (clib.l, sys.l, cstart.r) and
                       NitrOS9 main's alib.l, net.l, wildbitsl2.l
+  /dd/DEFS/ncl        nitros9-c-libs' C headers (and cgfx's), and in
+                      /dd/LIB its libraries with cmoc_cstart.r and
+                      cmoc.l: wcc -C builds against them (CMOC's
+                      convention); ncl.l, nclf.l for floats (wcc -C -F,
+                      FPO9 in /dd/CMDS), ncgfx.l for cgfx (wcc -C -lg)
+  /dd/DEVSYS/NCL      nitros9-c-libs' library sources; to rebuild all
+                      three libraries on this machine (about 10 minutes):
+                        chd /dd/DEVSYS/NCL
+                        shell <mklib
   /dd/SYS/wcc68.msg   the C compiler's error messages
   /dd/SYS/n9mod.opt   was options for a NitrOS9 module source
   /dd/SYS/n9obj.opt   was options for a NitrOS9 object source (section)
@@ -50,6 +59,9 @@ Good to know:
   write a bare name to the execution directory (/dd/CMDS), so give
   them a full path to put the program somewhere else.
 - OS-9 will not redirect into a file that exists: delete it first.
+- A command longer than the shell's line (about 200 characters): put
+  the arguments in a file, one or more a line, and give was, wlink or
+  wcc --args=FILE (wcc -C -s ed.r --args=objs -f=/dd/devsys/ex/ed).
 - NitrOS9's grep (and one built from grep.as) ends with an error
   number such as ERROR #115 even when it worked: a bug in main's
   alib (FGETS_NOCR loses the end-of-file code), not in the build.

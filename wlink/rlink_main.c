@@ -8,6 +8,59 @@ static char *basenam();
 static B09fatal();
 static int lw_detect();
 
+#define ARGSFAIL(f, a) fatal(f, a)
+#define ARGSMEM(n) grab(n)
+
+/* --args=FILE: more arguments, read from FILE, separated by blanks or
+ * line ends, in place of that argument (devsys D100; was has it too).
+ * The OS-9 shell takes about 200 characters a line, and a program of
+ * many files needs more. Returns the new count; *avp the new vector. */
+#define MAXARGS 200
+static char *argvx[MAXARGS + 1];
+
+argsfile(ac, avp)
+int ac;
+char ***avp;
+{
+    char **av = *avp;
+    char word[256];
+    FILE *f;
+    int c, n, i, nx;
+
+    for (i = 0; i < ac; ++i)
+        if (strncmp(av[i], "--args=", 7) == 0)
+            break;
+    if (i == ac)
+        return ac;              /* none: argv as it is */
+    for (nx = i = 0; i < ac; ++i) {
+        if (strncmp(av[i], "--args=", 7) != 0) {
+            if (nx < MAXARGS) argvx[nx++] = av[i];
+            continue;
+        }
+        if ((f = fopen(av[i] + 7, "r")) == NULL)
+            ARGSFAIL("can't open --args file %s", av[i] + 7);
+        do {
+            n = 0;
+            /* 0x0d and 0x0a, not '\n': on OS-9 '\n' is CR */
+            while ((c = getc(f)) != EOF && c != ' ' && c != '\t'
+                    && c != 0x0d && c != 0x0a)
+                if (n < (int) sizeof(word) - 1)
+                    word[n++] = c;
+            if (n) {
+                word[n] = '\0';
+                if (nx >= MAXARGS)
+                    ARGSFAIL("more than %d arguments", MAXARGS);
+                argvx[nx] = ARGSMEM(n + 1);
+                strcpy(argvx[nx++], word);
+            }
+        } while (c != EOF);
+        fclose(f);
+    }
+    argvx[nx] = 0;
+    *avp = argvx;
+    return nx;
+}
+
 int
 main (argc, argv)
     int argc; char **argv;
@@ -21,6 +74,7 @@ main (argc, argv)
 #ifdef _OS9
     intercept (tidy);
 #endif
+    argc = argsfile (argc, &argv);
     filenames = argv;
 
     while (--argc > 0)

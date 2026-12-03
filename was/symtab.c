@@ -81,7 +81,7 @@ struct ref_xtrnal
  * ******************************************************************** */
 
 static char *
-#ifdef __STDC__
+#ifndef _OS9
 symkey (char *name)
 #else
 symkey (name)
@@ -112,7 +112,7 @@ symkey (name)
 }
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 namecmp (char *a, char *b)
 #else
 namecmp (a, b)
@@ -141,7 +141,7 @@ static long StatSyms, StatNameChars, StatBytes;
 #endif
 
 static SYMH *
-#ifdef __STDC__
+#ifndef _OS9
 bucket (char *name)
 #else
 bucket (name)
@@ -173,7 +173,7 @@ bucket (name)
 #endif
 
 static int
-#ifdef __STDC__
+#ifndef _OS9
 search (char *name, SYMH *node)
 #else
 search (name, node)
@@ -300,7 +300,7 @@ srch8 ldd [6,s]
 #endif
 
 SYMH
-#ifdef __STDC__
+#ifndef _OS9
 sym_find (char *name)
 #else
 sym_find (name)
@@ -319,7 +319,7 @@ sym_find (name)
  * ******************************************************************** */
 
 static SYMH
-#ifdef __STDC__
+#ifndef _OS9
 newsym (char *name)
 #else
 newsym (name)
@@ -346,7 +346,7 @@ sym_anon (ZILCH)
 }
 
 SYMH
-#ifdef __STDC__
+#ifndef _OS9
 sym_add (char *name)
 #else
 sym_add (name)
@@ -397,7 +397,7 @@ sym_add (name)
  * ******************************************************************** */
 
 SYMH
-#ifdef __STDC__
+#ifndef _OS9
 sym_after (SYMH h)
 #else
 sym_after (h)
@@ -412,7 +412,7 @@ sym_after (h)
  * ******************************************************************** */
 
 static SYMH
-#ifdef __STDC__
+#ifndef _OS9
 next (SYMH node)
 #else
 next (node)
@@ -433,7 +433,7 @@ next (node)
 }
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 sym_walk (void (*fn) (SYMH))
 #else
 sym_walk (fn)
@@ -466,7 +466,7 @@ sym_walk (fn)
  * ******************************************************************** */
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 sym_typ (SYMH h)
 #else
 sym_typ (h)
@@ -477,7 +477,7 @@ sym_typ (h)
 }
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 sym_msk (SYMH h)
 #else
 sym_msk (h)
@@ -488,7 +488,7 @@ sym_msk (h)
 }
 
 SVAL
-#ifdef __STDC__
+#ifndef _OS9
 sym_val (SYMH h)
 #else
 sym_val (h)
@@ -499,7 +499,7 @@ sym_val (h)
 }
 
 REFH
-#ifdef __STDC__
+#ifndef _OS9
 sym_refs (SYMH h)
 #else
 sym_refs (h)
@@ -510,7 +510,7 @@ sym_refs (h)
 }
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 sym_settyp (SYMH h, int v)
 #else
 sym_settyp (h, v)
@@ -530,7 +530,7 @@ sym_settyp (h, v)
 }
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 sym_setmsk (SYMH h, int v)
 #else
 sym_setmsk (h, v)
@@ -554,7 +554,7 @@ sym_setmsk (h, v)
  * read wrongly, with no prototype to convert it */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 sym_setv (SYMH h, SVAL v)
 #else
 sym_setv (h, v)
@@ -574,7 +574,7 @@ sym_setv (h, v)
 }
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 sym_setrefs (SYMH h, REFH r)
 #else
 sym_setrefs (h, r)
@@ -596,7 +596,7 @@ sym_setrefs (h, r)
 /* sym_name() - The symbol's name, copied: good until the next call. */
 
 char *
-#ifdef __STDC__
+#ifndef _OS9
 sym_name (SYMH h)
 #else
 sym_name (h)
@@ -614,7 +614,7 @@ sym_name (h)
  * ******************************************************************** */
 
 REFH
-#ifdef __STDC__
+#ifndef _OS9
 ref_new (int typ, int offset, REFH next)
 #else
 ref_new (typ, offset, next)
@@ -639,7 +639,7 @@ ref_new (typ, offset, next)
 }
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 ref_typ (REFH r)
 #else
 ref_typ (r)
@@ -650,7 +650,7 @@ ref_typ (r)
 }
 
 int
-#ifdef __STDC__
+#ifndef _OS9
 ref_off (REFH r)
 #else
 ref_off (r)
@@ -661,7 +661,7 @@ ref_off (r)
 }
 
 REFH
-#ifdef __STDC__
+#ifndef _OS9
 ref_next (REFH r)
 #else
 ref_next (r)
@@ -672,7 +672,7 @@ ref_next (r)
 }
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 ref_setnext (REFH r, REFH next)
 #else
 ref_setnext (r, next)
@@ -693,7 +693,7 @@ ref_setnext (r, next)
  * ******************************************************************** */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 sym_stats (long refs)
 #else
 sym_stats (refs)

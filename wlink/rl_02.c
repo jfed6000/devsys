@@ -367,9 +367,11 @@ L0937 (bp, do_vars)
     {
         /* lwlink accepts the same name exported by two objects (lwasm's
          * export pragma exports every label, e.g. "loop"); each object's
-         * own references were resolved when it was assembled. */
+         * own references were resolved when it was assembled. Every
+         * lwasm-style object exports __lwsec, a marker (D17): a Microware
+         * mainline may use a library of them (nitros9-c-libs, D90). */
 
-        if (L1bcf (my_sym) && ! LwLink)
+        if (L1bcf (my_sym) && ! LwLink && strcmp (my_sym->sname, "__lwsec"))
         {
             fprintf (stderr, "symbol already defined: %-8s in %s\n",
                     my_sym->sname, newobj->obname);
@@ -770,7 +772,7 @@ lastobfile(curob)
  * ******************************************************************** */
 
 static SYMDAT *
-#ifdef __STDC__
+#ifndef _OS9
 newalias (SYMDAT *def, char *name)
 #else
 newalias (def, name)
@@ -790,7 +792,7 @@ newalias (def, name)
  * reference to a longer name that starts with its 8 characters */
 
 void
-#ifdef __STDC__
+#ifndef _OS9
 v0alias (OBFILES *ob, SYMDAT *def, int nosize)
 #else
 v0alias (ob, def, nosize)
@@ -837,7 +839,7 @@ v0alias (ob, def, nosize)
  * definition of its first 8 characters, given an alias, or NULL */
 
 SYMDAT *
-#ifdef __STDC__
+#ifndef _OS9
 v0match (char *name)
 #else
 v0match (name)

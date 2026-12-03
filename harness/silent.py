@@ -13,7 +13,8 @@ proof for the native chain (native.py cc builds and runs longret.c).
               errno, 0 for "bad -D value".
   3. wcpp     wcpp out of memory (16 pages, in the model) writes its
               fatal record, and wcc68 then reports it and exits non-zero,
-              so wcc stops. No fix was needed; this keeps it so.
+              so wcc stops. No fix was needed; this keeps it so. Natively
+              that is wcc68p1, the pass that reads wcpp's output (D74).
   4. macros   two was runs in one directory don't share a macro file
               ("rma.tmp"): four at once, three times, each must equal a
               run on its own.
@@ -33,12 +34,45 @@ proof for the native chain (native.py cc builds and runs longret.c).
               a module is written raw without its references, and was
               dropped them, leaving 0 and exit status 0, where lwasm says
               "Undefined symbol". In code, fdb/fcb and an indexed operand.
+  9. export   lwasm's export and extern directives (D76): was took
+              "sym export" for a label at the current address, and made
+              "label:" global. harness/native/export.asm: was's globals
+              must be lwasm's exports (lwobjdump), and exporting a symbol
+              never defined must fail.
+ 10. proto    C89 prototypes in wcc68 (D77): arguments converted to their
+              parameters' types, "...", (void), fp(x), prototypes in
+              typedefs and arrays of function pointers, a typedef'd array
+              indexed. harness/native/proto.c, built and run like longret.
+ 11. c89      C89's other features in wcc68 so far (D78): u/l/f suffixes
+              (-1 < 10U is false), '\a', const and volatile.
+              harness/native/c89.c, built and run like longret.
+ 12. voiderr  C89's void rules (D80): harness/native/voiderr.c must get
+              an error on each line marked "error" and no other, and
+              none at all with -k (K&R: void is an int).
+ 13. datetime wcpp's __DATE__ and __TIME__ (D81): harness/native/
+              datetime.c, built and run like longret.
+ 14. structs  C89's structs (D83): harness/native/structs.c, built and
+              run like longret.
+ 15. dollar   '$' inside names (D85): harness/native/dollar.c, built and
+              run like longret.
+ 16. stdarg   <stdarg.h> (D88): harness/native/stdarg.c, built and run
+              like longret.
+ 17. cmocasm  CMOC's asm { } and asm functions (D89): harness/native/
+              cmocasm.c, built and run like longret; its asm text must
+              reach the assembler untouched by wco68 (a bsr stays a bsr).
+ 18. c99init  C99's automatic aggregates with run-time values (D93):
+              harness/native/c99init.c, built and run like longret.
+ 19. ucinc    ++uc == 0 and the like on an unsigned char (D94): harness/
+              native/ucinc.c, built and run like longret.
+ 20. regcmp   a pointer compared while still in a register (D97): harness/
+              native/regcmp.c, built and run like longret.
 
   python3 harness/silent.py [--keep]
 """
 import argparse
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -112,6 +146,65 @@ def check_unsgn():
     return build_and_run("unsgn")
 
 
+def check_proto():
+    return build_and_run("proto")
+
+
+def check_c89():
+    return build_and_run("c89")
+
+
+def check_dollar():
+    return build_and_run("dollar")
+
+
+def check_stdarg():
+    return build_and_run("stdarg")
+
+
+def check_c99init():
+    return build_and_run("c99init")
+
+
+def check_ucinc():
+    return build_and_run("ucinc")
+
+
+def check_regcmp():
+    return build_and_run("regcmp")
+
+
+def check_cmocasm():
+    ok, msg = build_and_run("cmocasm")
+    text = open(os.path.join(WORK, "cmocasm", "x.a"), "rb").read().decode("latin-1")
+    kept = "bsr   cmasm1" in text
+    return ok and kept, msg + ("" if kept else "; wco68 changed the asm text")
+
+
+def check_voiderr():
+    d = os.path.join(WORK, "voiderr")
+    os.makedirs(d)
+    src = os.path.join(HERE, "native", "voiderr.c")
+    want = [n for n, line in enumerate(open(src), 1) if "/* error" in line]
+    p = run([os.path.join(DCC, "CPP/wcpp"), src], d)
+    open(os.path.join(d, "x.i"), "wb").write(p.stdout)
+    got = []
+    for k in ([], ["-k"]):
+        r = run([os.path.join(DCC, "CC09/wcc68")] + k + ["x.i", "-o=x.a"], d)
+        got.append(sorted(set(int(m) for m in re.findall(
+            rb":(\d+): \*\*\*", r.stdout + r.stderr))))
+    ok = got[0] == want and got[1] == []
+    return ok, f"errors on lines {got[0]} (want {want}); with -k {got[1]}"
+
+
+def check_datetime():
+    return build_and_run("datetime")
+
+
+def check_structs():
+    return build_and_run("structs")
+
+
 def check_errexit():
     d = os.path.join(WORK, "errexit")
     os.makedirs(d)
@@ -152,17 +245,35 @@ def check_undef():
     return p.returncode != 0 and len(named) == 3, f"status {p.returncode}, {len(named)} of 3 named"
 
 
+def check_export():
+    d = os.path.join(WORK, "export")
+    os.makedirs(d)
+    src = os.path.join(HERE, "native", "export.asm")
+    p = run([LAS, "-o=e.r", src], d)
+    dump = run([sys.executable, os.path.join(HERE, "rofdump.py"), "e.r"], d).stdout.decode()
+    ours = set(re.findall(r"^    (\w+) +(?:code|const)", dump, re.M)) - {"__lwsec"}
+    run([lwdiff.DEFAULT_LWASM, "--format=obj", "--output=e.o", src], d)
+    lw = run([os.path.join(os.path.dirname(lwdiff.DEFAULT_LWASM), "lwobjdump"), "e.o"], d)
+    text = lw.stdout.decode().split("Exported symbols")[1:]
+    theirs = set(re.findall(r"^\s+(\w+)=", text[0].split("Incomplete")[0], re.M)) if text else set()
+    open(os.path.join(d, "u.asm"), "w").write(" export nosuch\n section code\n rts\n endsect\n")
+    u = run([LAS, "-o=u.r", "u.asm"], d)
+    ok = p.returncode == 0 and ours and ours == theirs and u.returncode != 0
+    return ok, (f"{len(ours)} globals, lwasm {len(theirs)} exports, "
+                f"{'same' if ours == theirs else 'DIFFERENT'}; undefined export status {u.returncode}")
+
+
 def check_dcpp():
     d = os.path.join(WORK, "wcpp")
     os.makedirs(os.path.join(d, "CMDS"))
     objs = run(["make", "-s", "-f", "GNUmakefile", "print-wcpp"], NATIVE).stdout.decode().split()
     have = [os.path.join(NATIVE, "obj", "wcpp", o + ".r") for o in objs]
     if not objs or not all(os.path.exists(f) for f in have) or \
-            not os.path.exists(os.path.join(NATIVE, "bin", "wcc68")):
+            not os.path.exists(os.path.join(NATIVE, "bin", "wcc68p1")):
         return False, "build native/ first (make -f GNUmakefile there)"
     run([LLINK, "-o=CMDS/dcpp16", "-n=dcpp16", "-M=16", os.path.join(LIB, "cstart.r")] + have +
         ["-l=" + os.path.join(LIB, "sys.l"), "-l=" + os.path.join(LIB, "clib.l")], d)
-    shutil.copy(os.path.join(NATIVE, "bin", "wcc68"), os.path.join(d, "CMDS"))
+    shutil.copy(os.path.join(NATIVE, "bin", "wcc68p1"), os.path.join(d, "CMDS"))
     for f in glob.glob(os.path.join(CINCLUDE, "**", "*"), recursive=True):
         if os.path.isfile(f):
             cr_copy(f, os.path.join(d, "DEFS", os.path.relpath(f, CINCLUDE)))
@@ -172,11 +283,11 @@ def check_dcpp():
     out = os.path.join(d, "src", "lex.i")
     p1 = os9run(d, "src", os.path.join(d, "CMDS/dcpp16"), ["lex.c"], out)
     record = b"out of memory" in open(out, "rb").read() if os.path.exists(out) else False
-    p2 = os9run(d, "src", os.path.join(d, "CMDS/wcc68"), ["lex.i", "-o=lex.a"],
+    p2 = os9run(d, "src", os.path.join(d, "CMDS/wcc68p1"), ["lex.i", "-o=lex.w"],
                 os.path.join(d, "c68"))
     ok = record and p2.returncode != 0
     return ok, (f"wcpp status {p1.returncode} (by design), error record "
-                f"{'written' if record else 'MISSING'}; wcc68 status {p2.returncode}")
+                f"{'written' if record else 'MISSING'}; wcc68p1 status {p2.returncode}")
 
 
 def check_macros():
@@ -216,7 +327,13 @@ def main():
     for name, check in (("longret", check_longret), ("errexit", check_errexit),
                         ("wcpp", check_dcpp), ("macros", check_macros),
                         ("regwidth", check_regwidth), ("unsgn", check_unsgn),
-                        ("cstr", check_cstr), ("undef", check_undef)):
+                        ("cstr", check_cstr), ("undef", check_undef),
+                        ("export", check_export), ("proto", check_proto),
+                        ("c89", check_c89), ("voiderr", check_voiderr),
+                        ("datetime", check_datetime), ("structs", check_structs),
+                        ("dollar", check_dollar), ("stdarg", check_stdarg),
+                        ("cmocasm", check_cmocasm), ("c99init", check_c99init),
+                        ("ucinc", check_ucinc), ("regcmp", check_regcmp)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

@@ -15,5 +15,6 @@
 
 char *bank_ptr ();
 unsigned bank_alloc ();
+int bank_ok ();
 void bank_done ();
 void bank_stats ();

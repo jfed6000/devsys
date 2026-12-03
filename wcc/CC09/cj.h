@@ -162,8 +162,9 @@ typedef unsigned SYM;       /* a symbol; 0 is none */
 /* INTP: an int that can also carry a pointer (step 33, D72). wcc68 passes
  * either through some parameters (gen's arg, deref's val): on the 6809 and
  * in a 32-bit Linux build an int holds a pointer, in a 64-bit one it can't.
- * wcpp doesn't define __STDC__, so on the 6809 INTP is int, as before. */
-#ifdef __STDC__
+ * wcpp defines _OS9 (and no Linux compiler does), so on the 6809 INTP is
+ * int, as before. */
+#ifndef _OS9
 #include <stdint.h>
 typedef intptr_t INTP;
 #else
@@ -264,9 +265,10 @@ symrec *symp();
 #define SYMP(s)           ((symrec *) bank_ptr(s))
 #endif
 char *bank_ptr();
+int bank_ok();
 
-SYM lookup(), symanon();
-CELL cons();
+SYM lookup(), symanon(), symmember();
+CELL cons(), withcell();
 char *symname();
 
 typedef struct expstr {
@@ -276,7 +278,7 @@ typedef struct expstr {
     short op;               /* operator */
     union {
         int num;            /* numeric value */
-#ifdef __STDC__
+#ifndef _OS9
         INTP ip;            /* newnode's value, int or pointer (step 33) */
 #endif
         SYM sp;             /* symbol */
@@ -296,10 +298,14 @@ typedef struct expstr {
 
 #define NODESIZE sizeof(expnode)
 
+expnode *strass(), *optnode();  /* optim.c, step 34 */
+
 typedef struct initstruct {
     struct initstruct *initnext;    /* next initializer */
     expnode *initp;                 /* ptr to initializer expression */
     SYM initname;                   /* dude being initialized */
+    expnode *initelts;              /* C99: its elements that aren't
+                                     * constants (inits.c, D93) */
 } initnode;
 
 /* object sizes - char is by definition 1 */
@@ -309,6 +315,8 @@ typedef struct initstruct {
 #ifdef  DOFLOATS
 #define FLOATSIZE   4
 #define DOUBLESIZE  8
+#define DSIZE       (mflag ? 4 : DOUBLESIZE)    /* -m: CMOC's double is an
+                                 * IEEE single, as its float (D94) */
 #endif
 
 #define POINTSIZE   2
@@ -355,7 +363,8 @@ typedef struct initstruct {
 #define UNION       10
 #define LABEL       11
 #define USTRUCT     12  /* incomplete struct or union type */
-/* 13, 14, 15 free */
+#define VOID        13  /* C89's void (step 34); with -k, void is an int */
+/* 14, 15 free */
 
 /* storage classes */
 #define ARG         16  /* function arguments */
@@ -369,7 +378,21 @@ typedef struct initstruct {
 #define EXTERND     24  /* extern direct */
 #define STATICD     25  /* static direct */
 #define EXTDEF      26
-/* 27..31 free */
+#define VOIDK       27  /* the keyword void (step 34, C89: an int for now);
+                         * under 128: lex.c's kwtypes[] is a char */
+#define QUALK       28  /* const and volatile (step 34, C89): dropped by
+                         * the lexer, so allowed wherever a qualifier is */
+#define ENUMK       29  /* the keyword enum (step 34, C89) */
+#define ASMK        49  /* CMOC's asm: "asm { text }" a statement, before
+                         * a function definition no prologue or epilogue
+                         * (step 34, nitros9-c-libs' printf.c) */
+#define NORTSK      50  /* CMOC's __norts__: no rts after an asm function */
+#define INCODE      1   /* -m: a global's offset (else unused) when it is a
+                         * const object in the code, read ,pcr as CMOC
+                         * puts it in rodata (D90) */
+#define ENUMC       30  /* storage of an enumeration constant: offset is
+                         * its value */
+#define ENUMTAG     31  /* storage of an enum's tag */
 #define RETURN      32
 #define IF          33
 #define WHILE       34
@@ -527,7 +550,9 @@ typedef struct initstruct {
 #define CHALVE      170 /* char division by two */
 #define UCHALVE     171 /* uchar division by two */
 
-/* 172..189 reserved for expansion */
+#define ELLIPSIS    172 /* ... in a prototype (step 34, C89) */
+
+/* 173..189 reserved for expansion */
 
 #define ASSPLUS     190 /* += */
 #define ASSMIN      191 /* -= */
@@ -599,6 +624,11 @@ global direct int   lineno,     /* current line number */
                     stlev,      /* stack reservation level */
                     callflag,   /* function call flag */
                     sflag,      /* suppress stack checking code */
+                    kflag,      /* -k: K&R, void is an int (step 34) */
+                    qconst,     /* the lexer dropped a "const" (D90) */
+                    mflag,      /* -m: CMOC's calling convention: C names
+                                 * get a '_', a long result goes through a
+                                 * hidden pointer (step 34, D90) */
 #ifdef PROF
                     pflag,      /* if set generate profile calls */
 #endif
@@ -662,6 +692,14 @@ global char line[LINESIZE],     /* input line buffer */
 extern  char    strname[];      /* string file name */
 
 /*  label state structure  */
+#ifdef WPASS1
+/* pass 1 of the split wcc68: the object lives in pass 2 (ir.h); pass 1
+ * keeps its id, and the label id it last gave it, which it reads back */
+typedef struct {
+    int     labid,
+            labnum;
+} labstruc;
+#else
 typedef struct {
     int     labnum,
             labsp;
@@ -670,6 +708,7 @@ typedef struct {
             *labxreg;
 #endif
 } labstruc;
+#endif
 
 
 #include "msgs.h"
@@ -696,7 +735,7 @@ extern  CELL dimwalk();
  * argument (and give gen's missing ones 0), calling gen_, doref_ and
  * deref_; codgen.c defines them as GENFN, DOREFFN, DEREFFN. On the 6809
  * nothing changes. NODEVAL is newnode's store into a node's value. */
-#ifdef __STDC__
+#ifndef _OS9
 expnode *newnode(int op, expnode *left, expnode *right, INTP value, int lno, char *errpnt);
 int gen_(int op, int rtype, INTP arg, expnode *val);
 int doref_(int reg, int arg, INTP val, int offset);
