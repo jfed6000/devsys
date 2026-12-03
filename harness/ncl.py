@@ -12,6 +12,8 @@ startup and the helpers it lacks are clib's cmoc_cstart.r and cmoc.l.
   python3 harness/ncl.py --only longtest [--show]
   python3 harness/ncl.py --build-only   # what native.py's ncl suite uses
   python3 harness/ncl.py --utils [--mame]   # their utils/ and cgfx/ (D96-D98)
+  python3 harness/ncl.py --src DIR ...      # another tree (NCL_SRC=DIR for
+                                            # native.py's suites too)
 
 The source is a clone at the commit harness/ncl.lock names, in
 corpus/nitros9-c-libs (made on first use, never edited). Its lib/ is
@@ -40,10 +42,14 @@ sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402  (clean_env)
 
 LOCK = os.path.join(HERE, "ncl.lock")
-SRC = os.path.join(ROOT, "corpus", "nitros9-c-libs")
+PINNED = os.path.join(ROOT, "corpus", "nitros9-c-libs")
+# NCL_SRC (or --src): another tree of theirs, e.g. a working branch of
+# the jfed6000 fork for a PR, used as it is (no lock), with its own
+# work directory; native.py's ncl, ncllib and nclutils suites follow it
+SRC = os.path.abspath(os.environ["NCL_SRC"]) if os.environ.get("NCL_SRC") else PINNED
 NFP09 = os.path.join(ROOT, "corpus", "nfp09")
 FPO9 = os.path.join(NFP09, "ROM", "Float09.bin")    # D94
-WORK = os.path.join(HERE, "out", "ncl")
+WORK = os.path.join(HERE, "out", "ncl" if SRC == PINNED else "ncl-src")
 WCPP = os.path.join(ROOT, "wcc", "CPP", "wcpp")
 WCC68 = os.path.join(ROOT, "wcc", "CC09", "wcc68")
 WCO68 = os.path.join(ROOT, "wcc", "COpt", "wco68")
@@ -68,7 +74,9 @@ def run(argv, cwd, stdin=None, stdout=None):
 def setup():
     """The clones at the locked commits: nitros9-c-libs, then nfp09."""
     locks = [l.split() for l in open(LOCK) if l.strip() and not l.startswith("#")]
-    for (url, commit), dest in zip(locks, (SRC, NFP09)):
+    for (url, commit), dest in zip(locks, (PINNED, NFP09)):
+        if dest == PINNED and SRC != PINNED:
+            continue                    # a tree of the caller's, as it is
         if not os.path.isdir(os.path.join(dest, ".git")):
             subprocess.run(["git", "clone", "-q", url, dest], check=True)
         have = subprocess.run(["git", "-C", dest, "rev-parse", "HEAD"], capture_output=True,
@@ -630,10 +638,20 @@ def main():
     ap.add_argument("--mame", action="store_true",
                     help="run the tests in MAME, each on a fresh disk (about 10 s each)")
     ap.add_argument("--seconds", type=int, default=600, help="--mame: emulated seconds per test")
+    ap.add_argument("--src", help="their tree to build instead of the pinned clone "
+                                  "(as NCL_SRC; a working branch for a PR)")
     ap.add_argument("--utils", action="store_true",
                     help="their utils/ and cgfx/ instead: build, run a script of the "
                          "utilities in the model (--mame: on the F256)")
     args = ap.parse_args()
+    if args.src:
+        global SRC, WORK
+        SRC = os.path.abspath(args.src)
+        WORK = os.path.join(HERE, "out", "ncl-src")
+    if SRC != PINNED:
+        head = subprocess.run(["git", "-C", SRC, "log", "--oneline", "-1"],
+                              capture_output=True, text=True).stdout.strip()
+        print(f"ncl: their tree {SRC} ({head or 'not a git tree'})")
     setup()
     if args.utils:
         ok = build_utils()
