@@ -245,3 +245,5 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-02 — ch 7 "Three pieces of C99": __func__, declarations after statements, run-time values in an automatic { } list on top of the static copy.
 - 2026-12-02 — ch 7 "Floats in CMOC mode": float formats, IEEE single for both types, helpers on Motorola's MC6839 (FPO9), ftoa's CMOC form; "When the compiler compiles itself wrong": the ++uc == 0 bug found by comparing the F256's and Linux's builds.
 - 2026-12-03 — ch 7 "Building their utilities": three kinds of failure (wco68's 100-byte lines in asm text, DCC's register compare bug, an implicit int defined void), the model's memory versus NitrOS9's, CR line ends.
+- 2026-12-03 — ch 7 "Building their utilities": the permanent checks (ncl.py --utils, native.py nclutils) and wcc -C -lg.
+- 2026-12-03 — ch 7 "Building their utilities": --args=FILE in wlink and wcc; the shell's line and cstart's 30 arguments, two limits.

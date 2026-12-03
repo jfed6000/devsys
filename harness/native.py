@@ -383,13 +383,17 @@ def put_ncl(dsk):
     os9("del", f"{dsk},CMDS/FPO9", check=False)
     put(ncl.FPO9, f"{dsk},CMDS/FPO9")
     os9("attr", "-q", "-pe", "-npw", "-pr", "-e", "-w", "-r", f"{dsk},CMDS/FPO9")
-    inc = os.path.join(ncl.SRC, "include")
-    for root, dirs, files in os.walk(inc):
-        rel = os.path.relpath(root, inc)
-        target = "DEFS/ncl" if rel == "." else "DEFS/ncl/" + rel
-        os9("makdir", f"{dsk},{target}", check=False)
-        for f in files:
-            put(os.path.join(root, f), f"{dsk},{target}/{f}", text=True)
+    # their headers, and cgfx's beside them (wcc has no -I); their cgfx
+    # as ncgfx.l, which wcc -C -lg links (D99)
+    for inc in (os.path.join(ncl.SRC, "include"), os.path.join(ncl.SRC, "cgfx", "include")):
+        for root, dirs, files in os.walk(inc):
+            rel = os.path.relpath(root, inc)
+            target = "DEFS/ncl" if rel == "." else "DEFS/ncl/" + rel
+            os9("makdir", f"{dsk},{target}", check=False)
+            for f in files:
+                put(os.path.join(root, f), f"{dsk},{target}/{f}", text=True)
+    ncl.build_cgfx()
+    put(os.path.join(ncl.WORK, "cgfx.l"), f"{dsk},LIB/ncgfx.l")
     return ncl
 
 
@@ -443,7 +447,11 @@ def stage_ncllib(dsk, root):
     Returns (ncl module, member order, command lines)."""
     ncl = put_ncl(dsk)
     obj = os.path.join(ncl.WORK, "lib")
-    built = sorted(f[:-2] for f in os.listdir(obj) if f.endswith(".r"))
+    # the members in their makefile's order, as ncl.build_lib gives
+    # link_order: members that don't call each other can go either way,
+    # and a library in another order links other modules (D100: sorted
+    # here, the F256's ncl.l linked every program differently)
+    built = [m for m in ncl.base_mods() if os.path.exists(os.path.join(obj, m + ".r"))]
     order, _ = ncl.link_order(obj, built)
     for d in (root, f"{root}/lib", f"{root}/include", f"{root}/obj"):
         os9("makdir", f"{dsk},{d}", check=False)
@@ -474,6 +482,16 @@ def stage_ncllib(dsk, root):
         lines.append("merge " + " ".join(m + ".r" for m in order[i:i + 12]) + f" >-{parts[-1]}")
     lines.append("merge " + " ".join(parts) + " >-ncl.l")
     return ncl, order, lines
+
+
+def members(lib):
+    """A library's members: each ROF without its assembly date (header
+    bytes 7-11), in order."""
+    import ncl
+    out, b = [], open(lib, "rb").read()
+    for m in ncl.split_rofs(b):
+        out.append(m[:7] + m[12:])
+    return out
 
 
 def suite_ncllib(dsk):
@@ -509,9 +527,152 @@ def suite_ncllib(dsk):
         ref = os.path.getsize(os.path.join(ncl.WORK, "ncl.l"))
         hello = (os9_text(f"{dsk},T/L/hello.out") or "").strip()
         hok = hello == "Hello world!"
-        print(f"ncllib: the F256's ncl.l {size:,} bytes (host {ref:,}); hello built with it "
+        same = size and open(lib, "rb").read() == open(os.path.join(ncl.WORK, "ncl.l"), "rb").read()
+        # the whole library, as its members (the dates aside) and their order
+        same = same or (size and members(lib) == members(os.path.join(ncl.WORK, "ncl.l")))
+        print(f"ncllib: the F256's ncl.l {size:,} bytes (host {ref:,}), "
+              + ("the same members in the same order" if same else "DIFFERENT members or order")
+              + "; hello built with it "
               + ("printed Hello world!" if hok else f"FAILED ({hello[:80]!r})"))
-        return good == len(order) and size == ref and hok
+        return good == len(order) and size == ref and same and hok
+    return lines, check
+
+
+def suite_nclutils(dsk):
+    """nitros9-c-libs' cgfx/ and utils/ built on the F256 (D99): cgfx's
+    members (was --lwasm, wcc -C -s -2 -r) merged in ncl.py's order into
+    ncgfx.l, each compared with the host's; each one-file utility built
+    by wcc -C, compared with the host build and run on a line of
+    ncl.py's script; ed's and uemacs's files compiled (-r) and compared
+    (their links name more files than the shell's line holds)."""
+    ncl = put_ncl(dsk)
+    ncl.build_lib("ncl")
+    order, _ = ncl.build_cgfx()
+    single = [n for n in ncl.utils() if n not in ncl.UTIL_DIRS]
+    for n in ncl.utils():
+        ncl.build_util(n)
+    cg = os.path.join(ncl.SRC, "cgfx")
+    u = os.path.join(ncl.SRC, "utils")
+    for d in ("T/G", "T/G/cgfx", "T/G/obj", "T/G/u") + tuple(f"T/G/{d}" for d in ncl.UTIL_DIRS) \
+            + tuple(f"T/G/{d}/obj" for d in ncl.UTIL_DIRS):
+        os9("makdir", f"{dsk},{d}", check=False)
+    lines = ["chd /dd/T/G/cgfx"]
+    for m in order:
+        if os.path.exists(os.path.join(cg, m + ".c")):
+            put(os.path.join(cg, m + ".c"), f"{dsk},T/G/cgfx/{m}.c", text=True)
+            lines.append(f"wcc -C -s -2 -r=/dd/T/G/obj {m}.c >-{m}.out >>-{m}.err")
+        else:
+            put(os.path.join(cg, m + ".as"), f"{dsk},T/G/cgfx/{m}.as", text=True)
+            lines.append(f"was --lwasm {m}.as -o=/dd/T/G/obj/{m}.r >-{m}.out >>-{m}.err")
+    lines.append("chd /dd/T/G/obj")
+    parts = []
+    for i in range(0, len(order), 12):
+        parts.append(f"p{len(parts):02d}")
+        lines.append("merge " + " ".join(m + ".r" for m in order[i:i + 12]) + f" >-{parts[-1]}")
+    lines.append("merge " + " ".join(parts) + " >-ncgfx.l")
+    lines.append("chd /dd/T/G/u")
+    for f, t in ncl.UTIL_FILES.items():
+        path = os.path.join(WORK, "u_" + f)
+        open(path, "w", newline="").write(t)
+        put(path, f"{dsk},T/G/u/{f}")
+    runs = dict(ncl.util_runs())
+    tried = {}
+    for n in single:
+        put(os.path.join(u, n + ".c"), f"{dsk},T/G/u/{n}.c", text=True)
+        lines.append(f"wcc -C -s -2 {n}.c -f=nu_{n} -n={n} >-{n}.cout >>-{n}.cerr")
+        cmd = next((c for c in runs if c.split()[0] == n and "edout" not in c), None)
+        if cmd:
+            tried[n] = cmd
+            lines.append(f"nu_{cmd} >-{n}.run >>-{n}.rerr")
+    for d in ncl.UTIL_DIRS:
+        lines.append(f"chd /dd/T/G/{d}")
+        for f in sorted(os.listdir(os.path.join(u, d))):
+            if f.endswith((".c", ".h")):
+                put(os.path.join(u, d, f), f"{dsk},T/G/{d}/{f}", text=True)
+            if f.endswith(".c"):
+                lines.append(f"wcc -C -s -2 -r=obj {f} >-{f[:-2]}.out >>-{f[:-2]}.err")
+        # the link: more files than the shell's line holds, so through
+        # wcc --args=FILE (D100), in the host's order
+        srcs = sorted(f[:-2] for f in os.listdir(os.path.join(u, d)) if f.endswith(".c"))
+        path = os.path.join(WORK, f"{d}.args")
+        with open(path, "w") as f:
+            f.write("\n".join(f"obj/{m}.r" for m in srcs) + "\n")
+        put(path, f"{dsk},T/G/{d}/link.args", text=True)
+        lines.append(f"wcc -C -s -2 --args=link.args -f=nu_{d} -n={d} >-link.out >>-link.err")
+    lines += ["chd /dd/T/G/u", "nu_ed <edcmds >-ed.run >>-ed.rerr", "nu_cat edout >-edcat.run"]
+
+    def check():
+        tmp = os.path.join(WORK, "nclutils")
+        os.makedirs(tmp, exist_ok=True)
+        ok = True
+        good, bad = 0, []
+        for m in order:
+            out = os.path.join(tmp, m + ".r")
+            if get(f"{dsk},T/G/obj/{m}.r", out) and rof_equal(
+                    open(out, "rb").read(), open(os.path.join(ncl.WORK, "cgfx", m + ".r"), "rb").read()):
+                good += 1
+            else:
+                bad.append(m)
+        lib = os.path.join(tmp, "ncgfx.l")
+        size = os.path.getsize(lib) if get(f"{dsk},T/G/obj/ncgfx.l", lib) else 0
+        ref = os.path.getsize(os.path.join(ncl.WORK, "cgfx.l"))
+        print(f"nclutils: cgfx {good} of {len(order)} members built on the F256 identical "
+              f"to the host's; ncgfx.l {size:,} bytes (host {ref:,})")
+        for m in bad[:8]:
+            print(f"  {m}: " + ((os9_text(f"{dsk},T/G/cgfx/{m}.err") or "").strip()
+                                .replace("\n", " | ")[-300:] or "differs"))
+        ok = ok and not bad and size == ref
+        good, ran, bad = 0, 0, []
+        for n in single:
+            out = os.path.join(tmp, n)
+            same = get(f"{dsk},CMDS/nu_{n}", out) and \
+                open(out, "rb").read() == open(os.path.join(ncl.WORK, "UCMDS", n), "rb").read()
+            right = True
+            if n in tried:
+                right = ncl.util_judge(os9_text(f"{dsk},T/G/u/{n}.run") or "", runs[tried[n]])
+                ran += right
+            good += bool(same)
+            if not same or not right:
+                bad.append(n)
+                print(f"  {n}: " + ("identical" if same else "differs from the host build")
+                      + ("" if right else ", ran wrong: "
+                         + repr((os9_text(f"{dsk},T/G/u/{n}.run") or "")[:120]))
+                      + " " + (os9_text(f"{dsk},T/G/u/{n}.cerr") or "").strip()[:300])
+        for n, f in (("ed", "ed.run"), ("cat edout", "edcat.run")):
+            cmd = next(c for c in runs if c.startswith(n))
+            right = ncl.util_judge(os9_text(f"{dsk},T/G/u/{f}") or "", runs[cmd])
+            ran += right
+            tried[cmd] = cmd
+            if not right:
+                bad.append(n)
+                print(f"  {cmd}: ran wrong: " + repr((os9_text(f"{dsk},T/G/u/{f}") or "")[:120]))
+        print(f"nclutils: {good} of {len(single)} utilities built on the F256 identical to "
+              f"the host's; {ran} of {len(tried)} run right")
+        ok = ok and not bad
+        for d in ncl.UTIL_DIRS:
+            srcs = sorted(f[:-2] for f in os.listdir(os.path.join(u, d)) if f.endswith(".c"))
+            good, bad = 0, []
+            for m in srcs:
+                out = os.path.join(tmp, f"{d}_{m}.r")
+                if get(f"{dsk},T/G/{d}/obj/{m}.r", out) and rof_equal(
+                        open(out, "rb").read(),
+                        open(os.path.join(ncl.WORK, "u", d, m + ".r"), "rb").read()):
+                    good += 1
+                else:
+                    bad.append(m)
+            out = os.path.join(tmp, "nu_" + d)
+            linked = get(f"{dsk},CMDS/nu_{d}", out) and \
+                open(out, "rb").read() == open(os.path.join(ncl.WORK, "UCMDS", d), "rb").read()
+            print(f"nclutils: {d} {good} of {len(srcs)} files compiled on the F256 identical "
+                  f"to the host's; linked through wcc --args "
+                  + ("identical" if linked else "FAILED or differs: " + (
+                      os9_text(f"{dsk},T/G/{d}/link.err") or "").strip()[-300:]))
+            ok = ok and linked
+            for m in bad[:5]:
+                print(f"  {m}.c: " + ((os9_text(f"{dsk},T/G/{d}/{m}.err") or "").strip()
+                                      .replace("\n", " | ")[-300:] or "differs"))
+            ok = ok and not bad
+        return ok
     return lines, check
 
 
@@ -1374,6 +1535,7 @@ def suite_topwin(dsk):
 
 SUITES = {"was": suite_las, "las": suite_las, "link": suite_link, "cc": suite_cc, "make": suite_make,
           "progs": suite_progs, "ncl": suite_ncl, "ncllib": suite_ncllib,
+          "nclutils": suite_nclutils,
           "self": suite_self, "lw": suite_lw,
           "obj": suite_obj, "img": suite_img, "topwin": suite_topwin}
 DEFAULT = ["was", "link", "cc", "make"]

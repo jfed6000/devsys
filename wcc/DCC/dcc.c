@@ -55,6 +55,59 @@ int code;
 }
 
 
+#define ARGSFAIL(f, a) error(f, a)
+#define ARGSMEM(n) malloc(n)
+
+/* --args=FILE: more arguments, read from FILE, separated by blanks or
+ * line ends, in place of that argument (devsys D100; was has it too).
+ * The OS-9 shell takes about 200 characters a line, and a program of
+ * many files needs more. Returns the new count; *avp the new vector. */
+#define MAXARGS 200
+static char *argvx[MAXARGS + 1];
+
+argsfile(ac, avp)
+int ac;
+char ***avp;
+{
+    char **av = *avp;
+    char word[256];
+    FILE *f;
+    int c, n, i, nx;
+
+    for (i = 0; i < ac; ++i)
+        if (strncmp(av[i], "--args=", 7) == 0)
+            break;
+    if (i == ac)
+        return ac;              /* none: argv as it is */
+    for (nx = i = 0; i < ac; ++i) {
+        if (strncmp(av[i], "--args=", 7) != 0) {
+            if (nx < MAXARGS) argvx[nx++] = av[i];
+            continue;
+        }
+        if ((f = fopen(av[i] + 7, "r")) == NULL)
+            ARGSFAIL("can't open --args file %s", av[i] + 7);
+        do {
+            n = 0;
+            /* 0x0d and 0x0a, not '\n': on OS-9 '\n' is CR */
+            while ((c = getc(f)) != EOF && c != ' ' && c != '\t'
+                    && c != 0x0d && c != 0x0a)
+                if (n < (int) sizeof(word) - 1)
+                    word[n++] = c;
+            if (n) {
+                word[n] = '\0';
+                if (nx >= MAXARGS)
+                    ARGSFAIL("more than %d arguments", MAXARGS);
+                argvx[nx] = ARGSMEM(n + 1);
+                strcpy(argvx[nx++], word);
+            }
+        } while (c != EOF);
+        fclose(f);
+    }
+    argvx[nx] = 0;
+    *avp = argvx;
+    return nx;
+}
+
 main (argc, argv)
 int argc;
 char **argv;
@@ -63,6 +116,7 @@ char **argv;
 	int           suffix, j, m, deltmpflg;
 	register char *p;
 
+	argc = argsfile (argc, &argv);
 	j = 0;
 	while ((--argc > 0) && (++j < 100)) {
 		if (*(p = *++argv) == '-') {
@@ -504,6 +558,23 @@ saver:
 
 	if ((filcnt == 1) && (suffarray[0] != 'r')) {
 		splcat (thisfilp = destfile);
+	} else if (filcnt > LINKFILES) {
+		/* more objects than wlink's startup takes as arguments
+		 * (cstart.a's MAXARGS, 30, with the options and libraries):
+		 * their names through a file, wlink --args=FILE, in their
+		 * place in the order (D100); removed as the other temporaries */
+		FILE *af;
+
+		strcpy (argsname, tmpname);
+		chgsuff (argsname, 'k');
+		if ((af = fopen (argsname, "w")) == NULL)
+			error ("can't create '%s'", argsname);
+		for (j = 0; j < filcnt; ++j)
+			fprintf (af, "%s\n", namarray[j]);
+		fclose (af);
+		sprintf (ofn, "--args=%s", argsname);
+		splcat (ofn);
+		thisfilp = argsname;
 	} else {
 		for (thisfilp = 0, j = 0; j < filcnt; ++j) {
 			splcat (namarray[j]);
@@ -515,7 +586,8 @@ saver:
 	}
 
 	if (lgflg) {
-		sprintf (ofn, "-l=%s%scgfx.l", p, libdir);
+		/* -C: nitros9-c-libs' cgfx, built for CMOC's convention (D99) */
+		sprintf (ofn, "-l=%s%s%scgfx.l", p, libdir, Cflag ? "n" : "");
 		splcat (ofn);
 	}
 
@@ -819,11 +891,12 @@ usage()
 		"   -V           Show version info",
 		"   -w           Waste the compile (do error checking only)",
 		"   -z           Debug mode (do not run commands)",
+		"   --args=<file> More arguments, read from a file",
 		"Linker options:",
 		"   -b=<path>    Use an alternate \"cstart\"",
 		"   -e<#>        Set edition of output module",
 		"   -l=<path>    Link with a library file",
-		"   -lg          Link with cgfx.l             (Graphics library)",
+		"   -lg          Link with cgfx.l (-C: ncgfx.l) (Graphics library)",
 		"   -ll          Link with lexlib.l         (Lex helper library)",
 		"   -ls          Link with sys.l                (System library)",
 		"   -M           Ask linker for linkage map",

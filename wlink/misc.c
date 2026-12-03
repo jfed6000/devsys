@@ -81,6 +81,7 @@ L1bcf(symbl)
 int
 fatal (msg, s1, s2, s3)
 char *msg;
+INTP s1, s2, s3;    /* an int or a string: 64-bit Linux cut a pointer (D100) */
 {
     int errcode = errno;
 

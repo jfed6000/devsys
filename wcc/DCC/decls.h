@@ -4,6 +4,7 @@
 #ifndef DECLS_H
 #define DECLS_H
 
+extern int argsfile();
 extern int chgsuff();
 extern char *chkccdev();
 extern int cleanup();

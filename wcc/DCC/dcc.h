@@ -75,6 +75,8 @@ direct char	*libdir = "/lib/";
 direct char	*defdrive = "/dd";
 
 char		tmpname[64] = "";
+char		argsname[64];	/* wlink's object names (D100) */
+#define LINKFILES 12	/* more objects than this go through argsname */
 char		p2parm[80];	/* pass 2's parameters (runpipe, step 34) */
 int		runpipe ();
 char		rlib[60] = "";

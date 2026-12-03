@@ -11,6 +11,7 @@ startup and the helpers it lacks are clib's cmoc_cstart.r and cmoc.l.
                                         # run each in the 6809 model
   python3 harness/ncl.py --only longtest [--show]
   python3 harness/ncl.py --build-only   # what native.py's ncl suite uses
+  python3 harness/ncl.py --utils [--mame]   # their utils/ and cgfx/ (D96-D98)
 
 The source is a clone at the commit harness/ncl.lock names, in
 corpus/nitros9-c-libs (made on first use, never edited). Its lib/ is
@@ -110,6 +111,41 @@ def compile_c(src, obj, name, incs, defs=()):
     if p.returncode:
         return "was: " + p.stdout.decode("latin-1")[-300:]
     return None
+
+
+def split_rofs(d):
+    """A library's members, each a ROF file's bytes (rofdump.py's walk)."""
+    def word(i):
+        return (d[i] << 8) | d[i + 1], i + 2
+
+    def skipname(i):
+        return d.index(0, i) + 1
+
+    out, i = [], 0
+    while i < len(d):
+        start = i
+        ver = d[i + 13]
+        idat, _ = word(i + 18)
+        idpd, _ = word(i + 20)
+        code, _ = word(i + 22)
+        i = skipname(i + 28)
+        count, i = word(i)
+        for _ in range(count):
+            i = skipname(i) + 3
+        i += code + idpd + idat
+        count, i = word(i)
+        for _ in range(count):
+            nref, i = word(skipname(i))
+            i += 3 * nref
+        count, i = word(i)
+        i += 3 * count
+        count, i = word(i) if ver > 0 else (0, i)
+        for _ in range(count):
+            i = skipname(i) + 2
+            nref, i = word(i)
+            i += 3 * nref
+        out.append(d[start:i])
+    return out
 
 
 def rof_names(path):
@@ -357,6 +393,235 @@ def mame(names, seconds):
     return good == len(names)
 
 
+# their utils/ and cgfx/ (D96-D98, 2026-12-03): the rest of their "make all"
+def make_var(d, var, mf="Makefile"):
+    """A makefile variable's words."""
+    mk = f"include {mf}\nprint:\n\t@echo $({var})\n"
+    p = subprocess.run(["make", "-s", "-C", d, "-f", "-", "print"],
+                       input=mk, capture_output=True, text=True)
+    return p.stdout.split()
+
+
+def incs():
+    return [os.path.join(SRC, "include"), os.path.join(SRC, "cgfx", "include")]
+
+
+def build_cgfx():
+    """work/cgfx.l from cgfx/Makefile's MODS, members ordered as lib/'s.
+    Its .as files need was --lwasm, as their makefile runs lwasm: 17
+    hold C3's RMA copy first, inside a false IFDEF NITROS9_C3, and was
+    would take its psect as the mode (D40). Returns (order, failed)."""
+    cg = os.path.join(SRC, "cgfx")
+    obj = os.path.join(WORK, "cgfx")
+    shutil.rmtree(obj, ignore_errors=True)
+    os.makedirs(obj)
+    built, failed = [], {}
+    for m in [x[:-2] for x in make_var(cg, "MODS")]:
+        if os.path.exists(os.path.join(cg, m + ".c")):
+            err = compile_c(os.path.join(cg, m + ".c"), obj, m, incs())
+        else:
+            p = run([WAS, "--lwasm", f"-o={os.path.join(obj, m + '.r')}", m + ".as"], cg)
+            err = ("was: " + p.stdout.decode("latin-1")[-300:]) if p.returncode else None
+        if err:
+            failed[m] = err
+        else:
+            built.append(m)
+    order, _ = link_order(obj, built)
+    with open(os.path.join(WORK, "cgfx.l"), "wb") as f:
+        for m in order:
+            f.write(open(os.path.join(obj, m + ".r"), "rb").read())
+    return order, failed
+
+
+UTIL_DIRS = ("ed", "uemacs")        # programs of several files
+
+
+def utils():
+    """utils/Makefile's UTILS, then ed and uemacs."""
+    return make_var(os.path.join(SRC, "utils"), "UTILS") + list(UTIL_DIRS)
+
+
+def build_util(name):
+    """work/UCMDS/NAME as their makefile, without -lcgfx (no utility
+    calls it); None, or what failed."""
+    obj = os.path.join(WORK, "u", name)
+    shutil.rmtree(obj, ignore_errors=True)
+    os.makedirs(obj)
+    os.makedirs(os.path.join(WORK, "UCMDS"), exist_ok=True)
+    u = os.path.join(SRC, "utils")
+    if name in UTIL_DIRS:
+        d = os.path.join(u, name)
+        srcs = sorted(f[:-2] for f in os.listdir(d) if f.endswith(".c"))
+        for m in srcs:
+            err = compile_c(os.path.join(d, m + ".c"), obj, m, [d] + incs())
+            if err:
+                return f"{m}.c: {err}"
+    else:
+        srcs = [name]
+        err = compile_c(os.path.join(u, name + ".c"), obj, name, incs())
+        if err:
+            return err
+    ncl = os.path.join(WORK, "ncl.l")
+    p = run([WLINK, os.path.join(CLIB, "cmoc_cstart.r")] + [m + ".r" for m in srcs] +
+            [f"-l={ncl}", f"-l={ncl}", f"-l={os.path.join(CLIB, 'cmoc.l')}", f"-l={ncl}",
+             f"-o={os.path.join(WORK, 'UCMDS', name)}", f"-n={name}"], obj)
+    if p.returncode:
+        return "wlink: " + (p.stdout + p.stderr).decode("latin-1")[:400]
+    return None
+
+
+def build_utils():
+    """cgfx.l and every utility; prints what failed; True if none."""
+    build_lib("ncl")
+    order, failed = build_cgfx()
+    print(f"ncl: cgfx/ {len(order)} of {len(order) + len(failed)} members built as cgfx.l")
+    for m, e in failed.items():
+        print(f"  {m}: " + " | ".join(e.strip().splitlines()[:3])[:200])
+    bad = {}
+    for n in utils():
+        e = build_util(n)
+        if e:
+            bad[n] = e
+    print(f"ncl: utils/ {len(utils()) - len(bad)} of {len(utils())} programs built")
+    for n, e in bad.items():
+        print(f"  {n}: " + " | ".join(e.strip().splitlines()[:3])[:200])
+    return not failed and not bad
+
+
+# input files (OS-9 lines end in CR) and a script of the utilities with
+# what each must print (lines compared without trailing blanks)
+UTIL_FILES = {"fruit": "banana\rapple\rcherry\rapple\r",
+              "hw": "hello world\rfoo bar baz\r",
+              "s1": "apple\rbanana\rkiwi\r",
+              "s2": "banana\rcherry\rkiwi\r",
+              "colon": "a:b:c\rd:e:f\r",
+              "edcmds": "r hw\r1s/world/there/\rw edout\rq\r"}
+UTIL_SCRIPT = r"""
+echo hello from wcc
+hello from wcc
+tr a-z A-Z <fruit
+BANANA|APPLE|CHERRY|APPLE
+sort fruit
+apple|apple|banana|cherry
+sort -r fruit
+cherry|banana|apple|apple
+wc fruit hw
+4 4 26 fruit|2 5 24 hw|6 9 50 total
+head -n 2 fruit
+banana|apple
+tail -n 1 fruit
+apple
+uniq -c fruit
+      1 banana|      1 apple|      1 cherry|      1 apple
+comm s1 s2
+apple|\t\tbanana|\tcherry|\t\tkiwi
+paste s1 s2
+apple\tbanana|banana\tcherry|kiwi\tkiwi
+cut -d : -f 2 colon
+b|e
+nl fruit
+     1  banana|     2  apple|     3  cherry|     4  apple
+seq 3 7
+3|4|5|6|7
+cksum hw
+2319365421 24 hw
+basename /dd/cmds/foo.c .c
+foo
+dirname /dd/cmds/foo
+/dd/cmds
+cal 6 2025
+      June 2025|Su Mo Tu We Th Fr Sa| 1  2  3  4  5  6  7| 8  9 10 11 12 13 14|15 16 17 18 19 20 21|22 23 24 25 26 27 28|29 30
+od -c hw
+0000000 h e l l o   w o r l d  \n f o o|0000020 b a r   b a z  \n|0000030
+ed <edcmds
+"hw" 2 lines 24 bytes|"edout" 2 lines 24 bytes
+cat edout
+hello there|foo bar baz
+"""
+
+
+def util_runs():
+    lines = [l for l in UTIL_SCRIPT.strip("\n").split("\n")]
+    return [(lines[i], lines[i + 1].replace("\\t", "\t").split("|"))
+            for i in range(0, len(lines), 2)]
+
+
+def util_judge(text, want):
+    got = [l.rstrip() for l in text.replace("\r", "\n").rstrip().split("\n")]
+    return got == [w.rstrip() for w in want]
+
+
+def util_model():
+    """The script in the 6809 model; each program given 8K (os9run gives
+    exactly what a module asks for, NitrOS9 more: tr's 1.8K stack needs
+    it, CMOC's tr too)."""
+    root = os.path.join(WORK, "urun")
+    shutil.rmtree(root, ignore_errors=True)
+    os.makedirs(root)
+    for f, t in UTIL_FILES.items():
+        open(os.path.join(root, f), "w", newline="").write(t)
+    good = 0
+    runs = util_runs()
+    for cmd, want in runs:
+        words = cmd.split()
+        stdin = None
+        if "<" in words[-1]:
+            stdin = os.path.join(root, words.pop()[1:])
+        out = os.path.join(root, "o.txt")
+        argv = [sys.executable, os.path.join(HERE, "os9run.py"), "--root", root, "--cwd", root,
+                "--cmds", os.path.join(WORK, "UCMDS"), "--mem", "8192", "--stdout", out]
+        if stdin:
+            argv += ["--stdin", stdin]
+        subprocess.run(argv + [os.path.join(WORK, "UCMDS", words[0])] + words[1:],
+                       capture_output=True, env=lwdiff.clean_env())
+        text = open(out, "rb").read().decode("latin-1") if os.path.exists(out) else ""
+        ok = util_judge(text, want)
+        good += ok
+        if not ok:
+            print(f"  {cmd}: printed {text[:160]!r}")
+    print(f"ncl utils model: {good} of {len(runs)} utility runs right")
+    return good == len(runs)
+
+
+def util_mame(seconds=600):
+    """The script on the F256 in MAME, every utility on one disk."""
+    import native as nat
+    nat.WORK = os.path.join(WORK, "umame")
+    shutil.rmtree(nat.WORK, ignore_errors=True)
+    os.makedirs(nat.WORK)
+    dsk = os.path.join(nat.WORK, "u.dsk")
+    nat.make_image(nat.IMAGE, dsk)
+    nat.os9("makdir", f"{dsk},T/N", check=False)
+    d = os.path.join(WORK, "UCMDS")
+    for n in sorted(os.listdir(d)):
+        nat.os9("del", f"{dsk},CMDS/{n}", check=False)
+        nat.put(os.path.join(d, n), f"{dsk},CMDS/{n}")
+        nat.os9("attr", "-q", "-pe", "-npw", "-pr", "-e", "-w", "-r", f"{dsk},CMDS/{n}")
+    for f, t in UTIL_FILES.items():
+        path = os.path.join(nat.WORK, f)
+        open(path, "w", newline="").write(t)
+        nat.put(path, f"{dsk},{f}")
+    runs = util_runs()
+    st = os.path.join(nat.WORK, "startup")
+    with open(st, "w") as f:
+        f.write("-x\nchd /dd\n")
+        for i, (cmd, want) in enumerate(runs):
+            f.write(f"{cmd} >>>-u{i}\n" if "<" not in cmd else f"{cmd} >-u{i} >>-u{i}e\n")
+        f.write(f"echo done >/dd/T/{nat.MARKER}\n")
+    nat.put(st, f"{dsk},startup", text=True)
+    finished = nat.run_mame(dsk, seconds)
+    good = 0
+    for i, (cmd, want) in enumerate(runs):
+        text = nat.os9_text(f"{dsk},u{i}") or ""
+        ok = util_judge(text, want)
+        good += ok
+        if not ok:
+            print(f"  {cmd}: printed {text[:160]!r}")
+    print(f"ncl utils mame: {good} of {len(runs)} utility runs right on the F256"
+          + ("" if finished else " (NO END: hang or crash)"))
+    return finished and good == len(runs)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--only", action="append", help="this test only (repeatable)")
@@ -365,8 +630,16 @@ def main():
     ap.add_argument("--mame", action="store_true",
                     help="run the tests in MAME, each on a fresh disk (about 10 s each)")
     ap.add_argument("--seconds", type=int, default=600, help="--mame: emulated seconds per test")
+    ap.add_argument("--utils", action="store_true",
+                    help="their utils/ and cgfx/ instead: build, run a script of the "
+                         "utilities in the model (--mame: on the F256)")
     args = ap.parse_args()
     setup()
+    if args.utils:
+        ok = build_utils()
+        if not args.build_only:
+            ok = (util_mame() if args.mame else util_model()) and ok
+        sys.exit(0 if ok else 1)
     built = build_all(programs())
     names = [n for n in (args.only or tests()) if n in built]
     if args.mame:
