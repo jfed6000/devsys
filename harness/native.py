@@ -436,24 +436,28 @@ def suite_ncl(dsk):
     return lines, check
 
 
-def stage_ncllib(dsk, root):
+# the libraries mklib and the ncllib suite build on the F256 (D92, D101):
+# name -> (object directory under ROOT, ncl.WORK's members, the file)
+NCLLIBS = {"ncl": ("obj", "lib", "ncl.l"),
+           "nclf": ("objf", "lib_nclf", "nclf.l"),       # -F's (D94)
+           "cgfx": ("objg", "cgfx", "ncgfx.l")}          # -lg's (D99)
+
+
+def stage_ncllib(dsk, root, libs=("ncl",)):
     """nitros9-c-libs' lib/ and include/ on the image under ROOT (as in
-    their tree: "use ../include/os9.d" from lib/), an empty ROOT/obj, and
-    the commands that build its library there (D92): each .as by was run
-    from lib/, each .c by wcc -C -s -2 -r, then the members merged in the
-    order ncl.py works out on Linux (wlink reads a library once) into
-    ROOT/obj/ncl.l. Every redirection overwrites (">-"): the shell won't
-    redirect into a file that exists, and the procedure may run again.
-    Returns (ncl module, member order, command lines)."""
+    their tree: "use ../include/os9.d" from lib/), cgfx/ beside them, and
+    the commands that build each library of LIBS there (D92): ncl.l
+    (their libc.a: each .as by was run from lib/, each .c by wcc -C -s
+    -2 -r), nclf.l (libcf.a: their FLOAT_MODS, the C with -F) and
+    ncgfx.l (cgfx/: was --lwasm, as D99), each in its own object
+    directory, the members merged in the order ncl.py works out on Linux
+    (wlink reads a library once) into ROOT/OBJ/FILE. Every redirection
+    overwrites (">-"): the shell won't redirect into a file that exists,
+    and the procedure may run again. Returns (ncl module, {lib: member
+    order}, command lines)."""
     ncl = put_ncl(dsk)
-    obj = os.path.join(ncl.WORK, "lib")
-    # the members in their makefile's order, as ncl.build_lib gives
-    # link_order: members that don't call each other can go either way,
-    # and a library in another order links other modules (D100: sorted
-    # here, the F256's ncl.l linked every program differently)
-    built = [m for m in ncl.base_mods() if os.path.exists(os.path.join(obj, m + ".r"))]
-    order, _ = ncl.link_order(obj, built)
-    for d in (root, f"{root}/lib", f"{root}/include", f"{root}/obj"):
+    for d in (root, f"{root}/lib", f"{root}/include", f"{root}/cgfx") + \
+            tuple(f"{root}/{NCLLIBS[l][0]}" for l in libs):
         os9("makdir", f"{dsk},{d}", check=False)
     inc = os.path.join(ncl.SRC, "include")
     for top, dirs, files in os.walk(inc):
@@ -462,26 +466,46 @@ def stage_ncllib(dsk, root):
         os9("makdir", f"{dsk},{target}", check=False)
         for f in files:
             put(os.path.join(top, f), f"{dsk},{target}/{f}", text=True)
-    src = os.path.join(ncl.SRC, "lib")
     dd = "/dd/" + root
-    lines = [f"chd {dd}/lib"]
-    for m in order:
-        for ext in (".c", ".as", ".asm"):
-            if os.path.exists(os.path.join(src, m + ext)):
-                break
-        put(os.path.join(src, m + ext), f"{dsk},{root}/lib/{m}{ext}", text=True)
-        if ext == ".c":
-            lines.append(f"wcc -C -s -2 -r={dd}/obj {m}.c >-{m}.out >>-{m}.err")
-        else:
-            lines.append(f"was {m}{ext} -o={dd}/obj/{m}.r >-{m}.out >>-{m}.err")
-    # merge in pieces: the shell's line is short
-    lines.append(f"chd {dd}/obj")
-    parts = []
-    for i in range(0, len(order), 12):
-        parts.append(f"p{len(parts):02d}")
-        lines.append("merge " + " ".join(m + ".r" for m in order[i:i + 12]) + f" >-{parts[-1]}")
-    lines.append("merge " + " ".join(parts) + " >-ncl.l")
-    return ncl, order, lines
+    lines, orders, staged = [], {}, set()
+    for lib in libs:
+        objdir, work, fname = NCLLIBS[lib]
+        if lib != "ncl" and not os.path.exists(os.path.join(ncl.WORK, work)):
+            ncl.build_lib(lib) if lib == "nclf" else ncl.build_cgfx()
+        obj = os.path.join(ncl.WORK, work)
+        # the members in their makefile's order, as ncl.build_lib gives
+        # link_order: members that don't call each other can go either
+        # way, and a library in another order links other modules (D100:
+        # sorted here, the F256's ncl.l linked every program differently)
+        mods = ncl.base_mods(ncl.LIBS[lib]) if lib in ncl.LIBS else \
+            [x[:-2] for x in ncl.make_var(os.path.join(ncl.SRC, "cgfx"), "MODS")]
+        built = [m for m in mods if os.path.exists(os.path.join(obj, m + ".r"))]
+        order, _ = ncl.link_order(obj, built)
+        orders[lib] = order
+        sdir = "cgfx" if lib == "cgfx" else "lib"
+        src = os.path.join(ncl.SRC, sdir)
+        lines.append(f"chd {dd}/{sdir}")
+        for m in order:
+            for ext in (".c", ".as", ".asm"):
+                if os.path.exists(os.path.join(src, m + ext)):
+                    break
+            if (sdir, m) not in staged:
+                put(os.path.join(src, m + ext), f"{dsk},{root}/{sdir}/{m}{ext}", text=True)
+                staged.add((sdir, m))
+            if ext == ".c":
+                flt = " -F" if lib == "nclf" else ""
+                lines.append(f"wcc -C{flt} -s -2 -r={dd}/{objdir} {m}.c >-{m}.out >>-{m}.err")
+            else:
+                lw = " --lwasm" if lib == "cgfx" else ""
+                lines.append(f"was{lw} {m}{ext} -o={dd}/{objdir}/{m}.r >-{m}.out >>-{m}.err")
+        # merge in pieces: the shell's line is short
+        lines.append(f"chd {dd}/{objdir}")
+        parts = []
+        for i in range(0, len(order), 12):
+            parts.append(f"p{len(parts):02d}")
+            lines.append("merge " + " ".join(m + ".r" for m in order[i:i + 12]) + f" >-{parts[-1]}")
+        lines.append("merge " + " ".join(parts) + f" >-{fname}")
+    return ncl, orders, lines
 
 
 def members(lib):
@@ -495,46 +519,51 @@ def members(lib):
 
 
 def suite_ncllib(dsk):
-    """nitros9-c-libs' lib/ built on the F256 (D92) by stage_ncllib's
-    commands, each member compared with the host's (the assembly date
-    aside), then the F256's ncl.l used: hello built with it and run."""
-    ncl, order, lines = stage_ncllib(dsk, "T/L")
-    obj = os.path.join(ncl.WORK, "lib")
+    """nitros9-c-libs' libraries built on the F256 (D92; D101: nclf.l and
+    ncgfx.l too) by stage_ncllib's commands, as the card's mklib: each
+    member compared with the host's (the assembly date aside), each
+    library as a whole (its members in order); then the F256's ncl.l
+    used: hello built with it and run."""
+    libs = tuple(NCLLIBS)
+    ncl, orders, lines = stage_ncllib(dsk, "T/L", libs)
     put(os.path.join(ncl.SRC, "unittest", "hello.c"), f"{dsk},T/L/hello.c", text=True)
-    lines += ["del /dd/LIB/ncl.l", "copy ncl.l /dd/LIB/ncl.l", "chd /dd/T/L",
+    lines += ["chd /dd/T/L/obj", "del /dd/LIB/ncl.l", "copy ncl.l /dd/LIB/ncl.l", "chd /dd/T/L",
               "wcc -C -s -2 hello.c -f=nl_hello -n=hello >hello.cout >>hello.cerr",
               "nl_hello >>>-hello.out"]
 
     def check():
-        good, bad = 0, []
+        ok = True
         tmp = os.path.join(WORK, "ncllib")
         os.makedirs(tmp, exist_ok=True)
-        for m in order:
-            out = os.path.join(tmp, m + ".r")
-            if get(f"{dsk},T/L/obj/{m}.r", out) and \
-                    rof_equal(open(out, "rb").read(), open(os.path.join(obj, m + ".r"), "rb").read()):
-                good += 1
-            else:
-                bad.append(m)
-        print(f"ncllib: {good} of {len(order)} nitros9-c-libs members built on the F256 "
-              f"identical to the host's")
-        for m in bad[:10]:
-            err = (os9_text(f"{dsk},T/L/lib/{m}.err") or "").strip()
-            print(f"  {m}: " + (err.replace("\n", " | ")[-300:] or "differs"))
-        lib = os.path.join(tmp, "ncl.l")
-        got = get(f"{dsk},T/L/obj/ncl.l", lib)
-        size = os.path.getsize(lib) if got else 0
-        ref = os.path.getsize(os.path.join(ncl.WORK, "ncl.l"))
+        for lib in libs:
+            objdir, work, fname = NCLLIBS[lib]
+            obj = os.path.join(ncl.WORK, work)
+            sdir = "cgfx" if lib == "cgfx" else "lib"
+            good, bad = 0, []
+            for m in orders[lib]:
+                out = os.path.join(tmp, f"{lib}_{m}.r")
+                if get(f"{dsk},T/L/{objdir}/{m}.r", out) and \
+                        rof_equal(open(out, "rb").read(), open(os.path.join(obj, m + ".r"), "rb").read()):
+                    good += 1
+                else:
+                    bad.append(m)
+            host = os.path.join(ncl.WORK, "ncl.l" if lib == "ncl" else
+                                "nclf.l" if lib == "nclf" else "cgfx.l")
+            out = os.path.join(tmp, fname)
+            size = os.path.getsize(out) if get(f"{dsk},T/L/{objdir}/{fname}", out) else 0
+            same = bool(size) and members(out) == members(host)
+            print(f"ncllib: {fname} {good} of {len(orders[lib])} members built on the F256 identical "
+                  f"to the host's; {size:,} bytes (host {os.path.getsize(host):,}), "
+                  + ("the same members in the same order" if same else "DIFFERENT members or order"))
+            for m in bad[:10]:
+                err = (os9_text(f"{dsk},T/L/{sdir}/{m}.err") or "").strip()
+                print(f"  {m}: " + (err.replace("\n", " | ")[-300:] or "differs"))
+            ok = ok and not bad and same
         hello = (os9_text(f"{dsk},T/L/hello.out") or "").strip()
         hok = hello == "Hello world!"
-        same = size and open(lib, "rb").read() == open(os.path.join(ncl.WORK, "ncl.l"), "rb").read()
-        # the whole library, as its members (the dates aside) and their order
-        same = same or (size and members(lib) == members(os.path.join(ncl.WORK, "ncl.l")))
-        print(f"ncllib: the F256's ncl.l {size:,} bytes (host {ref:,}), "
-              + ("the same members in the same order" if same else "DIFFERENT members or order")
-              + "; hello built with it "
+        print("ncllib: hello built with the F256's ncl.l "
               + ("printed Hello world!" if hok else f"FAILED ({hello[:80]!r})"))
-        return good == len(order) and size == ref and same and hok
+        return ok and hok
     return lines, check
 
 

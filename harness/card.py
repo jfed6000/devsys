@@ -10,12 +10,13 @@
                         by the host was)
         /dd/DEFS        CoCoC's C headers, devsys's os9defs.a
         /dd/DEFS/NITROS9  NitrOS9 main's defs/ and its recipe's defsfile
-        /dd/DEFS/ncl, /dd/LIB/ncl.l, cmoc_cstart.r, cmoc.l
+        /dd/DEFS/ncl, /dd/LIB/ncl.l, nclf.l, ncgfx.l, cmoc_cstart.r, cmoc.l
                         wcc -C (D91): nitros9-c-libs' headers and library
                         (harness/ncl.py), our CMOC-mode runtime
-        /dd/DEVSYS/NCL  nitros9-c-libs' lib/ and include/, and mklib, which
-                        builds its library on the F256 and installs it as
-                        /dd/LIB/ncl.l (D92): chd there, shell <mklib
+        /dd/DEVSYS/NCL  nitros9-c-libs' lib/, cgfx/ and include/, and mklib,
+                        which builds its libraries on the F256 and installs
+                        them as /dd/LIB/ncl.l, nclf.l, ncgfx.l (D92, D101):
+                        chd there, shell <mklib
         /dd/SYS         make.default; wcc68.msg (wcc68's messages);
                         n9mod.opt and n9obj.opt (was options for NitrOS9
                         sources); help entries in helpmsg
@@ -223,8 +224,8 @@ def progress(lines):
             out.append("echo " + w[1])
         elif w[0] == "wcc":
             out.append("echo " + next(a for a in w[1:] if a.endswith(".c")))
-        elif w[0] == "merge" and w[-1] == ">-ncl.l":
-            out.append("echo merging the members into ncl.l")
+        elif w[0] == "merge" and w[-1].endswith(".l"):
+            out.append("echo merging the members into " + w[-1][2:])
         out.append(l)
     return out
 
@@ -243,19 +244,25 @@ def build(image, out, platform, extra=()):
         put(path, f"{out},LIB/{name}.l")
     # wcc -C (D91): nitros9-c-libs' headers and library, our CMOC runtime;
     # its sources and mklib, which builds the library on the F256 (D92)
-    _, _, lines = native.stage_ncllib(out, f"{D}/NCL")
+    # D101: all three of wcc -C's libraries: ncl.l, nclf.l (-F), ncgfx.l (-lg)
+    _, _, lines = native.stage_ncllib(out, f"{D}/NCL", tuple(native.NCLLIBS))
+    install = []
+    for objdir, _, fname in native.NCLLIBS.values():
+        install += [f"chd /dd/{D}/NCL/{objdir}", f"del /dd/LIB/{fname}",
+                    f"copy {fname} /dd/LIB/{fname}", f"echo installed /dd/LIB/{fname}"]
     mk = os.path.join(WORK, "mklib")
     with open(mk, "w") as f:
         f.write("\n".join(["-p",
-                           "* mklib - build nitros9-c-libs' library on the F256 (devsys D92)",
-                           "* and install it as /dd/LIB/ncl.l, wcc -C's library.",
+                           "* mklib - build nitros9-c-libs' libraries on the F256 (devsys",
+                           "* D92, D101) and install them in /dd/LIB as wcc -C's: ncl.l,",
+                           "* nclf.l (wcc -C -F, floats) and ncgfx.l (wcc -C -lg, cgfx).",
                            "*   chd /dd/DEVSYS/NCL",
                            "*   shell <mklib",
-                           "* About 4 minutes. Each member's messages: lib/NAME.out, .err.",
+                           "* About 10 minutes. Each member's messages: lib/NAME.out, .err",
+                           "* (cgfx/ for cgfx's).",
                            "date -t",
-                           "echo building nitros9-c-libs' library"] + progress(lines) +
-                          ["del /dd/LIB/ncl.l", "copy ncl.l /dd/LIB/ncl.l",
-                           "echo installed /dd/LIB/ncl.l", "date -t"]) + "\n")
+                           "echo building nitros9-c-libs' libraries"] + progress(lines) +
+                          install + [f"chd /dd/{D}/NCL", "date -t"]) + "\n")
     put(mk, f"{out},{D}/NCL/mklib", text=True)
     for kind in ("mod", "obj"):
         p = os.path.join(WORK, f"n9{kind}.opt")
@@ -503,6 +510,30 @@ def check(dsk, platform, n=None):
             bad += 1
     for k in ("M0", "M1", "MM"):
         fetch(k)
+
+    # 6. mklib, if it was run (D101): each library it built, and the copy
+    #    it installed in /dd/LIB, against the Linux build (members, dates
+    #    aside, in order)
+    import ncl
+    ncl.setup()
+    hosts = {"ncl": "ncl.l", "nclf": "nclf.l", "cgfx": "cgfx.l"}
+    built = os.path.join(res, "ncl.l")
+    if not get(f"{dsk},{D}/NCL/obj/ncl.l", built):
+        print("  mklib: not run (no /dd/DEVSYS/NCL/obj/ncl.l)")
+    else:
+        ncl.build_lib("ncl")
+        ncl.build_lib("nclf")
+        ncl.build_cgfx()
+        for lib, (objdir, _, fname) in native.NCLLIBS.items():
+            want = native.members(os.path.join(ncl.WORK, hosts[lib]))
+            cols = []
+            for where, path in (("built", f"{D}/NCL/{objdir}/{fname}"), ("installed", f"LIB/{fname}")):
+                p = os.path.join(res, where + "_" + fname)
+                ok = get(f"{dsk},{path}", p) and native.members(p) == want
+                bad += not ok
+                cols.append(f"{where} {'identical' if ok else 'DIFFERS or missing'}")
+            print(f"  mklib: {fname} {len(want)} members, " + ", ".join(cols)
+                  + " (to Linux: members and order)")
     print(f"card: {'all good' if not bad else f'{bad} problem(s)'}")
     return 0 if not bad else 1
 
