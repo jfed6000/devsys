@@ -64,6 +64,8 @@ proof for the native chain (native.py cc builds and runs longret.c).
               harness/native/c99init.c, built and run like longret.
  19. ucinc    ++uc == 0 and the like on an unsigned char (D94): harness/
               native/ucinc.c, built and run like longret.
+ 20. regcmp   a pointer compared while still in a register (D97): harness/
+              native/regcmp.c, built and run like longret.
 
   python3 harness/silent.py [--keep]
 """
@@ -166,6 +168,10 @@ def check_c99init():
 
 def check_ucinc():
     return build_and_run("ucinc")
+
+
+def check_regcmp():
+    return build_and_run("regcmp")
 
 
 def check_cmocasm():
@@ -327,7 +333,7 @@ def main():
                         ("datetime", check_datetime), ("structs", check_structs),
                         ("dollar", check_dollar), ("stdarg", check_stdarg),
                         ("cmocasm", check_cmocasm), ("c99init", check_c99init),
-                        ("ucinc", check_ucinc)):
+                        ("ucinc", check_ucinc), ("regcmp", check_regcmp)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

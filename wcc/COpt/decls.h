@@ -5,6 +5,7 @@
 #define DECLS_H
 
 extern char *argcopy();
+extern int asmcopy();
 extern H bank_alloc();
 extern int bank_blocks();
 extern int bank_done();

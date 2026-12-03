@@ -232,8 +232,17 @@ dooff:
                     return;
                 }
             }
-            ot("cmp");
             if (reg=='b') reg='d';
+            if (arg == NODE) temp = val->op; else temp = arg;
+            if (temp == DREG || temp == XREG || temp == UREG) {
+                /* the other side is already in a register (register
+                 * contents: "if (p) { if (p == &a[2]) ...", p still in
+                 * D): push it, compare with that (devsys D97; DCC
+                 * wrote "cmpx" with no operand and stopped) */
+                fprintf(code," pshs %c\n cmp%c ,s++\n",regname(temp),reg);
+                return;
+            }
+            ot("cmp");
             goto simple;
         case STORE:
             if (arg==NODE && isreg(temp=val->op)) {

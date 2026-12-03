@@ -150,6 +150,38 @@ register char *m;
                    || strcmp(lc,"external") == 0 || strcmp(lc,"import") == 0);
 }
 
+/* asm text to its end mark, written as it is: a character at a time,
+ * as a line of the programmer's may be longer than LINESIZE (IGETS
+ * would split it in two, devsys D96) */
+asmcopy()
+{
+    char line[LINESIZE];
+    int c, n, big;
+
+    for (;;) {
+        n = big = 0;
+        while ((c = getc(in)) != EOF && c != '\n') {
+            if (n == LINESIZE - 1) {
+                line[n] = '\0';
+                OPUTS(line);
+                n = 0;
+                big = 1;
+            }
+            line[n++] = c;
+        }
+        line[n] = '\0';
+        if (c == EOF && n == 0 && !big)
+            return;
+        ++inlcnt;
+        if (!big && strcmp(line,ASMEND) == 0)
+            return;
+        OPUTS(line);
+        OPUTC('\n');
+        if (c == EOF)
+            return;
+    }
+}
+
 optimise()
 {
     char line[LINESIZE];
@@ -183,13 +215,7 @@ optimise()
                 if (L_LFLAGS(l) & GLOBAL) OPUTC(':');
                 OPUTC('\n');
             }
-            while (IGETS(line,LINESIZE,in) != NULL
-                    && strcmp(line,ASMEND) != 0) {
-                ++inlcnt;
-                OPUTS(line);
-                OPUTC('\n');
-            }
-            ++inlcnt;
+            asmcopy();
             continue;
         }
 

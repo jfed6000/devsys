@@ -3,7 +3,7 @@
  * function (no prologue, an rts after it) and a __norts__ one (its own
  * rts); a macro expanded in the text; braces in it; lwasm's 'A' with its
  * closing quote and an EXTERNAL line, which was takes in RMA mode too; a
- * directive indented by blanks. The text reaches the assembler as written:
+ * directive indented by blanks; a line over 100 characters. The text reaches the assembler as written:
  * wco68 leaves it alone (silent.py also checks that a bsr in it is still
  * a bsr, which wco68 makes an lbsr in wcc's own code). */
 
@@ -25,6 +25,7 @@ asm int twice(int n)
 {
     asm
     {
+* a comment line longer than wco68's 100-byte lines (D96: it came out as two, the second 'its tail', a bad mnemonic)
         ldd   2,s       the argument
         lslb
         rola

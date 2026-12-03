@@ -428,6 +428,15 @@ CELL dims;
      register symrec *p = SYMP(ptr);
      CELL old, new;
 
+     /* -m: a function called before it was declared (so an int
+      * function, without a prototype), then defined void: CMOC takes it,
+      * and nitros9-c-libs' cgfx (object.c's DelObj) has it; the calls
+      * made return nothing anyone used (devsys D98) */
+     if (mflag && p->type == (INT | FUNCTION) && type == (VOID | FUNCTION)
+               && !p->dims) {
+          SP_TYPE(ptr,type);
+          p = SYMP(ptr);
+     }
      if (p->type != type || (type == STRUCT && p->x != eptr)) {
           error(M_DECLARATION_MISMATCH);
           return TRUE;
