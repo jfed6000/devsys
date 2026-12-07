@@ -2,7 +2,7 @@
 # its lib/ with our tools, its unittest/ with wcc's CMOC mode (wcc68 -m).
 # Cloned into corpus/nitros9-c-libs at this commit; never edited.
 # url  commit
-https://github.com/nitros9project/nitros9-c-libs.git  a1c251f210c4a0668f91021839d75b421c0524f6
+https://github.com/nitros9project/nitros9-c-libs.git  21749d9631e03b0869da8faefe26a6c17e9bb60a
 # nfp09: Motorola's MC6839 floating point (public domain since 1988),
 # ROM/Float09.bin is FPO9, the module wcc's CMOC-mode floats call (D94);
 # cloned into corpus/nfp09
