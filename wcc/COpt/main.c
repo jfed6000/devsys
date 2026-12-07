@@ -110,9 +110,7 @@ char **argv;
         putc('\n',stderr);
     }
     bank_done();
-#ifndef _OS9
-    return 0;   /* C89 leaves a fall-through status undefined (step 33) */
-#endif
+    return 0;   /* falling off main leaves D's last value as the status */
 }
 
 int estimate(n)

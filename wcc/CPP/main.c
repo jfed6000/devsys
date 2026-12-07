@@ -212,6 +212,11 @@ done: ;
 		errexit(FAILURE);
 	}
 
+	if (strlen(fname) >= FNAMSIZE) {	/* an include record keeps it */
+		putesc(FATERR, fname);
+		fprintf(out, "0\n0\nfile name too long\n");
+		errexit(FAILURE);
+	}
 	strcpy(filename, fname);             /* current file name */
 	strcpy(modname, makename(filename)); /* current module name */
 	putesc(PSECT, modname, pedit);        /* new psect */

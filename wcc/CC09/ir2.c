@@ -151,12 +151,13 @@ symdef()
     register SYM s;
     register symrec *p;
     char name[NAMESIZE+1];
-    int h, type, storage, offset;
+    int h, type, storage, offset, vol;
 
     h = get2() & 0xffff;
     type = getv();
     storage = getv();
     offset = getv();
+    vol = getv();
     getstr(name);
 
     if ((s = symlook(h)) == 0) {
@@ -175,6 +176,7 @@ symdef()
     p->storage = storage;
     p->offset = offset;
     strcpy(p->name,name);
+    volset(s,vol);
 }
 
 static expnode *

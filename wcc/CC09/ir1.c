@@ -201,7 +201,7 @@ register expnode *p;
 {
     register FIELD *f;
     SYM s, r;
-    int type, storage, offset;
+    int type, storage, offset, vol;
 
     for ( ; p; p = p->right) {
         symdefs(p->left);
@@ -213,9 +213,10 @@ register expnode *p;
             storage = q->storage;
             offset = q->offset;
         }
+        vol = isvol(s);         /* with the storage class in the record */
         for (r = symsent[s & 127]; r; r = f[SS_NEXT])
             if ((f = sentrec(r))[SS_H] == s) break;
-        if (r && f[SS_TYPE] == type && f[SS_STORAGE] == storage
+        if (r && f[SS_TYPE] == type && f[SS_STORAGE] == (storage | vol << 8)
               && f[SS_OFFSET] == offset)
             continue;
         if (r == 0) {
@@ -226,13 +227,14 @@ register expnode *p;
             symsent[s & 127] = r;
         }
         f[SS_TYPE] = type;
-        f[SS_STORAGE] = storage;
+        f[SS_STORAGE] = storage | vol << 8;
         f[SS_OFFSET] = offset;
         req(OP_SYMDEF);
         put2(s);
         putv(type);
         putv(storage);
         putv(offset);
+        putv(vol);
         putstr(symname(s));
     }
 }

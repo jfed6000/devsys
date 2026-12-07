@@ -74,7 +74,7 @@ extdef()
     register symrec *p;
     SYM ptemp;
     CELL dimptr, tdp;
-    int size,ssize,tsc,sclass,type,temp,isconst;
+    int size,ssize,tsc,sclass,type,temp,isconst,isvolat;
     CELL eptr;
 
     while (sym == RBRACE) {
@@ -104,6 +104,7 @@ extdef()
 
     if ((type = settype(&size,&dimptr,&eptr)) == UNDECL) type = INT;
     isconst = qconst;   /* const among the specifiers (D90) */
+    isvolat = qvol;     /* an initialiser's '{' clears qvol */
 
 #ifdef FUNCNAME
      fnline = symline;
@@ -137,6 +138,7 @@ extdef()
             return;
         }
 
+        if (isvolat || qvol) volset(ptr,1);  /* qvol: "* volatile p" */
         if (SG_TYPE(ptr) != UNDECL) {
             if (check_same(ptr,temp,eptr,tdp)) ;
             else if (tsc != EXTERN) {
@@ -221,7 +223,7 @@ argdef()
     register symrec *p;
     SYM ptemp;
     CELL dimptr, tdp;
-    int sclass,type,size,stemp,temp;
+    int sclass,type,size,stemp,temp,isvolat;
     CELL eptr;
 
     switch (sclass = setclass()) {
@@ -230,6 +232,7 @@ argdef()
         case REG:   break;
     }
     if ((type = settype(&size,&dimptr,&eptr)) == UNDECL) type = INT;
+    isvolat = qvol;
 
     for ( ; ; ) {
         tdp = dimptr;
@@ -252,6 +255,7 @@ argdef()
         }
         stemp = chkreg(sclass,temp);
 
+        if (isvolat || qvol) volset(ptr,1);
         switch ((p = SYMP(ptr))->storage) {
             case ARG:
                 p->type = temp;
@@ -282,7 +286,7 @@ blkdef()
     SYM ptemp;
     CELL dimptr, tdp;
     expnode *ep;
-    int sclass,type,temp,size,stemp,ssize,asinit;
+    int sclass,type,temp,size,stemp,ssize,asinit,isvolat;
     CELL eptr;
     initnode *i;
     SYM tmp;
@@ -298,6 +302,7 @@ blkdef()
             sclass = AUTO;
     }
     if ((type = settype(&size,&dimptr,&eptr)) == UNDECL) type = INT;
+    isvolat = qvol;
 
     for ( ; ; ) {
         tdp = dimptr;
@@ -310,6 +315,7 @@ blkdef()
             goto next;
         }
         if (isftn(temp) || sclass == EXTERN) {
+            if (isvolat || qvol) volset(ptr,1);
             if ((p = SYMP(ptr))->type == UNDECL){
                 p->type = temp;
                 p->storage = EXTERN;
@@ -329,6 +335,7 @@ blkdef()
             pushdown(ptr);
             p = SYMP(ptr);
         }
+        if (isvolat || qvol) volset(ptr,1);
         p->type = temp;
         p->storage = stemp;
         p->x = eptr;

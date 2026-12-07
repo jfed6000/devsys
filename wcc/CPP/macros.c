@@ -286,6 +286,44 @@ macro	*m;
 }
 #endif
 
+/* two replacement texts the same but for the amount of white space */
+static
+wscmp(a, b)
+register char *a, *b;
+{
+	if (!a) a = "";
+	if (!b) b = "";
+	for (;;) {
+		if (isspace(*a) && isspace(*b)) {
+			while (isspace(*a)) ++a;
+			while (isspace(*b)) ++b;
+		} else if (*a != *b)
+			return 1;
+		else if (!*a)
+			return 0;
+		else {
+			++a;
+			++b;
+		}
+	}
+}
+
+/* drop the definition addmac just made of an already defined name
+ * (C89 3.8.3: a redefinition must be the same); nonzero if they differ */
+redefmac(old, new)
+register macro *old, *new;
+{
+	register macdef *a, *b;
+
+	mactab[hash(new->macname)] = new->next;
+	if (old->macargs != new->macargs || old->macvar != new->macvar)
+		return 1;
+	for (a = old->macdef, b = new->macdef; a && b; a = a->next, b = b->next)
+		if (a->md_type != b->md_type || wscmp(a->md_elem, b->md_elem))
+			return 1;
+	return a || b;
+}
+
 macro *
 findmac (name)
 char	*name;
