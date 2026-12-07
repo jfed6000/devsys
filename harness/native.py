@@ -235,6 +235,8 @@ def suite_las(dsk):
 
 def suite_link(dsk):
     lines, tools = [], []
+    if any(tool_cmoc(t) for t in LINKABLE):
+        put_tool_libs(dsk, headers=False)
     for t in LINKABLE:
         rs = sorted(glob.glob(os.path.join(NATIVE, "obj", t, "*.r")))
         ref = os.path.join(NATIVE, "bin", t)
@@ -245,7 +247,8 @@ def suite_link(dsk):
         os9("makdir", f"{dsk},T/L{t}", check=False)
         names = os.path.join(WORK, f"{t}.names")
         with open(names, "w") as f:
-            f.write("/dd/lib/cstart.r\n" + "".join(f"{o}.r\n" for o in order))
+            f.write(("/dd/lib/cmoc_cstart.r\n" if tool_cmoc(t) else "/dd/lib/cstart.r\n")
+                    + "".join(f"{o}.r\n" for o in order))
         put(names, f"{dsk},T/L{t}/names", text=True)
         for o in order:
             put(os.path.join(NATIVE, "obj", t, o + ".r"), f"{dsk},T/L{t}/{o}.r")
@@ -255,7 +258,10 @@ def suite_link(dsk):
                              cwd=NATIVE, capture_output=True, text=True).stdout.strip()
         lines += [f"chd /dd/T/L{t}",
                   f"wlink -o=/dd/T/L{t}/{t} -n={t} {'-M=' + mem + ' ' if mem else ''}"
-                  f"-m -z=names -l=/dd/lib/sys.l -l=/dd/lib/clib.l >map >>err"]
+                  f"-m -z=names "
+                  + ("-l=/dd/lib/ncl.l -l=/dd/lib/ncl.l -l=/dd/lib/cmoc.l -l=/dd/lib/ncl.l"
+                     if tool_cmoc(t) else "-l=/dd/lib/sys.l -l=/dd/lib/clib.l")
+                  + " >map >>err"]
         tools.append(t)
 
     def check():
@@ -1175,11 +1181,40 @@ def native_var(name):
     return p.stdout.split()
 
 
-def host_ref(tool, o, defs, cc, srcdir=None):
+def tool_cmoc(tool):
+    """True if native/GNUmakefile builds TOOL in CMOC's convention against
+    nitros9-c-libs (TOOL_CONV := cmoc, D107)."""
+    return "cmoc" in native_var(f"{tool}_CONV")
+
+
+NCLINCLUDE = os.path.join(DEVSYS, "corpus", "nitros9-c-libs", "include")
+NCLLIB = os.path.join(DEVSYS, "ncl", "lib", "ncl.l")     # make's (D106)
+
+
+def put_tool_libs(dsk, headers=True):
+    """What a CMOC-convention tool (D107) is built with on the F256: make's
+    ncl/lib/ncl.l (D106) as /dd/LIB/ncl.l, our cmoc_cstart.r and cmoc.l,
+    and (headers) the pinned nitros9-c-libs headers in /dd/DEFS/ncl for
+    wcc -C. Unlike put_ncl, no ncl.py build: nothing in its work directory,
+    which another suite may be using at the same time."""
+    put(NCLLIB, f"{dsk},LIB/ncl.l")
+    for f in ("cmoc_cstart.r", "cmoc.l"):
+        put(os.path.join(CLIB, f), f"{dsk},LIB/{f}")
+    if headers:
+        for root, dirs, files in os.walk(NCLINCLUDE):
+            rel = os.path.relpath(root, NCLINCLUDE)
+            target = "DEFS/ncl" if rel == "." else "DEFS/ncl/" + rel
+            os9("makdir", f"{dsk},{target}", check=False)
+            for f in files:
+                put(os.path.join(root, f), f"{dsk},{target}/{f}", text=True)
+
+
+def host_ref(tool, o, defs, cc, srcdir=None, cmoc=False):
     """One C file of a devsys tool through the host passes as native wcc -k
     runs them (our tools are K&R C, built with wcpp -U__STDC__ and wcc68
     -k, D82): the .r, in WORK/ref/TOOL. srcdir: the sources (default
-    DEVSYS/TOOL). (Until D51 the F256's wco68 held 300 instructions and
+    DEVSYS/TOOL). CMOC: as wcc -C -k, their headers and wcc68 -m (D107).
+    (Until D51 the F256's wco68 held 300 instructions and
     the host's the whole file, so this ran wco68 -i300.)"""
     d = os.path.join(WORK, "ref", tool)
     os.makedirs(d, exist_ok=True)
@@ -1187,10 +1222,12 @@ def host_ref(tool, o, defs, cc, srcdir=None):
     env = lwdiff.clean_env()
     wcc = os.path.join(DEVSYS, "wcc")
     pre = subprocess.run([os.path.join(wcc, "CPP/wcpp"), "-U__STDC__"] + defs +
-                         ["-I=" + os.path.dirname(src), "-I=" + CINCLUDE, src],
+                         ["-I=" + os.path.dirname(src), "-I=" + (NCLINCLUDE if cmoc else CINCLUDE),
+                          src],
                          cwd=d, env=env, capture_output=True).stdout
     open(os.path.join(d, o + ".i"), "wb").write(pre)
-    subprocess.run([os.path.join(wcc, "CC09/wcc68"), "-k"] + cc + [o + ".i", f"-o={o}.raw.a"],
+    subprocess.run([os.path.join(wcc, "CC09/wcc68"), "-k"] + cc + (["-m"] if cmoc else [])
+                   + [o + ".i", f"-o={o}.raw.a"],
                    cwd=d, env=env, capture_output=True)
     with open(os.path.join(d, o + ".raw.a"), "rb") as fin, \
             open(os.path.join(d, o + ".a"), "wb") as fout:
@@ -1215,10 +1252,15 @@ def host_link(tool, rels, out):
     native/GNUmakefile links TOOL."""
     mem = native_var(f"{tool}_MEM")
     lib = CLIB
+    if tool_cmoc(tool):                 # as wcc -C links (D107)
+        start = os.path.join(lib, "cmoc_cstart.r")
+        libs = [f"-l={NCLLIB}", f"-l={NCLLIB}", f"-l={lib}/cmoc.l", f"-l={NCLLIB}"]
+    else:
+        start = os.path.join(lib, "cstart.r")
+        libs = [f"-l={lib}/sys.l", f"-l={lib}/clib.l"]
     p = subprocess.run([os.path.join(DEVSYS, "wlink/wlink"), f"-o={out}", f"-n={tool}"]
                        + ([f"-M={mem[0]}"] if mem else [])
-                       + [os.path.join(lib, "cstart.r")] + rels
-                       + [f"-l={lib}/sys.l", f"-l={lib}/clib.l"],
+                       + [start] + rels + libs,
                        env=lwdiff.clean_env(), capture_output=True)
     return p.returncode == 0 and os.path.exists(out)
 
@@ -1234,8 +1276,11 @@ def suite_self(dsk):
     natively, as on Linux)."""
     tools = [t for t in TOOLS if not ONLY or t in ONLY]
     os9("makdir", f"{dsk},T/S", check=False)
+    if any(tool_cmoc(t) for t in tools):
+        put_tool_libs(dsk)              # wcc -C's headers and libraries
     lines = []
     for tool in tools:
+        cmoc = tool_cmoc(tool)
         src = native_var(f"{tool}_DIR")[0]
         objs = native_var(f"{tool}_OBJS")
         mem = native_var(f"{tool}_MEM")
@@ -1246,13 +1291,15 @@ def suite_self(dsk):
                 put(os.path.join(src, f), f"{dsk},{d}/{f}", text=True)
         mk = [f"* native.py's self suite: {tool} built on the F256", ""]
         mk += [f"{tool}.mod: {' '.join(o + '.r' for o in objs)}",
-               f"    wlink /dd/LIB/cstart.r -z=objs -l=/dd/LIB/sys.l -l=/dd/LIB/clib.l "
-               f"-o=/dd/{d}/{tool}.mod -n={tool}" + (f" -M={mem[0]}" if mem else "")
+               "    wlink " + ("/dd/LIB/cmoc_cstart.r -z=objs -l=/dd/LIB/ncl.l -l=/dd/LIB/ncl.l "
+                            "-l=/dd/LIB/cmoc.l -l=/dd/LIB/ncl.l " if cmoc else
+                            "/dd/LIB/cstart.r -z=objs -l=/dd/LIB/sys.l -l=/dd/LIB/clib.l ")
+               + f"-o=/dd/{d}/{tool}.mod -n={tool}" + (f" -M={mem[0]}" if mem else "")
                + f" -m >{tool}.map", ""]
         for o in objs:
             defs, cc = self_flags(tool, o)
             mk += [f"{o}.r: {o}.c",
-                   f"    wcc -2 -k {' '.join('-d' + x[2:] for x in defs)} {' '.join(cc)} "
+                   f"    wcc -2 -k{' -C' if cmoc else ''} {' '.join('-d' + x[2:] for x in defs)} {' '.join(cc)} "
                    f"-r {o}.c", ""]
         mkf = os.path.join(WORK, "self.makefile")
         open(mkf, "w").write("\n".join(mk))
@@ -1276,7 +1323,7 @@ def suite_self(dsk):
                 os.makedirs(os.path.dirname(out), exist_ok=True)
                 ok = get(f"{dsk},{d}/{o}.r", out)
                 defs, cc = self_flags(tool, o)
-                ref = host_ref("self/" + tool, o, defs, cc, src)
+                ref = host_ref("self/" + tool, o, defs, cc, src, tool_cmoc(tool))
                 refs.append(ref)
                 same = ok and rof_equal(open(out, "rb").read(), open(ref, "rb").read())
                 if not same:

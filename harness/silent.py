@@ -327,8 +327,15 @@ def check_dcpp():
     if not objs or not all(os.path.exists(f) for f in have) or \
             not os.path.exists(os.path.join(NATIVE, "bin", "wcc68p1")):
         return False, "build native/ first (make -f GNUmakefile there)"
-    run([LLINK, "-o=CMDS/dcpp16", "-n=dcpp16", "-M=16", os.path.join(LIB, "cstart.r")] + have +
-        ["-l=" + os.path.join(LIB, "sys.l"), "-l=" + os.path.join(LIB, "clib.l")], d)
+    conv = run(["make", "-s", "-f", "GNUmakefile", "--eval", "pv:\n\t@echo $(wcpp_CONV)", "pv"],
+               NATIVE).stdout.decode().split()
+    if "cmoc" in conv:                  # linked as native/GNUmakefile does (D107)
+        ncl = "-l=" + os.path.join(DEVSYS, "ncl", "lib", "ncl.l")
+        start, libs = "cmoc_cstart.r", [ncl, ncl, "-l=" + os.path.join(LIB, "cmoc.l"), ncl]
+    else:
+        start = "cstart.r"
+        libs = ["-l=" + os.path.join(LIB, "sys.l"), "-l=" + os.path.join(LIB, "clib.l")]
+    run([LLINK, "-o=CMDS/dcpp16", "-n=dcpp16", "-M=16", os.path.join(LIB, start)] + have + libs, d)
     shutil.copy(os.path.join(NATIVE, "bin", "wcc68p1"), os.path.join(d, "CMDS"))
     for f in glob.glob(os.path.join(CINCLUDE, "**", "*"), recursive=True):
         if os.path.isfile(f):
@@ -341,9 +348,19 @@ def check_dcpp():
     record = b"out of memory" in open(out, "rb").read() if os.path.exists(out) else False
     p2 = os9run(d, "src", os.path.join(d, "CMDS/wcc68p1"), ["lex.i", "-o=lex.w"],
                 os.path.join(d, "c68"))
-    ok = record and p2.returncode != 0
-    return ok, (f"wcpp status {p1.returncode} (by design), error record "
-                f"{'written' if record else 'MISSING'}; wcc68p1 status {p2.returncode}")
+    # Either way wcc stops: wcpp's record makes wcc68 fail (exit 0 by
+    # design, D43), or wcpp fails itself, which wcc's runit(PREPROC, 1)
+    # traps. Which comes first is a race between the heap (ibrk, up to the
+    # stack's lowest point so far) and a deeper call's stack check ("STACK
+    # OVERFLOW", E$MemFul): the CMOC build loses it at 16 pages (D107).
+    # Wrong: status 0 with no record, a cut-off file wcc68 would compile
+    if record:
+        ok = p2.returncode != 0
+    else:
+        ok = p1.returncode > 1
+    return ok, (f"wcpp status {p1.returncode}, error record "
+                f"{'written' if record else 'none'}; wcc68p1 status {p2.returncode}"
+                + ("" if record else " (not run by wcc: wcpp failed)"))
 
 
 def check_macros():

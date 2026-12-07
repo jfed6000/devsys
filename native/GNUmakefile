@@ -30,6 +30,15 @@ KR	:= -k
 
 HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS) $(LLINK)
 
+# Retiring the wcc library (D104, D107): a tool with TOOL_CONV := cmoc is
+# built in CMOC's convention (wcc68 -m, as wcc -C) with nitros9-c-libs'
+# headers and linked with their C library (ncl/, D106) and our CMOC
+# runtime (clib/cmoc: cmoc_cstart.r, cmoc.l), in wcc -C's library order;
+# the others as before, Microware's, with the wcc library
+NCLSRC	:= $(DEVSYS)/corpus/nitros9-c-libs
+NCL	:= $(DEVSYS)/ncl/lib/ncl.l
+CMOCRT	:= $(CLIB)/cmoc_cstart.r $(CLIB)/cmoc.l
+
 # -2: the optimizer's Level 2 patterns (D4). Level 2 data starts at
 # address 0, so Y is always 0 and "leax >n,y" can be "ldx #n".
 OPTFLAGS := -2
@@ -69,6 +78,7 @@ wcpp_DIR	:= $(DEVSYS)/wcc/CPP
 wcpp_OBJS	:= main misc scan dues eval history lex macros parse
 wcpp_DEFS	:= -DDCC
 wcpp_MEM	:= 135
+wcpp_CONV	:= cmoc
 
 # wcc68 as two passes (step 34, D74): pass 1 reads the C and writes the
 # intermediate file, pass 2 writes the assembly; the one-pass wcc68 (48,076
@@ -121,20 +131,21 @@ all: $(TOOLS)
 define TOOL
 $(1): $(BIN)/$(1)
 
-$(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) | $(OBJ)/$(1)
-	cd $(OBJ)/$(1) && $(DCPP) $(KRCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(DEVSYS)/clib/include $$< >$$*.i
-	cd $(OBJ)/$(1) && $(DCC68) $(KR) $$($(1)_CC) $$(if $$(filter $$*,$$($(1)_NOCHECK)),-s) $$*.i -o=$$*.raw.a
+$(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) $(if $(CMOC_$(1)),$(NCL)) | $(OBJ)/$(1)
+	cd $(OBJ)/$(1) && $(DCPP) $(KRCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(if $(CMOC_$(1)),$(NCLSRC)/include,$(DEVSYS)/clib/include) $$< >$$*.i
+	cd $(OBJ)/$(1) && $(DCC68) $(KR) $(if $(CMOC_$(1)),-m) $$($(1)_CC) $$(if $$(filter $$*,$$($(1)_NOCHECK)),-s) $$*.i -o=$$*.raw.a
 	cd $(OBJ)/$(1) && $(DCO68) $(OPTFLAGS) <$$*.raw.a >$$*.a
 	cd $(OBJ)/$(1) && $(LAS) -l -s -o=$$*.r $$*.a >$$*.lst || { grep -B1 -A1 '\*\*\*' $$*.lst; exit 1; }
 
-$(BIN)/$(1): $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(CLIBS) | $(BIN)
-	$(LLINK) -o=$$@ -n=$(1) $(if $($(1)_MEM),-M=$($(1)_MEM)) -m -s $(CLIB)/cstart.r $$(filter %.r,$$(filter-out $(CLIB)/%,$$^)) -l=$(CLIB)/sys.l -l=$(CLIB)/clib.l >$(OBJ)/$(1).map
+$(BIN)/$(1): $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(if $(CMOC_$(1)),$(CMOCRT) $(NCL),$(CLIBS)) | $(BIN)
+	$(LLINK) -o=$$@ -n=$(1) $(if $($(1)_MEM),-M=$($(1)_MEM)) -m -s $(if $(CMOC_$(1)),$(CLIB)/cmoc_cstart.r,$(CLIB)/cstart.r) $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(if $(CMOC_$(1)),-l=$(NCL) -l=$(NCL) -l=$(CLIB)/cmoc.l -l=$(NCL),-l=$(CLIB)/sys.l -l=$(CLIB)/clib.l) >$(OBJ)/$(1).map
 	$(if $(and $(TOPSLOT),$(filter $(1),$(MAPPERS))),$(TOPSLOT) $$@:$(OBJ)/$(1).map || { rm -f $$@; exit 1; })
 
 $(OBJ)/$(1):
 	mkdir -p $$@
 endef
 
+$(foreach t,$(TOOLS),$(eval CMOC_$(t) := $(filter cmoc,$($(t)_CONV))))
 $(foreach t,$(TOOLS),$(eval $(call TOOL,$(t))))
 
 $(BIN):
@@ -143,10 +154,15 @@ $(BIN):
 # The libraries: clib's own makefile, when a tool or a library source
 # changed. A stamp, not a grouped target (&:, GNU make 4.3): macOS and
 # GnuWin32 have make 3.81 (step 33)
-$(CLIBS): $(CLIB)/.stamp
+$(CLIBS) $(CMOCRT): $(CLIB)/.stamp
 $(CLIB)/.stamp: $(HOSTTOOLS) $(shell find $(DEVSYS)/clib/klibc $(DEVSYS)/clib/syslib $(DEVSYS)/clib/defs $(DEVSYS)/clib/include -type f) $(DEVSYS)/clib/GNUmakefile
 	$(MAKE) -C $(DEVSYS)/clib -f GNUmakefile
 	touch $@
+
+# nitros9-c-libs' library (D106): its own makefile, which first checks
+# the clone is at the pinned commit
+$(NCL): $(HOSTTOOLS) $(DEVSYS)/ncl/order $(DEVSYS)/ncl/GNUmakefile
+	$(MAKE) -C $(DEVSYS)/ncl -f GNUmakefile
 
 # The object list of one tool, in link order, and its extra memory
 # (harness/native.py)
