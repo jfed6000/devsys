@@ -249,3 +249,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-03 — ch 7 "Building their utilities": --args=FILE in wlink and wcc; the shell's line and cstart's 30 arguments, two limits.
 - 2026-12-03 — ch 7 "Building their utilities": mklib builds ncl.l, nclf.l and ncgfx.l; why a library's member order matters.
 - 2026-12-07 — ch 7 "Fixing their library, upstream": the read-ahead and the position, why ftell brought fseek (a member links whole), lseek relative instead, readwritetest; PRs #55/#56 merged.
+- 2026-12-07 — ch 6 "When two members define the same name": Microware's first-definition-wins vs lwlink's own-library-first, dummy members (pfldummy, ftelldummy), why %ld can't be dropped under CMOC.
