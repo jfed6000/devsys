@@ -66,6 +66,18 @@ proof for the native chain (native.py cc builds and runs longret.c).
               native/ucinc.c, built and run like longret.
  20. regcmp   a pointer compared while still in a register (D97): harness/
               native/regcmp.c, built and run like longret.
+ 22. volatile wcc68 reads a volatile object each time (phase A): register
+              tracking took the value D already held ("a = flag; b =
+              flag;" read once, "flag == flag" compared it with itself).
+              harness/native/volat.c's functions say how many reads of a
+              name each must have; checked with the one-pass wcc68 and
+              the two-pass wcc68s (the mark crosses in OP_SYMDEF).
+ 21. synerr   wcc68 reports syntax errors and exits 1 (phase A): a long
+              or float constant after an operand was taken for an
+              operator (isop's token range), and on 64-bit Linux its
+              pointer, cut to 32 bits, crashed the code generator. Run
+              from a directory with a long path: the message names the
+              whole file (it was cut at 30 characters, FNAMESIZE).
 
   python3 harness/silent.py [--keep]
 """
@@ -195,6 +207,50 @@ def check_voiderr():
             rb":(\d+): \*\*\*", r.stdout + r.stderr))))
     ok = got[0] == want and got[1] == []
     return ok, f"errors on lines {got[0]} (want {want}); with -k {got[1]}"
+
+
+def check_synerr():
+    d = os.path.join(WORK, "synerr", "a-directory-name-long-enough-to-matter")
+    os.makedirs(d)
+    open(os.path.join(d, "x.c"), "w").write("f(){ * fdb 1e os9; }\ng(){ int x; x 1L; x 2.5; }\n")
+    p = run([os.path.join(DCC, "CPP/wcpp"), os.path.join(d, "x.c")], d)
+    open(os.path.join(d, "x.i"), "wb").write(p.stdout)
+    r = run([os.path.join(DCC, "CC09/wcc68"), "x.i", "-o=x.a"], d)
+    text = (r.stdout + r.stderr).decode("latin-1")
+    named = os.path.join(d, "x.c") + ":1:" in text and os.path.join(d, "x.c") + ":2:" in text
+    ok = r.returncode == 1 and named
+    return ok, f"status {r.returncode}, whole file name in the messages: {named}"
+
+
+def check_volatile():
+    d = os.path.join(WORK, "volatile")
+    os.makedirs(d)
+    src = os.path.join(HERE, "native", "volat.c")
+    want = {}
+    for line in open(src):
+        m = re.match(r"(f\d+)\(\).*/\* reads (\S+) (\d+) \*/", line)
+        if m:
+            want[m.group(1)] = (m.group(2), int(m.group(3)))
+    p = run([os.path.join(DCC, "CPP/wcpp"), src], d)
+    open(os.path.join(d, "x.i"), "wb").write(p.stdout)
+    bad = []
+    for cc in ("CC09/wcc68", "CC09-split/wcc68s"):
+        run([os.path.join(DCC, cc), "x.i", "-o=x.raw.a"], d)
+        run([os.path.join(DCC, "COpt/wco68"), "x.raw.a", "x.a"], d)
+        fn, got = None, {}
+        for line in open(os.path.join(d, "x.a"), encoding="latin-1"):
+            m = re.match(r"(f\d+):", line)
+            if m:
+                fn = m.group(1)
+                got[fn] = 0
+            elif fn in want:
+                name = want[fn][0]
+                pat = r"_\d+" if name == "static" else re.escape(name)
+                if re.match(r"\s+(ld|cmp|add|sub)[abdx]\s+" + pat + r",y\b", line):
+                    got[fn] += 1
+        bad += [f"{cc.split('/')[0]} {f}: {got.get(f)} reads of {n}, want {k}"
+                for f, (n, k) in want.items() if got.get(f) != k]
+    return not bad, "; ".join(bad) or f"{len(want)} functions, both builds right"
 
 
 def check_datetime():
@@ -333,7 +389,8 @@ def main():
                         ("datetime", check_datetime), ("structs", check_structs),
                         ("dollar", check_dollar), ("stdarg", check_stdarg),
                         ("cmocasm", check_cmocasm), ("c99init", check_c99init),
-                        ("ucinc", check_ucinc), ("regcmp", check_regcmp)):
+                        ("ucinc", check_ucinc), ("regcmp", check_regcmp),
+                        ("synerr", check_synerr), ("volatile", check_volatile)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

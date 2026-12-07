@@ -35,7 +35,7 @@ LAYOUT = {
     "OP_ENDFUNC": "", "OP_PROFNAME": "ws", "OP_FUNCRET": "", "OP_BLOCKSTART": "w",
     "OP_BLOCKEND": "w", "OP_DLABEL": "w", "OP_DATAREF": "wt", "OP_EPILOGUE": "",
     "OP_ERROR": "E", "OP_POS": "www", "OP_LINE": "L", "OP_FILE": "s", "OP_HEADER": "ww",
-    "OP_FATAL": "w", "OP_PPMSG": "wwwss", "OP_SYMDEF": "wvvvs",
+    "OP_FATAL": "w", "OP_PPMSG": "wwwss", "OP_SYMDEF": "wvvvvs",
 }
 TF_SIZE, TF_LNO, TF_COL, TF_SUX, TF_MOD, TF_VAL = 2, 4, 8, 16, 32, 64
 

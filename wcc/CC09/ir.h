@@ -84,7 +84,8 @@
 #define OP_FATAL        43      /* exit status */
 #define OP_PPMSG        44      /* wcpp's message: kind, lno, column,
                                    line, message (get.c) */
-#define OP_SYMDEF       45      /* handle, type, storage, offset, name:
+#define OP_SYMDEF       45      /* handle, type, storage, offset, volatile,
+                                   name:
                                    a symbol's fields, before a tree that
                                    uses them, when they changed */
 #define PP_FATERR       '1'     /* get.c's kinds of wcpp message */

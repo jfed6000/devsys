@@ -268,7 +268,9 @@ static char ModeSet;    /* --lwasm or --rma was given */
 /* ******************************************************************** *
  * guess_mode() - With neither --lwasm nor --rma, the source decides:   *
  *                the first "psect" means RMA, the first "section" or   *
- *                "mod" means lwasm. Only the source files themselves   *
+ *                "mod" means lwasm. A "psect" inside IF...ENDC (cgfx's *
+ *                C3 version before its lwasm one) is only remembered:  *
+ *                RMA if the file has no "section" or "mod" (phase A). Only the source files themselves   *
  *                are read (not use files), and only a line's operation *
  *                field counts. No such line: lwasm, as RMA can't put   *
  *                code or data outside a psect (raw data files, fonts). *
@@ -286,7 +288,7 @@ guess_mode ()
     const char **src;
     FILE *f;
     char word[8];
-    int c, n, found = 0;
+    int c, n, found = 0, depth = 0, condps = 0;
 
     for (src = SrcNam; src < LastSrc; ++src)
     {
@@ -328,13 +330,29 @@ guess_mode ()
                     c = getc (f);
                 }
 
+                if ((n >= 2) && (word[0] == 'i') && (word[1] == 'f'))
+                {
+                    ++depth;            /* ifdef, ifeq, ifp1, ... */
+                }
+
                 if (n < (int) sizeof (word))
                 {
                     word[n] = '\0';
 
-                    if (strcmp (word, "psect") == 0)
+                    if (strcmp (word, "endc") == 0)
                     {
-                        found = 1;      /* RMA, the default */
+                        --depth;
+                    }
+                    else if (strcmp (word, "psect") == 0)
+                    {
+                        if (depth > 0)
+                        {
+                            condps = 1;
+                        }
+                        else
+                        {
+                            found = 1;  /* RMA, the default */
+                        }
                     }
                     else if ((strcmp (word, "section") == 0) ||
                              (strcmp (word, "mod") == 0))
@@ -354,9 +372,9 @@ guess_mode ()
 
         fclose (f);
 
-        if (found)
+        if (found || condps)
         {
-            return;
+            return;             /* condps alone: RMA */
         }
     }
 

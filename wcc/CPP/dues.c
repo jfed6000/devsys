@@ -19,7 +19,7 @@ nextname(fname, delimiter)
 char *fname;
 char delimiter;
 {
-	static char nambuf[100];
+	static char nambuf[FNAMSIZE];	/* an include record's size */
 
 	if (delimiter == '"' && nextncnt < 0) {
 		nextncnt = 0;
@@ -27,6 +27,8 @@ char delimiter;
 	}
 
 	if (nextncnt < inclcount) {
+		if (strlen(incl[nextncnt]) + strlen(fname) + 1 >= FNAMSIZE)
+			fatal("include path too long");
 		sprintf (nambuf, "%s/%s", incl[nextncnt++], fname);
 		return nambuf;
 	} else return NULL;
@@ -36,7 +38,7 @@ char delimiter;
 doinclude()
 {
 	register char *nameptr, c;
-	char fname[64], *last;
+	char fname[FNAMSIZE], *last, msg[FNAMSIZE + 32];
 	register FILE *fp;
 	int lasterr;
 
@@ -54,6 +56,8 @@ doinclude()
 				nextncnt = 0;
 			}
 			while (cch && cch != c) {
+				if (nameptr == fname + FNAMSIZE - 1)
+					fatal("include file name too long");
 				*nameptr++ = cch;
 				gch(SKIPSP);
 			}
@@ -80,8 +84,8 @@ doinclude()
 					return 0;
 				} else lasterr = errno;
 			}
-			sprintf (fname, "can't open %s (err=%d)", last, lasterr);
-			fatal (fname);
+			sprintf (msg, "can't open %s (err=%d)", last, lasterr);
+			fatal (msg);
 		} else fatal("incorrect include file syntax");
 	}
 }
@@ -91,6 +95,7 @@ dodefine(func)
 int func;
 {
 	char name[NAMESIZE];
+	macro *old;
 
 	if (process) {
 		skipsp(1);
@@ -100,12 +105,13 @@ int func;
 			if (func == DEFINE) {
 				skipsp(1);
 				/*
-				 * ANSI allows "redefinition" if it's not really different,
-				 * which will take some hacking...for now, we'll leave it
-				 * alone.
+				 * C89 allows a redefinition that is the same (white
+				 * space aside): parse it, drop it, warn if it differs.
+				 * The first definition stays.
 				 */
-				if (findmac(name)) {
-					lwarning("redefined macro");
+				if (old = findmac(name)) {
+					if (redefmac(old, addmac(name, 0)))
+						lwarning("redefined macro");
 				} else if (strcmp(name, "defined") == 0) {
 					lerror("can't #define defined");
 				} else {

@@ -254,7 +254,11 @@ isop()
         case QUERY:
             return 1;
         case COLON:
-            return 0;
+        case LCONST:            /* constants numbered among the operators: */
+#ifdef  DOFLOATS
+        case FCONST:            /* one after an operand is an error, not an */
+#endif
+            return 0;           /* operator whose symval is its precedence */
         default:
             return ((sym >= DBLAND && sym <= GT)
                             || (sym >= ASSPLUS && sym <= ASSXOR));

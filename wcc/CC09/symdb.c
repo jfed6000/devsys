@@ -202,6 +202,45 @@ SYM from, to;
     move(save,FIELDS(to),sizeof save);
 }
 
+/* volatile objects (phase A): register tracking (regscont.c) must read
+ * them again each time, never take a value D or X already holds. A short
+ * table of handles, not a field: the type word has no bit to spare and
+ * the storage class is read in too many places. Pass 1 marks a symbol
+ * when its declaration says "volatile", pass 2 when OP_SYMDEF says so.
+ * When the table is full, volall makes every symbol count as volatile:
+ * no register reuse for the rest of the file, larger code but right */
+#define VOLMAX 32
+static SYM voltab[VOLMAX];
+static int nvol;
+static char volall;
+
+volset(s,on)
+SYM s;
+{
+    register int i;
+
+    for (i = 0; i < nvol; ++i)
+        if (voltab[i] == s) {
+            if (!on) voltab[i] = voltab[--nvol];
+            return;
+        }
+    if (on) {
+        if (nvol < VOLMAX) voltab[nvol++] = s;
+        else volall = 1;
+    }
+}
+
+isvol(s)
+SYM s;
+{
+    register int i;
+
+    if (volall) return 1;
+    for (i = 0; i < nvol; ++i)
+        if (voltab[i] == s) return 1;
+    return 0;
+}
+
 /* to push down an outer block declaration */
 pushdown(s)
 SYM s;
@@ -213,6 +252,10 @@ SYM s;
     else d = bank_alloc(S_NSAVED * sizeof(FIELD));
 
     copydown(s,d);
+    if (isvol(s)) {             /* the mark goes with the fields */
+        volset(s,0);
+        volset(d,1);
+    }
     p = FIELDS(s);
     memset(p,0,S_NSAVED * sizeof(FIELD));
     p[S_DOWN] = d;
@@ -225,6 +268,8 @@ SYM s;
     register SYM d;
 
     copydown(d = SG_DOWN(s),s);
+    volset(s,isvol(d));
+    volset(d,0);
     SP_NEXT(d,freedown);
     freedown = d;
 }
@@ -251,6 +296,7 @@ SYM s;
         }
         SP_HLINK(s,freesym);
         freesym = s;
+        volset(s,0);
     } else pullup(s);
 }
 

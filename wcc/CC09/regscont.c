@@ -3,6 +3,7 @@
 
 static wlktr();
 static sametree();
+static volname();
 static ischar();
 static fixnode();
 static graft();
@@ -124,7 +125,22 @@ cmptrees(tree,cont)
 register expnode *tree, *cont;
 {
     return sametree(tree,cont)
-                && (tree == NULL || ischar(tree) == ischar(cont));
+                && (tree == NULL || (ischar(tree) == ischar(cont)
+                                     && !volname(tree)));
+}
+
+
+/* a tree that names a volatile object (symdb.c) is never in a register:
+ * "a = flag; b = flag;" reads flag twice (phase A) */
+static
+volname(t)
+register expnode *t;
+{
+    for ( ; t; t = t->right) {
+        if (t->op == NAME && t->val.sp && isvol(t->val.sp)) return 1;
+        if (volname(t->left)) return 1;
+    }
+    return 0;
 }
 
 

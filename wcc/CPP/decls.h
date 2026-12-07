@@ -54,6 +54,7 @@ extern int pstr();
 extern int putesc();
 extern int qstr();
 extern int quoexp();
+extern int redefmac();
 extern macdef *revlist();
 extern char *savestr();
 extern int scan();

@@ -144,7 +144,7 @@ long fp_dtol ();
 
 #define MICRO               /* suppresses word boundary forcing */
 #define DOFLOATS            /*  include floating point code */
-#define FNAMESIZE   30      /* file name size */
+#define FNAMESIZE   128     /* file name size (was 30: error messages cut paths) */
 
 #define LINESIZE    256
 #define MODNAMSIZE  15      /* module name */
@@ -626,6 +626,7 @@ global direct int   lineno,     /* current line number */
                     sflag,      /* suppress stack checking code */
                     kflag,      /* -k: K&R, void is an int (step 34) */
                     qconst,     /* the lexer dropped a "const" (D90) */
+                    qvol,       /* and a "volatile" (phase A) */
                     mflag,      /* -m: CMOC's calling convention: C names
                                  * get a '_', a long result goes through a
                                  * hidden pointer (step 34, D90) */

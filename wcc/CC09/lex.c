@@ -56,7 +56,7 @@ getsym()
     char name[NAMESIZE+1];
 
     /* a declaration's "const" counts from its first token (D90) */
-    if (sym == SEMICOL || sym == LBRACE || sym == RBRACE) qconst = 0;
+    if (sym == SEMICOL || sym == LBRACE || sym == RBRACE) qconst = qvol = 0;
 
     blanks();
     if (cc==EOF) {sym=EOF; return; }
@@ -82,7 +82,8 @@ getsym()
             if((sym=SG_TYPE(ptr))==KEYWORD){
                 if((symval=SG_STORAGE(ptr))==QUALK){
                     if (name[0] == 'c') qconst = 1;  /* -m (D90) */
-                    getsym();   /* const, volatile: nothing to do yet */
+                    else qvol = 1;      /* never kept in a register */
+                    getsym();
                     return;
                 }
                 if(symval==SIZEOF){
