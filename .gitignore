@@ -36,3 +36,7 @@ clib/lib/
 # Disk images and SD cards (the card, read-back cards, boot disks): never in git
 *.dsk
 check/sums.new
+
+# nitros9-c-libs built by make (rebuild with make -C ncl -f GNUmakefile)
+ncl/obj/
+ncl/lib/

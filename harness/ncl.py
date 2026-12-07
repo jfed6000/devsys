@@ -239,7 +239,33 @@ def build_lib(name="ncl"):
     with open(os.path.join(WORK, name + ".l"), "wb") as f:
         for m in order:
             f.write(open(os.path.join(obj, m + ".r"), "rb").read())
+    with open(os.path.join(WORK, name + ".order"), "w") as f:
+        f.write("".join(m + "\n" for m in order))
     return built, failed, cycles
+
+
+# ncl/GNUmakefile builds ncl.l for make and make check (D106) from the
+# pinned clone, in the order this file gives: make has no Python to work
+# it out. --write-order writes it from the order build_lib found
+ORDER = os.path.join(ROOT, "ncl", "order")
+
+
+def check_order(write):
+    """The pinned ncl.l's order against ncl/order: True if the same (or
+    just written)."""
+    found = open(os.path.join(WORK, "ncl.order")).read()
+    if write:
+        with open(ORDER, "w") as f:
+            f.write(found)
+        print(f"ncl: wrote {os.path.relpath(ORDER, ROOT)} ({found.count(chr(10))} members)")
+        return True
+    have = open(ORDER).read() if os.path.exists(ORDER) else ""
+    if have == found:
+        print(f"ncl: {os.path.relpath(ORDER, ROOT)} is the order found here")
+        return True
+    print(f"ncl: {os.path.relpath(ORDER, ROOT)} DIFFERS from the order found here "
+          "(after moving the pin: ncl.py --write-order)")
+    return False
 
 
 def tests():
@@ -640,6 +666,9 @@ def main():
     ap.add_argument("--seconds", type=int, default=600, help="--mame: emulated seconds per test")
     ap.add_argument("--src", help="their tree to build instead of the pinned clone "
                                   "(as NCL_SRC; a working branch for a PR)")
+    ap.add_argument("--write-order", action="store_true",
+                    help="write ncl/order, the member order make builds ncl.l in (D106), "
+                         "from the pinned clone")
     ap.add_argument("--utils", action="store_true",
                     help="their utils/ and cgfx/ instead: build, run a script of the "
                          "utilities in the model (--mame: on the F256)")
@@ -659,6 +688,8 @@ def main():
             ok = (util_mame() if args.mame else util_model()) and ok
         sys.exit(0 if ok else 1)
     built = build_all(programs())
+    if SRC == PINNED and not check_order(args.write_order):
+        sys.exit(1)
     names = [n for n in (args.only or tests()) if n in built]
     if args.mame:
         sys.exit(0 if mame(names, args.seconds) else 1)

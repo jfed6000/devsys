@@ -253,3 +253,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-07 — ch 7 "Remembering what a register holds": volatile (phase A): hardware registers, the reads wcc68 skipped (before/after), the refusal in cmptrees, a table of marks instead of a type bit, qvol, pushdown/pullup, OP_SYMDEF to pass 2, silent check 22.
 - 2026-12-07 — ch 7 "Who changes: the library or the program?": fputc/fgetc added as labels (PR #57); getstat's fixed 4-argument prototype kept (their API, LLVM's fixed C function, type checks) and te passes a 4th 0 instead; C3 sees `int getstat();` so 3-argument calls pass there.
 - 2026-12-07 — ch 7 "Our own tools on their library (phase C)": the survey (71 of 75 files compile), the four fixes, #asm names and was's size as the work left.
+- 2026-12-07 — ch 7 "Their library, built by our make (D106)": the pinned clone, why the member order is a file (wlink's one pass, no Python in make), make check covering it.

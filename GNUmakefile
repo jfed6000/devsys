@@ -14,8 +14,11 @@
 # The Linux tools are the passes the F256 build runs on Linux: was, wlink,
 # wcpp, wcc68, wco68 and the wcc driver. native/GNUmakefile then compiles,
 # assembles and links the seven F256 tools (native/bin) and clib/GNUmakefile
-# the C libraries (clib/lib). make check passes on any host whose tools
-# give the bytes devsys tested on the F256.
+# the C libraries (clib/lib), and ncl/GNUmakefile nitros9-c-libs' C library
+# (ncl/lib/ncl.l, D106: their source cloned at harness/ncl.lock's commit
+# into corpus/nitros9-c-libs, so the first build needs git and the network).
+# make check passes on any host whose tools give the bytes devsys tested
+# on the F256.
 
 HOSTARCH ?=
 HOSTDIRS := was/build/unix wlink wcc/CPP wcc/CC09 wcc/COpt wcc/DCC
@@ -34,11 +37,13 @@ host:
 
 native: host
 	$(MAKE) -C native -f GNUmakefile
+	$(MAKE) -C ncl -f GNUmakefile
 
 # A clean F256 build with the fixed date and no topslot.py (Python)
 fresh: host
-	rm -rf native/obj native/bin clib/obj clib/lib
+	rm -rf native/obj native/bin clib/obj clib/lib ncl/obj ncl/lib
 	SOURCE_DATE_EPOCH=$(EPOCH) $(MAKE) -C native -f GNUmakefile TOPSLOT=
+	SOURCE_DATE_EPOCH=$(EPOCH) $(MAKE) -C ncl -f GNUmakefile
 .PHONY: fresh
 
 check: fresh
@@ -58,7 +63,7 @@ sums: fresh
 
 clean:
 	@for d in $(HOSTDIRS); do $(MAKE) -C $$d -f GNUmakefile clean; done
-	rm -rf native/obj native/bin clib/obj clib/lib check/sums.new
+	rm -rf native/obj native/bin clib/obj clib/lib ncl/obj ncl/lib check/sums.new
 
 # Every function each tool defines, declared (harness/mkdecls.py, D72).
 # The flags are the tool's Linux ones that decide what it compiles.
