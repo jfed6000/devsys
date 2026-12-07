@@ -22,6 +22,12 @@
 #endif
 #include "h.h"
 
+/* OS-9's F$Time packet, for getime(). Our own name: the wcc library calls it
+ * struct sgtbuf, nitros9-c-libs struct os_time (D104) */
+struct ostime {
+    unsigned char t_year, t_month, t_day, t_hour, t_minute, t_second;
+};
+
 
 
 #ifdef OS9
@@ -30,7 +36,7 @@
  *     in an OS9 file system
  */
 getmdate(fd, tbp)
-struct sgtbuf *                tbp;
+struct ostime *                tbp;
 {
        struct registers        regs;
        static struct fildes    fdbuf;
@@ -62,7 +68,7 @@ struct sgtbuf *                tbp;
  */
 time_t
 cnvtime(tbp)
-struct sgtbuf          *tbp;
+struct ostime          *tbp;
 {
        long                    acc;
 
@@ -87,7 +93,7 @@ struct sgtbuf          *tbp;
 curtime(tp)
 time_t *               tp;
 {
-       struct sgtbuf           tbuf;
+       struct ostime           tbuf;
 
 
        if (getime(&tbuf) < 0)
@@ -144,7 +150,7 @@ struct name *          np;
        close(fd);
 #endif
 #ifdef OS9
-       struct sgtbuf           info;
+       struct ostime           info;
        int                     fd;
        int                     mode=0;
        char *                  suff;

@@ -26,12 +26,12 @@ extern int errno;
 
 #ifndef OS9
 #define direct
-#else
-# define void
 #endif
 
+#ifndef TRUE               /* nitros9-c-libs' stdio.h has them */
 #define TRUE		1
 #define FALSE		0
+#endif
 
 #define FNAMSIZE    128     /* length of file names */
 #define NAMESIZE	64		/* length of macro names */

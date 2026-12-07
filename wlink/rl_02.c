@@ -261,7 +261,8 @@ L0937 (bp, do_vars)
         CurntOB = newobj->obn;
     }
 
-    newobj->drefs = (UINT)(uintptr_t)(newobj->symlist = 0);
+    newobj->symlist = 0;
+    newobj->drefs = 0;
 
     /* Read in module name */
     getname (newobj->obname, 16);

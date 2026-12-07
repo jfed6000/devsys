@@ -15,11 +15,22 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
-#include <sys/stat.h>
 #include <string.h>
 #ifndef _OS9
+# include <sys/stat.h>
 # include <unistd.h>
 # include <sys/wait.h>
+#endif
+
+/* creat's second argument: the new file's permissions, owner read and write.
+ * On OS-9 they are modes.h's, which both C libraries have (nitros9-c-libs has
+ * no sys/stat.h, D104). Was O_RDWR|S_IRUSR|S_IWUSR: the same 3 on OS-9, but
+ * O_RDWR is an open mode, and on Linux it added write for others */
+#ifdef _OS9
+# include <modes.h>
+# define TMPMODE (S_IREAD|S_IWRITE)
+#else
+# define TMPMODE (S_IRUSR|S_IWUSR)
 #endif
 
 cleanup (cptr)
@@ -389,7 +400,7 @@ saver:
 			splcat (namarray[j]);                   /* and now the file name */
 			newopath = dup (1);
 			close (1);
-			if ((creat (destfile, O_RDWR|S_IRUSR|S_IWUSR)) != 1)
+			if ((creat (destfile, TMPMODE)) != 1)
 				error ("can't create temporary file for '%s'", namarray[j]);
 
 			trmcat ();

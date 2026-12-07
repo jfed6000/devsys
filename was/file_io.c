@@ -13,6 +13,12 @@
 #endif
 #include "rma.h"
 
+/* OS-9's F$Time packet, for getime(). Our own name: the wcc library calls it
+ * struct sgtbuf, nitros9-c-libs struct os_time (D104) */
+struct ostime {
+    unsigned char t_year, t_month, t_day, t_hour, t_minute, t_second;
+};
+
 #ifndef COCO
 /* The time las writes into ROF headers, listings and dtb/dts. With
  * SOURCE_DATE_EPOCH set (reproducible-builds.org) it is that time, in UTC,
@@ -659,7 +665,7 @@ pagehdr (ZILCH)
 {
 #ifdef COCO
     long now;
-    struct sgtbuf tm;
+    struct ostime tm;
 #else
     struct tm *tm;
 #endif
@@ -951,7 +957,7 @@ do_psect (ZILCH)
     register char *destptr;
 #ifdef COCO
     long now;
-    struct sgtbuf tm;
+    struct ostime tm;
 #else
     struct tm *tm;
 #endif
