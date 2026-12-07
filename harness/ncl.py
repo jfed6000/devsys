@@ -24,8 +24,8 @@ built as its makefile builds libc.a (BASE_MODS), each member as:
        directory (D89, DESIGN.md section 10)
 and the members are put in the order a one-pass link needs: each one
 before the members it calls (wlink takes a library member only for a name
-still unresolved). Two pairs call each other (fseek/fflush, printf/
-pflinit), so a program names the library twice. A test links as
+still unresolved). One pair calls each other (printf/pflinit), so a
+program names the library twice. A test links as
   cmoc_cstart.r TEST.r -l=ncl.l -l=ncl.l -l=cmoc.l -l=ncl.l
 """
 

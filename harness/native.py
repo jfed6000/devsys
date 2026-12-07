@@ -364,7 +364,8 @@ def suite_cc(dsk):
 # nitros9-c-libs tests built by wcc -C on the F256 (D91): self-contained
 # ones (no cgfx headers, no other test forked)
 NCL_PROGS = ["hello", "ctypetest", "printtest", "stringtest", "lmultest",
-             "intmathtest", "utimetest", "floattest", "floatfmttest"]
+             "intmathtest", "utimetest", "floattest", "floatfmttest", "longtest",
+             "readwritetest"]
 
 
 def put_ncl(dsk):
@@ -429,7 +430,7 @@ def suite_ncl(dsk):
                 print("  " + (os9_text(f"{dsk},T/M/{n}.cerr") or "").strip().replace("\n", "\n  ")[:600])
             elif not ok:
                 print(f"  ncl {n}: identical, but {fails} [FAIL] lines")
-            good += same and (ok or n == "longtest")
+            good += same and ok
         print(f"ncl: {good} of {len(NCL_PROGS)} nitros9-c-libs tests built by wcc -C on "
               f"the F256 identical to the host passes, and passing")
         return good == len(NCL_PROGS)
