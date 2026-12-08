@@ -257,3 +257,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-07 — ch 7 "The first tool switches: wcpp (D107)": one line per tool, the hidden pointer's 8 bytes a call, localtime through Unix seconds, the heap-stack race and check 3.
 - 2026-12-07 — ch 7 "make and wcc (D108)": C3-only calls replaced by the _os_ API (error codes, not errno), _os_modlink's type in the upper nibble, fcntl.h vs direct.h, the convention stamp.
 - 2026-12-07 — ch 7 "wlink and a bug in their buffers (D109)": setbase testing a stale register (path number, not flags), why paths 4-7 and 12-15, why a data round-trip test passed anyway; PR #58.
+- 2026-12-08 — ch 7 D109 paragraph extended: the test's "\n" (LF under CMOC) vs fgets stopping at CR; PR #58 merged, wlink switched (+890 bytes).

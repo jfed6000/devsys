@@ -18,11 +18,14 @@ extern void getref();          /* (def_ref *ref, char *filename) */
 
 // creatdnodes();
 
-/* Set the output file's size before writing it. CoCoC's C library has
- * no ftruncate(); _ss_size() is the OS-9 call (SS.Size) it would wrap. */
+/* Set the output file's size before writing it. OS-9's C libraries have
+ * no ftruncate(); _ss_size() is the OS-9 call (SS.Size) it would wrap.
+ * nitros9-c-libs' takes the new size's two words, high then low, which
+ * OS-9 gets in X and U (D109: the wcc library's took one long, the same
+ * two words on the stack); a module is under 64K, so the high word is 0 */
 
 #ifdef _OS9
-#   define SETSIZE(fd, n) _ss_size (fd, (long) (unsigned) (n))
+#   define SETSIZE(fd, n) _ss_size (fd, (void *) 0, (void *) (unsigned) (n))
 #else
 #   define SETSIZE(fd, n) ftruncate (fd, n)
 #endif
@@ -600,19 +603,7 @@ pty_gen(ip, c)
     return c8_00;
 }
 
-/* Temporary fix ??? */
-#ifdef _OS9
-#asm
-ftruncat pshs   x,u
-      tfr    b,a
-      ldb    #SS.Size
-      ldx    #0
-      ldu    6,s
-      os9    I$SetStt
-      puls   x,u
-      lbra   _sysret
-#endasm
-#else
+#ifndef _OS9      /* OS-9: the C library's crc (F$CRC) */
 
 int
 crc(start, count, accum)

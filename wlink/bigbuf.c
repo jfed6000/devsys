@@ -217,14 +217,14 @@ bb_free ()
  * ******************************************************************** */
 
 #asm
-allram pshs y,u
+_allram pshs y,u
  ldb #1
  os9 $39 F$AllRAM
  bcc allr1
  ldd #-1
 allr1 puls y,u,pc
 
-mapblk pshs y,u
+_mapblk pshs y,u
  ldx 6,s
  ldb #1
  os9 $4F F$MapBlk
@@ -233,13 +233,13 @@ mapblk pshs y,u
 mapb1 tfr u,d
  puls y,u,pc
 
-clrblk pshs y,u
+_clrblk pshs y,u
  ldu 6,s
  ldb #1
  os9 $50 F$ClrBlk
  puls y,u,pc
 
-delram pshs y,u
+_delram pshs y,u
  ldx 6,s
  ldb #1
  os9 $51 F$DelRAM

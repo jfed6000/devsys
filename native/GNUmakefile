@@ -73,6 +73,7 @@ wlink_DIR	:= $(DEVSYS)/wlink
 wlink_OBJS	:= rlink_main globals rl_02 rl_03 misc rl_05 util lwsel bigbuf
 wlink_DEFS	:= -DCOCO
 wlink_MEM	:= 10
+wlink_CONV	:= cmoc
 
 wcpp_DIR	:= $(DEVSYS)/wcc/CPP
 wcpp_OBJS	:= main misc scan dues eval history lex macros parse
