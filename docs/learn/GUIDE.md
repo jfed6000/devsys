@@ -255,3 +255,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-07 — ch 7 "Our own tools on their library (phase C)": the survey (71 of 75 files compile), the four fixes, #asm names and was's size as the work left.
 - 2026-12-07 — ch 7 "Their library, built by our make (D106)": the pinned clone, why the member order is a file (wlink's one pass, no Python in make), make check covering it.
 - 2026-12-07 — ch 7 "The first tool switches: wcpp (D107)": one line per tool, the hidden pointer's 8 bytes a call, localtime through Unix seconds, the heap-stack race and check 3.
+- 2026-12-07 — ch 7 "make and wcc (D108)": C3-only calls replaced by the _os_ API (error codes, not errno), _os_modlink's type in the upper nibble, fcntl.h vs direct.h, the convention stamp.

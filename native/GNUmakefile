@@ -108,6 +108,7 @@ wco68_MEM	:= 10
 wcc_DIR		:= $(DEVSYS)/wcc/DCC
 wcc_OBJS	:= dcc
 wcc_DEFS	:=
+wcc_CONV	:= cmoc
 
 # make: CoCoC's make (Tim Koonce's), forked into devsys (step 15, D45).
 # wcpp defines OS9 itself; -s as its original OS-9 makefile had
@@ -115,6 +116,7 @@ make_DIR	:= $(DEVSYS)/make
 make_OBJS	:= check input macro main make reader rules files
 make_DEFS	:=
 make_CC		:= -s
+make_CONV	:= cmoc
 
 TOOLS	:= was wlink wcpp wcc68p1 wcc68p2 wco68 wcc make
 # The tools that map RAM blocks into windows (F$MapBlk): topslot.py
@@ -131,7 +133,13 @@ all: $(TOOLS)
 define TOOL
 $(1): $(BIN)/$(1)
 
-$(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) $(if $(CMOC_$(1)),$(NCL)) | $(OBJ)/$(1)
+# A stamp named after the tool's convention: changing TOOL_CONV makes a
+# new one, newer than every object, so they are all compiled again (D108)
+$(OBJ)/$(1)/.conv-$(if $(CMOC_$(1)),cmoc,mw): | $(OBJ)/$(1)
+	rm -f $(OBJ)/$(1)/.conv-*
+	touch $$@
+
+$(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) $(if $(CMOC_$(1)),$(NCL)) $(OBJ)/$(1)/.conv-$(if $(CMOC_$(1)),cmoc,mw) | $(OBJ)/$(1)
 	cd $(OBJ)/$(1) && $(DCPP) $(KRCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(if $(CMOC_$(1)),$(NCLSRC)/include,$(DEVSYS)/clib/include) $$< >$$*.i
 	cd $(OBJ)/$(1) && $(DCC68) $(KR) $(if $(CMOC_$(1)),-m) $$($(1)_CC) $$(if $$(filter $$*,$$($(1)_NOCHECK)),-s) $$*.i -o=$$*.raw.a
 	cd $(OBJ)/$(1) && $(DCO68) $(OPTFLAGS) <$$*.raw.a >$$*.a

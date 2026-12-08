@@ -15,9 +15,12 @@
 #ifdef OS9
 #include <types.h>        /* devsys: os9.h's sys/reg.h needs u_char */
 #include <time.h>
-#include <os9.h>
+#include <os.h>           /* devsys: _os_getime, SS_FD (D108; not os9.h,
+                           * whose #define SS_FD SS_FD wcpp only warns about) */
+#include <fcntl.h>        /* devsys: getstat (D108) */
 #include <modes.h>
-#include <direct.h>
+/* devsys (D108): struct fildes from fcntl.h; nitros9-c-libs' direct.h
+ * defines it again (char, not unsigned char), so not both */
 #include <errno.h>
 #endif
 #include "h.h"
@@ -38,20 +41,13 @@ struct ostime {
 getmdate(fd, tbp)
 struct ostime *                tbp;
 {
-       struct registers        regs;
        static struct fildes    fdbuf;
 
 
-       regs.rg_a = fd;
-       regs.rg_b = SS_FD;
-       regs.rg_x = &fdbuf;
-       regs.rg_y = sizeof (fdbuf);
-
-       if (_os9(I_GETSTT, &regs) == -1)
-       {
-               errno = regs.rg_b & 0xff;
+       /* devsys (D108): getstat, nitros9-c-libs' four arguments; was
+        * _os9(I_GETSTT), which only C3's build of their library has */
+       if (getstat(SS_FD, fd, &fdbuf, (void *) sizeof (fdbuf)) == -1)
                return -1;
-       }
        if (tbp)
        {
                _strass(tbp, fdbuf.fd_date, sizeof (fdbuf.fd_date));
@@ -96,7 +92,9 @@ time_t *               tp;
        struct ostime           tbuf;
 
 
-       if (getime(&tbuf) < 0)
+       /* devsys (D108): nitros9-c-libs' _os_getime, which returns the
+        * error code; getime is only in C3's build of their library */
+       if (_os_getime(&tbuf) != 0)
                return -1;
 
        if (tp)

@@ -9,6 +9,7 @@
 
 #ifdef MWOS
 # include <module.h>
+# include <os.h>	/* _os_modlink (D108) */
 #else
 # include <signal.h>
 #endif
@@ -746,11 +747,15 @@ chkccdev ()
 	mod_data      *q;
 	mod_config    *r;
 
-	if ((q = modlink ("ccdevice", 4, 0)) != -1) {
+	/* devsys (D108): nitros9-c-libs' _os_modlink (language, then the
+	 * type already in the upper nibble: Data $40, Systm $C0), which returns
+	 * the error code and the module through a pointer; modlink and munlink
+	 * are only in C3's build of their library */
+	if (_os_modlink ("ccdevice", 0, 0x40, &q) == 0) {
 		strcpy (devnam1, (char *) q + q->m_data);
-		munlink (q);
+		_os_modunlink (q);
 		return (devnam1);
-	} else if ((r = modlink ("Init", 0x0c, 0)) != -1) {
+	} else if (_os_modlink ("Init", 0, 0xC0, &r) == 0) {
 		s = (char *) r + r->m_sysdrive;
 		p = devnam1;
 		while ((c = *s++) > 0) {
@@ -758,7 +763,7 @@ chkccdev ()
 		}
 		*p++ = (c & 0x7f);
 		*p = 0;
-		munlink (r);
+		_os_modunlink (r);
 		return (devnam1);
 	}
 	return defdrive;
