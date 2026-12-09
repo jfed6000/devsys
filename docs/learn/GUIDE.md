@@ -258,3 +258,5 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-07 — ch 7 "make and wcc (D108)": C3-only calls replaced by the _os_ API (error codes, not errno), _os_modlink's type in the upper nibble, fcntl.h vs direct.h, the convention stamp.
 - 2026-12-07 — ch 7 "wlink and a bug in their buffers (D109)": setbase testing a stale register (path number, not flags), why paths 4-7 and 12-15, why a data round-trip test passed anyway; PR #58.
 - 2026-12-08 — ch 7 D109 paragraph extended: the test's "\n" (LF under CMOC) vs fgets stopping at CR; PR #58 merged, wlink switched (+890 bytes).
+- 2026-12-08 — ch 7 "What exit owes your files (D110)": exit vs _exit, Microware's _tidyup in the stdio member, their swapped names and empty tidyup, unbuffered stdout as the workaround (wcpp's lost speed), CMOC's destructors section, why unused streams are skipped; the hook through setbase that keeps the cost to 33/3 bytes.
+- 2026-12-09 — ch 7 "What exit owes your files (D110)" extended: PR #59 merged, te 62 s again, fflush(stdout) before direct writes, make's stack running into its new stdout buffer (no stack checks, -M=4).

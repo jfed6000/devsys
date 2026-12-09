@@ -61,10 +61,10 @@ register char *s,*p;
  * "clr ,y+" at the end. Y is put back before error is called; error
  * doesn't return */
 #asm
-parse: pshs y,u
+_parse: pshs y,u
  ldy 8,s s
  ldx 10,s p
- ldu #_chcodes2
+ ldu #__chcodes2
  ldd 6,s type
  cmpd #1 LABEL
  beq prlab
@@ -76,7 +76,7 @@ parse: pshs y,u
  pshs d
  leax prerr,pcr
  pshs x
- lbsr error
+ lbsr _error
 prerr fcc "parse called with bad type: %d"
  fcb 0
 prlab ldb ,x

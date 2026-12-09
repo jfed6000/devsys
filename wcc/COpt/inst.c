@@ -624,7 +624,7 @@ register char *s;
 #else
 /* the same in assembly (mnemix(s) returns s's index) */
 #asm
-mnemix: pshs u
+_mnemix: pshs u
  ldu 4,s
  clrb
  leax ,u
@@ -635,7 +635,7 @@ mnh1 tst ,x
  bra mnh1
 mnh2 andb #63 MHASH - 1
  clra
- ldx #mhead
+ ldx #_mhead
  leax d,x
  pshs x
  ldb ,x
@@ -645,53 +645,53 @@ mnx1 beq mnx3
  clra
  aslb
  rola
- ldx #mnemtab
+ ldx #_mnemtab
  ldd d,x
  pshs d,u
- lbsr strcmp
+ lbsr _strcmp
  leas 4,s
  std -2,s
  puls b
  beq mnx2
- ldx #mnext
+ ldx #_mnext
  abx
  ldb ,x
  bra mnx1
 mnx2 clra
  bra mnx4
-mnx3 ldd nmnem,y
+mnx3 ldd _nmnem,y
  cmpd #255
  bne mnx5
  leax mnxerr,pcr
  pshs x
- lbsr error
+ lbsr _error
 mnx5 pshs u
  pshs u
- lbsr strlen
+ lbsr _strlen
  addd #1
  std ,s
- lbsr grab
+ lbsr _grab
  std ,s
- lbsr strcpy
+ lbsr _strcpy
  leas 4,s
  pshs d
- ldd nmnem,y
+ ldd _nmnem,y
  aslb
  rola
- ldx #mnemtab
+ ldx #_mnemtab
  leax d,x
  puls d
  std ,x
  ldb [,s]
  pshs b
- ldd nmnem,y
- ldx #mnext
+ ldd _nmnem,y
+ ldx #_mnext
  leax d,x
  puls b
  stb ,x
- ldd nmnem,y
+ ldd _nmnem,y
  addd #1
- std nmnem,y
+ std _nmnem,y
  stb [,s]
  subd #1
 mnx4 leas 2,s

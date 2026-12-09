@@ -175,14 +175,14 @@ int b;
  * map does), or map's choice. When Clock would wrap, map does it all */
 #asm
 bank_map: ldd 2,s
- std bankcur,y
+ std _bankcur,y
  cmpd #62 STATBLK
  bne bnm1
- leax Static,y
+ leax _Static,y
  tfr x,d
  bra bnmset
 bnm1 addd #1
- leax WinBlk,y
+ leax _WinBlk,y
  cmpd ,x
  beq bnm2
  cmpd 2,x
@@ -191,7 +191,7 @@ bnm1 addd #1
  beq bnm4
 bnm5 ldd 2,s
  pshs d
- lbsr map
+ lbsr _map
  leas 2,s
  bra bnmset
 bnm4 ldb #4
@@ -202,33 +202,33 @@ bnm2 clrb
 bnm6 pshs u
  clra
  tfr d,u
- ldd Clock,y
+ ldd _Clock,y
  addd #1
  beq bnm7
- std Clock,y
- leax WinUse,y
+ std _Clock,y
+ leax _WinUse,y
  tfr u,d
  leax d,x
- ldd Clock,y
+ ldd _Clock,y
  std ,x
- leax Window,y
+ leax _Window,y
  tfr u,d
  ldd d,x
  puls u
 * D = the block's address: bankaddr, bankhi, bankbias
-bnmset std bankaddr,y
- ldb bankcur+1,y
+bnmset std _bankaddr,y
+ ldb _bankcur+1,y
  incb
  lslb
  lslb
- stb bankhi,y
+ stb _bankhi,y
  lslb
  lslb
  lslb
  pshs b
- ldd bankaddr,y
+ ldd _bankaddr,y
  suba ,s+
- std bankbias,y
+ std _bankbias,y
  rts
 bnm7 puls u
  bra bnm5
@@ -254,10 +254,10 @@ H h;
  * in the current block if its high byte without the low 2 bits is
  * bankhi, and then its address is h << 3 + bankbias */
 #asm
-bank_ptr: ldx bankbias,y
+_bank_ptr: ldx _bankbias,y
  lda 2,s
  anda #$FC
- cmpa bankhi,y
+ cmpa _bankhi,y
  beq bkp1
  bsr bkmap
 bkp1 ldd 2,s
@@ -281,7 +281,7 @@ bkmap lda 4,s
  anda #$FC
  cmpa #$FC
  bne bkm1
- leax Static,y
+ leax _Static,y
  leax -$E000,x (STATBLK + 1) << 13, the part of h << 3 above the offset
  rts
 bkm1 lsra
@@ -291,16 +291,16 @@ bkm1 lsra
  clra
  pshs d
  lbsr bank_map
- ldx bankbias,y
+ ldx _bankbias,y
  puls d,pc
 
 * bkgetN(h): the 2-byte field at offset N of record h (op.h's I_SUCC...).
 * Every record read comes here: each has bank_ptr's test inline (step
 * 26: it was a call to a shared address routine, 17% of the time on te)
-bkget0: ldx bankbias,y
+_bkget0: ldx _bankbias,y
  lda 2,s
  anda #$FC
- cmpa bankhi,y
+ cmpa _bankhi,y
  beq bkg0
  bsr bkmap
 bkg0 ldd 2,s
@@ -312,10 +312,10 @@ bkg0 ldd 2,s
  rola
  ldd d,x
  rts
-bkget2: ldx bankbias,y
+_bkget2: ldx _bankbias,y
  lda 2,s
  anda #$FC
- cmpa bankhi,y
+ cmpa _bankhi,y
  beq bkg2
  bsr bkmap
 bkg2 ldd 2,s
@@ -328,10 +328,10 @@ bkg2 ldd 2,s
  leax d,x
  ldd 2,x
  rts
-bkget4: ldx bankbias,y
+_bkget4: ldx _bankbias,y
  lda 2,s
  anda #$FC
- cmpa bankhi,y
+ cmpa _bankhi,y
  beq bkg4
  bsr bkmap
 bkg4 ldd 2,s
@@ -344,10 +344,10 @@ bkg4 ldd 2,s
  leax d,x
  ldd 4,x
  rts
-bkget6: ldx bankbias,y
+_bkget6: ldx _bankbias,y
  lda 2,s
  anda #$FC
- cmpa bankhi,y
+ cmpa _bankhi,y
  beq bkg6
  bsr bkmap
 bkg6 ldd 2,s
@@ -360,10 +360,10 @@ bkg6 ldd 2,s
  leax d,x
  ldd 6,x
  rts
-bkget8: ldx bankbias,y
+_bkget8: ldx _bankbias,y
  lda 2,s
  anda #$FC
- cmpa bankhi,y
+ cmpa _bankhi,y
  beq bkg8
  bsr bkmap
 bkg8 ldd 2,s
@@ -376,10 +376,10 @@ bkg8 ldd 2,s
  leax d,x
  ldd 8,x
  rts
-bkget10: ldx bankbias,y
+_bkget10: ldx _bankbias,y
  lda 2,s
  anda #$FC
- cmpa bankhi,y
+ cmpa _bankhi,y
  beq bkg10
  bsr bkmap
 bkg10 ldd 2,s
@@ -394,19 +394,19 @@ bkg10 ldd 2,s
  rts
 
 * mnemof(h): instruction h's mnemonic, mnemtab[field 8] (op.h's MNEMOF)
-mnemof: ldd 2,s
+_mnemof: ldd 2,s
  pshs d
- lbsr bkget8
+ lbsr _bkget8
  leas 2,s
  aslb
  rola
- leax mnemtab,y
+ leax _mnemtab,y
  ldd d,x
  rts
 
 * talloc(n): a record of at least n bytes, from tfree's list for its
 * size (n rounded up to 8) or new (inst.c, which has the C version)
-talloc: ldd 2,s
+_talloc: ldd 2,s
  addd #7
  andb #$F8
  pshs d
@@ -414,15 +414,15 @@ talloc: ldd 2,s
  rorb
  lsra
  rorb
- ldx #tfree
+ ldx #_tfree
  leax d,x
  ldd ,x
  bne tal1
- lbsr bank_alloc
+ lbsr _bank_alloc
  puls x,pc
 tal1 pshs d,x
  pshs d
- lbsr bank_ptr
+ lbsr _bank_ptr
  leas 2,s
  tfr d,x
  ldd ,x
@@ -432,19 +432,19 @@ tal1 pshs d,x
  rts
 
 * tfreerec(h, n): record h, of at least n bytes, goes on tfree's list
-tfreerec: ldd 4,s
+_tfreerec: ldd 4,s
  addd #7
  andb #$F8
  lsra
  rorb
  lsra
  rorb
- ldx #tfree
+ ldx #_tfree
  leax d,x
  pshs x
  ldd 4,s
  pshs d
- lbsr bank_ptr
+ lbsr _bank_ptr
  leas 2,s
  tfr d,x
  ldd [,s]
@@ -520,14 +520,14 @@ bank_done()
  *   clrblk (addr)     F$ClrBlk, 1 block at addr
  *   delram (n)        F$DelRAM, block n */
 #asm
-allram pshs y,u
+_allram pshs y,u
  ldb #1
  os9 $39 F$AllRAM
  bcc allr1
  ldd #-1
 allr1 puls y,u,pc
 
-mapblk pshs y,u
+_mapblk pshs y,u
  ldx 6,s
  ldb #1
  os9 $4F F$MapBlk
@@ -536,13 +536,13 @@ mapblk pshs y,u
 mapb1 tfr u,d
  puls y,u,pc
 
-clrblk pshs y,u
+_clrblk pshs y,u
  ldu 6,s
  ldb #1
  os9 $50 F$ClrBlk
  puls y,u,pc
 
-delram pshs y,u
+_delram pshs y,u
  ldx 6,s
  ldb #1
  os9 $51 F$DelRAM

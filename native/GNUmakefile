@@ -105,6 +105,7 @@ wco68_DEFS	:=
 # no stack checks in the bank accessor (called for every record access)
 wco68_NOCHECK	:= bank
 wco68_MEM	:= 10
+wco68_CONV	:= cmoc
 
 wcc_DIR		:= $(DEVSYS)/wcc/DCC
 wcc_OBJS	:= dcc
@@ -117,6 +118,11 @@ make_DIR	:= $(DEVSYS)/make
 make_OBJS	:= check input macro main make reader rules files
 make_DEFS	:=
 make_CC		:= -s
+# 4 pages more (D110): built without stack checks (-s, as its original
+# makefile), so nothing stops the stack running into the stdio buffers
+# ibrk takes below it; their exit flush made stdout buffered, one more
+# buffer, and the stack ran into it
+make_MEM	:= 4
 make_CONV	:= cmoc
 
 TOOLS	:= was wlink wcpp wcc68p1 wcc68p2 wco68 wcc make

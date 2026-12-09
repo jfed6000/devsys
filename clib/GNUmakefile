@@ -91,9 +91,9 @@ $(LIB)/cstart.r: $(OBJ)/sys.a/cstart.r | $(LIB)
 
 # wcc's CMOC mode (wcc68 -m, D90), for programs built against
 # nitros9-c-libs: its startup, and what that library uses and doesn't
-# define (CMOC's helpers, _lushr, __tidyup); linked after it
+# define (CMOC's helpers, _lushr); linked after it
 # (fltio, C, before flt, whose entries it calls: D94)
-CMOCL	:= $(patsubst %,$(OBJ)/cmoc/%.r,tidyup dword divmod fltio flt) $(OBJ)/imath/clushr.r
+CMOCL	:= $(patsubst %,$(OBJ)/cmoc/%.r,dword divmod fltio flt) $(OBJ)/imath/clushr.r
 $(LIB)/cmoc_cstart.r: $(OBJ)/cmoc/cstart.r | $(LIB)
 	cp $< $@
 $(LIB)/cmoc.l: $(CMOCL) | $(LIB)

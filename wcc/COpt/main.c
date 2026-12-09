@@ -367,7 +367,7 @@ FILE *fp;
  * otherwise it may flush. getc takes the next character if _ptr < _end
  * and the file isn't one written in update mode (_WRITTEN). */
 #asm
-igets: pshs u
+_igets: pshs u
  leas -4,s
  ldx 12,s fp
  lda 6,x
@@ -404,7 +404,7 @@ igs6 tfr u,d
  std ,u _ptr
  pshs x
  pshs u
- lbsr getc
+ lbsr _getc
  leas 2,s
  puls x
  cmpd #-1
@@ -423,13 +423,13 @@ igs9 ldd 12,s
  pshs d
  ldd 12,s
  pshs d
- lbsr fgets
+ lbsr _fgets
  leas 6,s
  bra igs8 (NULL: written in update mode)
 
-oputs: pshs u
+_oputs: pshs u
  ldx 4,s s
- ldu out,y
+ ldu _out,y
  ldd 6,u _flag
  anda #$81 _INIT _WRITTEN
  andb #$66 _UNBUF _SCF _ERR _WRITE
@@ -447,19 +447,19 @@ ops1 ldb ,x
  stb ,u+
  bra ops1
 ops3 tfr u,d
- ldu out,y
+ ldu _out,y
  std ,u _ptr
  leas 2,s
  tst ,x
  beq ops6
-ops5 ldd out,y
+ops5 ldd _out,y
  pshs d
  pshs x
- lbsr fputs
+ lbsr _fputs
  leas 4,s
 ops6 puls u,pc
 
-oputc: ldx out,y
+_oputc: ldx _out,y
  ldd 6,x _flag
  anda #$81
  andb #$66
@@ -474,11 +474,11 @@ oputc: ldx out,y
  ldb 3,s
  stb -1,x
  rts
-opc5 ldd out,y
+opc5 ldd _out,y
  pshs d
  ldd 4,s
  pshs d
- lbsr putc
+ lbsr _putc
  leas 4,s
  rts
 #endasm
