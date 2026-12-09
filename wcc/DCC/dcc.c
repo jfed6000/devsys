@@ -389,7 +389,7 @@ saver:
 					 * wcpp searches DEFS only without -I (D91) */
 				if (!(p = chkccdev ()))
 					error ("can't find default drive");
-				sprintf (ofn, "-I=%s/defs/ncl", p);
+				sprintf (ofn, "-I=%s/defs/n9c", p);
 				splcat (ofn);
 				if (Fflag)	/* the headers then declare atof ... */
 					splcat ("-D_CMOC_MC6839_");
@@ -599,7 +599,7 @@ saver:
 
 	if (lgflg) {
 		/* -C: nitros9-c-libs' cgfx, built for CMOC's convention (D99) */
-		sprintf (ofn, "-l=%s%s%scgfx.l", p, libdir, Cflag ? "n" : "");
+		sprintf (ofn, "-l=%s%s%scgfx.l", p, libdir, Cflag ? "n9" : "");
 		splcat (ofn);
 	}
 
@@ -619,16 +619,16 @@ saver:
 	}
 
 	if (Cflag) {
-		/* nitros9-c-libs as ncl.l, then what it lacks (cmoc.l). wlink
-		 * reads a library once: two pairs of its members call each
+		/* nitros9-c-libs as n9c.l (D113), then what it lacks (cmoc.l).
+		 * wlink reads a library once: two pairs of its members call each
 		 * other, so it is named twice, and again after cmoc.l (D90) */
-		/* -F: its floating library nclf.l (D94) */
-		sprintf (ofn, "-l=%s%sncl%s.l", p, libdir, Fflag ? "f" : "");
+		/* -F: its floating library n9cf.l (D94) */
+		sprintf (ofn, "-l=%s%sn9c%s.l", p, libdir, Fflag ? "f" : "");
 		splcat (ofn);
 		splcat (ofn);
 		sprintf (ofn, "-l=%s%scmoc.l", p, libdir);
 		splcat (ofn);
-		sprintf (ofn, "-l=%s%sncl%s.l", p, libdir, Fflag ? "f" : "");
+		sprintf (ofn, "-l=%s%sn9c%s.l", p, libdir, Fflag ? "f" : "");
 		splcat (ofn);
 	} else {
 		sprintf (ofn, "-l=%s%sclib%s.l", xflag ? "" : p, xflag ? "" : libdir, tflag ? "t" : "");
@@ -891,8 +891,8 @@ usage()
 		"   -a           Stop after generating assembly",
 		"   -c           Include C comments in assembly",
 		"   -C           CMOC's convention, for nitros9-c-libs",
-		"                (/dd/defs/ncl, /dd/lib/ncl.l)",
-		"   -F           with -C: floats (nclf.l; FPO9 in /dd/cmds)",
+		"                (/dd/defs/n9c, /dd/lib/n9c.l)",
+		"   -F           with -C: floats (n9cf.l; FPO9 in /dd/cmds)",
 		"   -dSYM[=val]  Define a preprocessor symbol",
 		"   -f=<path>    Output to path",
 		"   -k           K&R C: no __STDC__, void is an int",
@@ -912,7 +912,7 @@ usage()
 		"   -b=<path>    Use an alternate \"cstart\"",
 		"   -e<#>        Set edition of output module",
 		"   -l=<path>    Link with a library file",
-		"   -lg          Link with cgfx.l (-C: ncgfx.l) (Graphics library)",
+		"   -lg          Link with cgfx.l (-C: n9cgfx.l) (Graphics library)",
 		"   -ll          Link with lexlib.l         (Lex helper library)",
 		"   -ls          Link with sys.l                (System library)",
 		"   -M           Ask linker for linkage map",

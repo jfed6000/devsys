@@ -263,3 +263,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-09 — ch 7 "When the compiler's own double changed (D111)": wcc68 in CMOC's convention has 4-byte doubles, so the F256 uses fp6809.c too, its mantissa as 8 bytes.
 - 2026-12-09 — ch 7 "Two float formats side by side" (0.1 and 1.5 in Microware's 8-byte double and IEEE single, decoded), "A 56-bit number in 8 bytes", and the format a compiler uses vs the one it writes.
 - 2026-12-09 — ch 7 "The last tool: was (D112)": F$Time vs time()/localtime() (room from the clock), was's own character table renamed rmactype; phase C done.
+- 2026-12-09 — ch 7 "What to call the libraries (D113)": no -l naming rule on OS-9, C3's clib.l/cgfx.l in Microware's convention vs ours, n9c.l/n9cf.l/n9cgfx.l and /dd/DEFS/n9c; older ncl.l/ncgfx.l mentions updated.

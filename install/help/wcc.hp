@@ -9,7 +9,7 @@ Opts  : -f=<path>  output program (a bare name goes to /dd/cmds)
         -n=<name>  module name              -s  no stack checks
         -T=<dir>   temporary files (default /dd/tmp)
         -C         CMOC's convention: nitros9-c-libs
-                   (/dd/defs/ncl, /dd/lib/ncl.l)
-        -F         with -C: floats (nclf.l, FPO9)
-        -lg        with -C: their cgfx (ncgfx.l)
+                   (/dd/defs/n9c, /dd/lib/n9c.l)
+        -F         with -C: floats (n9cf.l, FPO9)
+        -lg        with -C: their cgfx (n9cgfx.l)
         --args=<file>  more arguments from a file

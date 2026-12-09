@@ -36,7 +36,7 @@ HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS) $(LLINK)
 # runtime (clib/cmoc: cmoc_cstart.r, cmoc.l), in wcc -C's library order;
 # the others as before, Microware's, with the wcc library
 NCLSRC	:= $(DEVSYS)/corpus/nitros9-c-libs
-NCL	:= $(DEVSYS)/ncl/lib/ncl.l
+NCL	:= $(DEVSYS)/ncl/lib/n9c.l
 CMOCRT	:= $(CLIB)/cmoc_cstart.r $(CLIB)/cmoc.l
 
 # -2: the optimizer's Level 2 patterns (D4). Level 2 data starts at

@@ -1,8 +1,8 @@
 # ncl/GNUmakefile - nitros9-c-libs' C library (their libc.a) built with
-# devsys's tools, as lib/ncl.l (D106). The C library our F256 tools link
+# devsys's tools, as lib/n9c.l (D106). The C library our F256 tools link
 # with as they move to CMOC's convention (D104).
 #
-#   make -f GNUmakefile          # lib/ncl.l
+#   make -f GNUmakefile          # lib/n9c.l
 #
 # Their source is the clone harness/ncl.lock pins (ncl/fetch.sh puts it in
 # NCLSRC, harness/ncl.py uses the same one), built as harness/ncl.py
@@ -31,12 +31,12 @@ OBJS	:= $(MEMBERS:%=$(OBJ)/%.r)
 # no rule to build its member
 all:
 	sh fetch.sh $(NCLSRC)
-	$(MAKE) -f GNUmakefile $(LIB)/ncl.l
+	$(MAKE) -f GNUmakefile $(LIB)/n9c.l
 
 .PHONY: all clean
 .DELETE_ON_ERROR:
 
-$(LIB)/ncl.l: $(OBJS) order | $(LIB)
+$(LIB)/n9c.l: $(OBJS) order | $(LIB)
 	cat $(OBJS) >$@
 
 $(OBJ)/%.r: $(NCLSRC)/lib/%.c $(HOSTTOOLS) | $(OBJ)

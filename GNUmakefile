@@ -15,7 +15,7 @@
 # wcpp, wcc68, wco68 and the wcc driver. native/GNUmakefile then compiles,
 # assembles and links the seven F256 tools (native/bin) and clib/GNUmakefile
 # the C libraries (clib/lib), and ncl/GNUmakefile nitros9-c-libs' C library
-# (ncl/lib/ncl.l, D106: their source cloned at harness/ncl.lock's commit
+# (ncl/lib/n9c.l, D106: their source cloned at harness/ncl.lock's commit
 # into corpus/nitros9-c-libs, so the first build needs git and the network).
 # make check passes on any host whose tools give the bytes devsys tested
 # on the F256.

@@ -26,7 +26,7 @@ and the members are put in the order a one-pass link needs: each one
 before the members it calls (wlink takes a library member only for a name
 still unresolved). One pair calls each other (printf/pflinit), so a
 program names the library twice. A test links as
-  cmoc_cstart.r TEST.r -l=ncl.l -l=ncl.l -l=cmoc.l -l=ncl.l
+  cmoc_cstart.r TEST.r -l=ncl.l -l=ncl.l -l=cmoc.l -l=ncl.l  (n9c.l on the F256, D113)
 """
 
 import argparse

@@ -330,7 +330,7 @@ def check_dcpp():
     conv = run(["make", "-s", "-f", "GNUmakefile", "--eval", "pv:\n\t@echo $(wcpp_CONV)", "pv"],
                NATIVE).stdout.decode().split()
     if "cmoc" in conv:                  # linked as native/GNUmakefile does (D107)
-        ncl = "-l=" + os.path.join(DEVSYS, "ncl", "lib", "ncl.l")
+        ncl = "-l=" + os.path.join(DEVSYS, "ncl", "lib", "n9c.l")
         start, libs = "cmoc_cstart.r", [ncl, ncl, "-l=" + os.path.join(LIB, "cmoc.l"), ncl]
     else:
         start = "cstart.r"

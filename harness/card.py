@@ -10,12 +10,12 @@
                         by the host was)
         /dd/DEFS        CoCoC's C headers, devsys's os9defs.a
         /dd/DEFS/NITROS9  NitrOS9 main's defs/ and its recipe's defsfile
-        /dd/DEFS/ncl, /dd/LIB/ncl.l, nclf.l, ncgfx.l, cmoc_cstart.r, cmoc.l
+        /dd/DEFS/n9c, /dd/LIB/n9c.l, n9cf.l, n9cgfx.l, cmoc_cstart.r, cmoc.l
                         wcc -C (D91): nitros9-c-libs' headers and library
-                        (harness/ncl.py), our CMOC-mode runtime
-        /dd/DEVSYS/NCL  nitros9-c-libs' lib/, cgfx/ and include/, and mklib,
+                        (harness/ncl.py; D113's names), our CMOC-mode runtime
+        /dd/DEVSYS/N9C  nitros9-c-libs' lib/, cgfx/ and include/, and mklib,
                         which builds its libraries on the F256 and installs
-                        them as /dd/LIB/ncl.l, nclf.l, ncgfx.l (D92, D101):
+                        them as /dd/LIB/n9c.l, n9cf.l, n9cgfx.l (D92, D101):
                         chd there, shell <mklib
         /dd/SYS         make.default; wcc68.msg (wcc68's messages);
                         n9mod.opt and n9obj.opt (was options for NitrOS9
@@ -244,26 +244,26 @@ def build(image, out, platform, extra=()):
         put(path, f"{out},LIB/{name}.l")
     # wcc -C (D91): nitros9-c-libs' headers and library, our CMOC runtime;
     # its sources and mklib, which builds the library on the F256 (D92)
-    # D101: all three of wcc -C's libraries: ncl.l, nclf.l (-F), ncgfx.l (-lg)
-    _, _, lines = native.stage_ncllib(out, f"{D}/NCL", tuple(native.NCLLIBS))
+    # D101: all three of wcc -C's libraries: n9c.l, n9cf.l (-F), n9cgfx.l (-lg)
+    _, _, lines = native.stage_ncllib(out, f"{D}/N9C", tuple(native.NCLLIBS))
     install = []
     for objdir, _, fname in native.NCLLIBS.values():
-        install += [f"chd /dd/{D}/NCL/{objdir}", f"del /dd/LIB/{fname}",
+        install += [f"chd /dd/{D}/N9C/{objdir}", f"del /dd/LIB/{fname}",
                     f"copy {fname} /dd/LIB/{fname}", f"echo installed /dd/LIB/{fname}"]
     mk = os.path.join(WORK, "mklib")
     with open(mk, "w") as f:
         f.write("\n".join(["-p",
                            "* mklib - build nitros9-c-libs' libraries on the F256 (devsys",
-                           "* D92, D101) and install them in /dd/LIB as wcc -C's: ncl.l,",
-                           "* nclf.l (wcc -C -F, floats) and ncgfx.l (wcc -C -lg, cgfx).",
-                           "*   chd /dd/DEVSYS/NCL",
+                           "* D92, D101) and install them in /dd/LIB as wcc -C's: n9c.l,",
+                           "* n9cf.l (wcc -C -F, floats) and n9cgfx.l (wcc -C -lg, cgfx).",
+                           "*   chd /dd/DEVSYS/N9C",
                            "*   shell <mklib",
                            "* About 10 minutes. Each member's messages: lib/NAME.out, .err",
                            "* (cgfx/ for cgfx's).",
                            "date -t",
                            "echo building nitros9-c-libs' libraries"] + progress(lines) +
-                          install + [f"chd /dd/{D}/NCL", "date -t"]) + "\n")
-    put(mk, f"{out},{D}/NCL/mklib", text=True)
+                          install + [f"chd /dd/{D}/N9C", "date -t"]) + "\n")
+    put(mk, f"{out},{D}/N9C/mklib", text=True)
     for kind in ("mod", "obj"):
         p = os.path.join(WORK, f"n9{kind}.opt")
         with open(p, "w") as f:
@@ -517,9 +517,9 @@ def check(dsk, platform, n=None):
     import ncl
     ncl.setup()
     hosts = {"ncl": "ncl.l", "nclf": "nclf.l", "cgfx": "cgfx.l"}
-    built = os.path.join(res, "ncl.l")
-    if not get(f"{dsk},{D}/NCL/obj/ncl.l", built):
-        print("  mklib: not run (no /dd/DEVSYS/NCL/obj/ncl.l)")
+    built = os.path.join(res, "n9c.l")
+    if not get(f"{dsk},{D}/N9C/obj/n9c.l", built):
+        print("  mklib: not run (no /dd/DEVSYS/N9C/obj/n9c.l)")
     else:
         ncl.build_lib("ncl")
         ncl.build_lib("nclf")
@@ -527,7 +527,7 @@ def check(dsk, platform, n=None):
         for lib, (objdir, _, fname) in native.NCLLIBS.items():
             want = native.members(os.path.join(ncl.WORK, hosts[lib]))
             cols = []
-            for where, path in (("built", f"{D}/NCL/{objdir}/{fname}"), ("installed", f"LIB/{fname}")):
+            for where, path in (("built", f"{D}/N9C/{objdir}/{fname}"), ("installed", f"LIB/{fname}")):
                 p = os.path.join(res, where + "_" + fname)
                 ok = get(f"{dsk},{path}", p) and native.members(p) == want
                 bad += not ok

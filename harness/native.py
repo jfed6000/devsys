@@ -259,7 +259,7 @@ def suite_link(dsk):
         lines += [f"chd /dd/T/L{t}",
                   f"wlink -o=/dd/T/L{t}/{t} -n={t} {'-M=' + mem + ' ' if mem else ''}"
                   f"-m -z=names "
-                  + ("-l=/dd/lib/ncl.l -l=/dd/lib/ncl.l -l=/dd/lib/cmoc.l -l=/dd/lib/ncl.l"
+                  + ("-l=/dd/lib/n9c.l -l=/dd/lib/n9c.l -l=/dd/lib/cmoc.l -l=/dd/lib/n9c.l"
                      if tool_cmoc(t) else "-l=/dd/lib/sys.l -l=/dd/lib/clib.l")
                   + " >map >>err"]
         tools.append(t)
@@ -375,15 +375,15 @@ NCL_PROGS = ["hello", "ctypetest", "printtest", "stringtest", "lmultest",
 
 
 def put_ncl(dsk):
-    """wcc -C's files (D91): nitros9-c-libs' headers in /dd/DEFS/ncl, its
-    library as /dd/LIB/ncl.l (built on Linux by harness/ncl.py), our
+    """wcc -C's files (D91): nitros9-c-libs' headers in /dd/DEFS/n9c, its
+    library as /dd/LIB/n9c.l (D113) (built on Linux by harness/ncl.py), our
     cmoc_cstart.r and cmoc.l. Returns the ncl module."""
     import ncl
     ncl.setup()
     os.makedirs(os.path.join(ncl.WORK, "CMDS"), exist_ok=True)
-    for lib in ncl.LIBS:                        # ncl.l, and nclf.l for -F (D94)
+    for lib in ncl.LIBS:                        # n9c.l, and n9cf.l for -F (D94)
         ncl.build_lib(lib)
-        put(os.path.join(ncl.WORK, lib + ".l"), f"{dsk},LIB/{lib}.l")
+        put(os.path.join(ncl.WORK, lib + ".l"), f"{dsk},LIB/{NCLLIBS[lib][2]}")
     for f in ("cmoc_cstart.r", "cmoc.l"):
         put(os.path.join(CLIB, f), f"{dsk},LIB/{f}")
     # FPO9, the MC6839 floating point -F's programs call (D94)
@@ -391,16 +391,16 @@ def put_ncl(dsk):
     put(ncl.FPO9, f"{dsk},CMDS/FPO9")
     os9("attr", "-q", "-pe", "-npw", "-pr", "-e", "-w", "-r", f"{dsk},CMDS/FPO9")
     # their headers, and cgfx's beside them (wcc has no -I); their cgfx
-    # as ncgfx.l, which wcc -C -lg links (D99)
+    # as n9cgfx.l, which wcc -C -lg links (D99, D113)
     for inc in (os.path.join(ncl.SRC, "include"), os.path.join(ncl.SRC, "cgfx", "include")):
         for root, dirs, files in os.walk(inc):
             rel = os.path.relpath(root, inc)
-            target = "DEFS/ncl" if rel == "." else "DEFS/ncl/" + rel
+            target = "DEFS/n9c" if rel == "." else "DEFS/n9c/" + rel
             os9("makdir", f"{dsk},{target}", check=False)
             for f in files:
                 put(os.path.join(root, f), f"{dsk},{target}/{f}", text=True)
     ncl.build_cgfx()
-    put(os.path.join(ncl.WORK, "cgfx.l"), f"{dsk},LIB/ncgfx.l")
+    put(os.path.join(ncl.WORK, "cgfx.l"), f"{dsk},LIB/n9cgfx.l")
     return ncl
 
 
@@ -445,18 +445,18 @@ def suite_ncl(dsk):
 
 # the libraries mklib and the ncllib suite build on the F256 (D92, D101):
 # name -> (object directory under ROOT, ncl.WORK's members, the file)
-NCLLIBS = {"ncl": ("obj", "lib", "ncl.l"),
-           "nclf": ("objf", "lib_nclf", "nclf.l"),       # -F's (D94)
-           "cgfx": ("objg", "cgfx", "ncgfx.l")}          # -lg's (D99)
+NCLLIBS = {"ncl": ("obj", "lib", "n9c.l"),            # F256 names (D113)
+           "nclf": ("objf", "lib_nclf", "n9cf.l"),       # -F's (D94)
+           "cgfx": ("objg", "cgfx", "n9cgfx.l")}          # -lg's (D99)
 
 
 def stage_ncllib(dsk, root, libs=("ncl",)):
     """nitros9-c-libs' lib/ and include/ on the image under ROOT (as in
     their tree: "use ../include/os9.d" from lib/), cgfx/ beside them, and
-    the commands that build each library of LIBS there (D92): ncl.l
+    the commands that build each library of LIBS there (D92): n9c.l
     (their libc.a: each .as by was run from lib/, each .c by wcc -C -s
-    -2 -r), nclf.l (libcf.a: their FLOAT_MODS, the C with -F) and
-    ncgfx.l (cgfx/: was --lwasm, as D99), each in its own object
+    -2 -r), n9cf.l (libcf.a: their FLOAT_MODS, the C with -F) and
+    n9cgfx.l (cgfx/: was --lwasm, as D99), each in its own object
     directory, the members merged in the order ncl.py works out on Linux
     (wlink reads a library once) into ROOT/OBJ/FILE. Every redirection
     overwrites (">-"): the shell won't redirect into a file that exists,
@@ -526,15 +526,15 @@ def members(lib):
 
 
 def suite_ncllib(dsk):
-    """nitros9-c-libs' libraries built on the F256 (D92; D101: nclf.l and
-    ncgfx.l too) by stage_ncllib's commands, as the card's mklib: each
+    """nitros9-c-libs' libraries built on the F256 (D92; D101: n9cf.l and
+    n9cgfx.l too) by stage_ncllib's commands, as the card's mklib: each
     member compared with the host's (the assembly date aside), each
-    library as a whole (its members in order); then the F256's ncl.l
+    library as a whole (its members in order); then the F256's n9c.l
     used: hello built with it and run."""
     libs = tuple(NCLLIBS)
     ncl, orders, lines = stage_ncllib(dsk, "T/L", libs)
     put(os.path.join(ncl.SRC, "unittest", "hello.c"), f"{dsk},T/L/hello.c", text=True)
-    lines += ["chd /dd/T/L/obj", "del /dd/LIB/ncl.l", "copy ncl.l /dd/LIB/ncl.l", "chd /dd/T/L",
+    lines += ["chd /dd/T/L/obj", "del /dd/LIB/n9c.l", "copy n9c.l /dd/LIB/n9c.l", "chd /dd/T/L",
               "wcc -C -s -2 hello.c -f=nl_hello -n=hello >hello.cout >>hello.cerr",
               "nl_hello >>>-hello.out"]
 
@@ -568,7 +568,7 @@ def suite_ncllib(dsk):
             ok = ok and not bad and same
         hello = (os9_text(f"{dsk},T/L/hello.out") or "").strip()
         hok = hello == "Hello world!"
-        print("ncllib: hello built with the F256's ncl.l "
+        print("ncllib: hello built with the F256's n9c.l "
               + ("printed Hello world!" if hok else f"FAILED ({hello[:80]!r})"))
         return ok and hok
     return lines, check
@@ -577,7 +577,7 @@ def suite_ncllib(dsk):
 def suite_nclutils(dsk):
     """nitros9-c-libs' cgfx/ and utils/ built on the F256 (D99): cgfx's
     members (was --lwasm, wcc -C -s -2 -r) merged in ncl.py's order into
-    ncgfx.l, each compared with the host's; each one-file utility built
+    n9cgfx.l, each compared with the host's; each one-file utility built
     by wcc -C, compared with the host build and run on a line of
     ncl.py's script; ed's and uemacs's files compiled (-r) and compared
     (their links name more files than the shell's line holds)."""
@@ -605,7 +605,7 @@ def suite_nclutils(dsk):
     for i in range(0, len(order), 12):
         parts.append(f"p{len(parts):02d}")
         lines.append("merge " + " ".join(m + ".r" for m in order[i:i + 12]) + f" >-{parts[-1]}")
-    lines.append("merge " + " ".join(parts) + " >-ncgfx.l")
+    lines.append("merge " + " ".join(parts) + " >-n9cgfx.l")
     lines.append("chd /dd/T/G/u")
     for f, t in ncl.UTIL_FILES.items():
         path = os.path.join(WORK, "u_" + f)
@@ -649,11 +649,11 @@ def suite_nclutils(dsk):
                 good += 1
             else:
                 bad.append(m)
-        lib = os.path.join(tmp, "ncgfx.l")
-        size = os.path.getsize(lib) if get(f"{dsk},T/G/obj/ncgfx.l", lib) else 0
+        lib = os.path.join(tmp, "n9cgfx.l")
+        size = os.path.getsize(lib) if get(f"{dsk},T/G/obj/n9cgfx.l", lib) else 0
         ref = os.path.getsize(os.path.join(ncl.WORK, "cgfx.l"))
         print(f"nclutils: cgfx {good} of {len(order)} members built on the F256 identical "
-              f"to the host's; ncgfx.l {size:,} bytes (host {ref:,})")
+              f"to the host's; n9cgfx.l {size:,} bytes (host {ref:,})")
         for m in bad[:8]:
             print(f"  {m}: " + ((os9_text(f"{dsk},T/G/cgfx/{m}.err") or "").strip()
                                 .replace("\n", " | ")[-300:] or "differs"))
@@ -1188,22 +1188,22 @@ def tool_cmoc(tool):
 
 
 NCLINCLUDE = os.path.join(DEVSYS, "corpus", "nitros9-c-libs", "include")
-NCLLIB = os.path.join(DEVSYS, "ncl", "lib", "ncl.l")     # make's (D106)
+NCLLIB = os.path.join(DEVSYS, "ncl", "lib", "n9c.l")     # make's (D106)
 
 
 def put_tool_libs(dsk, headers=True):
     """What a CMOC-convention tool (D107) is built with on the F256: make's
-    ncl/lib/ncl.l (D106) as /dd/LIB/ncl.l, our cmoc_cstart.r and cmoc.l,
-    and (headers) the pinned nitros9-c-libs headers in /dd/DEFS/ncl for
+    ncl/lib/n9c.l (D106) as /dd/LIB/n9c.l (D113), our cmoc_cstart.r and cmoc.l,
+    and (headers) the pinned nitros9-c-libs headers in /dd/DEFS/n9c for
     wcc -C. Unlike put_ncl, no ncl.py build: nothing in its work directory,
     which another suite may be using at the same time."""
-    put(NCLLIB, f"{dsk},LIB/ncl.l")
+    put(NCLLIB, f"{dsk},LIB/n9c.l")
     for f in ("cmoc_cstart.r", "cmoc.l"):
         put(os.path.join(CLIB, f), f"{dsk},LIB/{f}")
     if headers:
         for root, dirs, files in os.walk(NCLINCLUDE):
             rel = os.path.relpath(root, NCLINCLUDE)
-            target = "DEFS/ncl" if rel == "." else "DEFS/ncl/" + rel
+            target = "DEFS/n9c" if rel == "." else "DEFS/n9c/" + rel
             os9("makdir", f"{dsk},{target}", check=False)
             for f in files:
                 put(os.path.join(root, f), f"{dsk},{target}/{f}", text=True)
@@ -1291,8 +1291,8 @@ def suite_self(dsk):
                 put(os.path.join(src, f), f"{dsk},{d}/{f}", text=True)
         mk = [f"* native.py's self suite: {tool} built on the F256", ""]
         mk += [f"{tool}.mod: {' '.join(o + '.r' for o in objs)}",
-               "    wlink " + ("/dd/LIB/cmoc_cstart.r -z=objs -l=/dd/LIB/ncl.l -l=/dd/LIB/ncl.l "
-                            "-l=/dd/LIB/cmoc.l -l=/dd/LIB/ncl.l " if cmoc else
+               "    wlink " + ("/dd/LIB/cmoc_cstart.r -z=objs -l=/dd/LIB/n9c.l -l=/dd/LIB/n9c.l "
+                            "-l=/dd/LIB/cmoc.l -l=/dd/LIB/n9c.l " if cmoc else
                             "/dd/LIB/cstart.r -z=objs -l=/dd/LIB/sys.l -l=/dd/LIB/clib.l ")
                + f"-o=/dd/{d}/{tool}.mod -n={tool}" + (f" -M={mem[0]}" if mem else "")
                + f" -m >{tool}.map", ""]
