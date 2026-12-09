@@ -44,9 +44,10 @@
  *	way the 6809's cfloats.a does it (fp6809.c). So both compilers write
  *	the same bytes; the host's IEEE doubles lost 3 bits and made HUGE_VAL
  *	0. A struct, so that host arithmetic on a constant doesn't compile.
- *	The D_ macros are the plain C operations on the 6809.
+ *	D110: the 6809's wcc68 too. Built in CMOC's convention, its own
+ *	'double' is CMOC's 4-byte single, not cfloats.a's 8 bytes, so it
+ *	keeps its constants as Linux's does and fp6809.c does the work.
  */
-#ifndef _OS9
 # define FP6809
 typedef struct { unsigned char b[8]; } dbl6809;
 typedef struct { unsigned char b[4]; } flt6809;
@@ -57,14 +58,6 @@ typedef struct { unsigned char b[4]; } flt6809;
 # define D_TOL(p)	fp_dtol (p)
 # define D_TOF(f, d)	fp_dtof (f, d)
 long fp_dtol ();
-#else
-# define D_NEG(p)	(*(p) = -*(p))
-# define D_FROMI(p, i)	(*(p) = (i))
-# define D_FROML(p, l)	(*(p) = (l))
-# define D_TOI(p)	(*(p))
-# define D_TOL(p)	(*(p))
-# define D_TOF(f, d)	(*(f) = *(d))
-#endif
 
 /*	Endianness definitions.
  *
@@ -114,8 +107,8 @@ long fp_dtol ();
 #ifdef _OS9
 # define INTTYPE	int
 # define LONGTYPE	long
-# define FLOATYPE	float
-# define DBLETYPE	double
+# define FLOATYPE	flt6809		/* fp6809.c (D110) */
+# define DBLETYPE	dbl6809
 # define ALLOCATE	sbrk	/* was ibrk: on the F256, F$Fork won't start a
 				 * 6-block module with more than 8K of data, but
 				 * sbrk can grow it later (devsys phase 7) */

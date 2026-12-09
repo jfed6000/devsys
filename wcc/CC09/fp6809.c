@@ -1,5 +1,5 @@
 /*
-	fp6809.c - the 6809's floating point, for the cross-compiler (devsys)
+	fp6809.c - the 6809's floating point, for wcc68 (devsys)
 
 	dcc68 on the 6809 builds a double constant with the C library's own
 	arithmetic (cfloats.a): lex.c sums the digits in a 56-bit integer,
@@ -26,41 +26,145 @@
 */
 
 #include "cj.h"
-#include <stdint.h>
-#include <stdlib.h>
 #include <stdio.h>
 #include <errno.h>
+#include <stdint.h>
 
-typedef uint64_t u64;
+/* a 56-bit mantissa: b[0] is 0, b[1..7] the bits, most significant
+ * first (bit 55 is b[1]'s top bit) */
+typedef struct { unsigned char b[8]; } mnt;
 
-#define M56	(((u64) 1 << 56) - 1)
-#define TOP	((u64) 1 << 55)
+#define TOPBIT(m)	((m)->b[1] & 0x80)
+#define LOWBIT(m)	((m)->b[7] & 1)
 
-/* a double's mantissa (leading 1 put back), from bytes 0..6 */
-static u64
-mant (d)
-dbl6809 *d;
+static
+m_zero (m)
+mnt *m;
 {
-	u64 m = d->b[0] | 0x80;
 	int i;
 
+	for (i = 0; i < 8; ++i)
+		m->b[i] = 0;
+}
+
+static int
+m_iszero (m)
+mnt *m;
+{
+	int i;
+
+	for (i = 1; i < 8; ++i)
+		if (m->b[i])
+			return 0;
+	return 1;
+}
+
+/* m = m << 1 | in, in 56 bits; returns the bit shifted out of bit 55 */
+static int
+m_shl (m, in)
+mnt *m;
+int in;
+{
+	int i, out;
+
+	for (i = 7; i > 0; --i) {
+		out = m->b[i] >> 7;
+		m->b[i] = (m->b[i] << 1) | in;
+		in = out;
+	}
+	return in;
+}
+
+/* m = m >> 1 | in << 55; returns the bit shifted out of bit 0 */
+static int
+m_shr (m, in)
+mnt *m;
+int in;
+{
+	int i, out;
+
+	for (i = 1; i < 8; ++i) {
+		out = m->b[i] & 1;
+		m->b[i] = (m->b[i] >> 1) | (in << 7);
+		in = out;
+	}
+	return in;
+}
+
+/* r = a + b + c in 56 bits; returns the carry out of bit 55 */
+static int
+m_add (r, a, b, c)
+mnt *r, *a, *b;
+int c;
+{
+	int i;
+	unsigned s;
+
+	for (i = 7; i > 0; --i) {
+		s = a->b[i] + b->b[i] + c;
+		r->b[i] = s;
+		c = s >> 8;
+	}
+	r->b[0] = 0;
+	return c;
+}
+
+/* r = a - b - c in 56 bits; returns 1 when a < b + c (the borrow) */
+static int
+m_sub (r, a, b, c)
+mnt *r, *a, *b;
+int c;
+{
+	int i, s;
+
+	for (i = 7; i > 0; --i) {
+		s = a->b[i] - b->b[i] - c;
+		r->b[i] = s;
+		c = s < 0;
+	}
+	r->b[0] = 0;
+	return c;
+}
+
+/* a < b */
+static int
+m_less (a, b)
+mnt *a, *b;
+{
+	int i;
+
+	for (i = 1; i < 8; ++i)
+		if (a->b[i] != b->b[i])
+			return a->b[i] < b->b[i];
+	return 0;
+}
+
+/* a double's mantissa (leading 1 put back), from bytes 0..6 */
+static
+mant (m, d)
+mnt *m;
+dbl6809 *d;
+{
+	int i;
+
+	m->b[0] = 0;
+	m->b[1] = d->b[0] | 0x80;
 	for (i = 1; i < 7; ++i)
-		m = (m << 8) | d->b[i];
-	return m;
+		m->b[i + 1] = d->b[i];
 }
 
 /* bytes 0..6 from a mantissa, with the sign in bit 7 of byte 0 */
 static
 setmant (d, m, sign)
 dbl6809 *d;
-u64 m;
+mnt *m;
 int sign;
 {
 	int i;
 
-	for (i = 6; i > 0; --i, m >>= 8)
-		d->b[i] = m;
-	d->b[0] = (m & 0x7f) | (sign & 0x80);
+	for (i = 6; i > 0; --i)
+		d->b[i] = m->b[i + 1];
+	d->b[0] = (m->b[1] & 0x7f) | (sign & 0x80);
 }
 
 static
@@ -80,12 +184,12 @@ int code;
 static
 finish (r, m, wrk0, exovr, exb, sign)
 dbl6809 *r;
-u64 m;
+mnt *m;
 int wrk0, exovr, exb, sign;
 {
 	int i;
 
-	if (!(m & TOP)) {
+	if (!TOPBIT (m)) {
 		/* never zero here: both operands were non-zero */
 		do {
 			if (--exb & 0xff)
@@ -93,9 +197,9 @@ int wrk0, exovr, exb, sign;
 			else
 				--exovr;
 			exb &= 0xff;
-			m = ((m << 1) | ((wrk0 >> 7) & 1)) & M56;
+			m_shl (m, (wrk0 >> 7) & 1);
 			wrk0 = (wrk0 << 1) & 0xff;
-		} while (!(m & TOP));
+		} while (!TOPBIT (m));
 		if (exb == 0)
 			goto ovrchk;
 	}
@@ -144,25 +248,25 @@ dbl6809 *d;
 fp_mul (r, a, b)
 dbl6809 *r, *a, *b;
 {
-	u64 op1 = 0, wrk = mant (a), op2 = mant (b), c;
-	int i, e;
+	mnt op1, wrk, op2;
+	int i, c, e;
 
 	if (iszero (a) || iszero (b)) {
 		fp_zero (r);
 		return;
 	}
+	m_zero (&op1);
+	mant (&wrk, a);
+	mant (&op2, b);
 	for (i = 0; i < 56; ++i) {
 		c = 0;
-		if (wrk & 1) {
-			op1 += op2;
-			c = op1 >> 56;
-			op1 &= M56;
-		}
-		wrk = (wrk >> 1) | ((op1 & 1) << 55);
-		op1 = (op1 >> 1) | (c << 55);
+		if (LOWBIT (&wrk))
+			c = m_add (&op1, &op1, &op2, 0);
+		m_shr (&wrk, LOWBIT (&op1));
+		m_shr (&op1, c);
 	}
 	e = a->b[7] + b->b[7] - 0x80;
-	finish (r, op1, (int) (wrk >> 48) & 0xff, (e >> 8) & 0xff, e & 0xff,
+	finish (r, &op1, wrk.b[1], (e >> 8) & 0xff, e & 0xff,
 			(a->b[0] ^ b->b[0]) & 0x80);
 }
 
@@ -176,8 +280,8 @@ dbl6809 *r, *a, *b;
 fp_div (r, a, b)
 dbl6809 *r, *a, *b;
 {
-	u64 op1 = 0, wrk, op2, t;
-	int count, c, c1, c2 = 0, wrk0, e;
+	mnt op1, wrk, op2;
+	int count, c, c1, c2 = 0, wrk0, e, i;
 
 	if (iszero (b))
 		fpfail (41);	/* divide by zero */
@@ -185,49 +289,44 @@ dbl6809 *r, *a, *b;
 		fp_zero (r);
 		return;
 	}
-	wrk = mant (a);
-	op2 = mant (b);
+	m_zero (&op1);
+	mant (&wrk, a);
+	mant (&op2, b);
 	count = 57;
 	c = 1;
 	for (;;) {
 		/* _ddivm1: does op2 go into wrk? c = 1 when it doesn't */
-		if ((wrk >> 48) < (op2 >> 48))
-			c = 1;
-		else if (wrk < op2)
+		if (m_less (&wrk, &op2))
 			c = 1;
 		else {
-			wrk -= op2;
+			m_sub (&wrk, &wrk, &op2, 0);
 			c = 0;
 		}
 shift:
 		/* _ddivm2: shift op1:wrk left, c into op1's bottom */
-		c1 = (op1 >> 55) & 1;
-		op1 = ((op1 << 1) | c) & M56;
-		c2 = (wrk >> 55) & 1;
-		wrk = ((wrk << 1) | c1) & M56;
+		c1 = m_shl (&op1, c);
+		c2 = m_shl (&wrk, c1);
 		if (--count > 0 && !c2)
 			continue;
 		if (count == 0)
 			break;
 		/* a bit carried out of wrk: op2 surely goes in */
-		wrk = (wrk - op2) & M56;
+		m_sub (&wrk, &wrk, &op2, 0);
 		c = 0;
 		goto shift;
 	}
 	/* _ddivm3: "ror _wrk" (byte 0 only), then the answer was flipped */
-	wrk0 = (int) (wrk >> 48) & 0xff;
-	c1 = wrk0 & 1;
-	wrk0 = (wrk0 >> 1) | (c2 << 7);
-	wrk = (wrk & ~((u64) 0xff << 48)) | ((u64) wrk0 << 48);
-	op1 = ~op1 & M56;
+	wrk0 = (wrk.b[1] >> 1) | (c2 << 7);
+	wrk.b[1] = wrk0;
+	for (i = 1; i < 8; ++i)
+		op1.b[i] = ~op1.b[i];
 	/* _ddivs: the bottom bit of wrk (the first quotient bit, flipped)
 	 * back on top of op1 */
-	c = !(wrk & 1);
-	t = op1 & 1;
-	op1 = (op1 >> 1) | ((u64) c << 55);
-	wrk0 = (wrk0 >> 1) | ((int) t << 7);
+	c = !LOWBIT (&wrk);
+	c1 = m_shr (&op1, c);
+	wrk0 = (wrk0 >> 1) | (c1 << 7);
 	e = a->b[7] - b->b[7] + 0x81;
-	finish (r, op1, wrk0, (e >> 8) & 0xff, e & 0xff,
+	finish (r, &op1, wrk0, (e >> 8) & 0xff, e & 0xff,
 			(a->b[0] ^ b->b[0]) & 0x80);
 }
 
@@ -242,9 +341,9 @@ shift:
 fp_add (r, a, b)
 dbl6809 *r, *a, *b;
 {
-	u64 op1, op2, s;
-	int ea = a->b[7], eb = b->b[7], diff, c = 0, wrk = 0, exb, sign;
-	int sub = (a->b[0] ^ b->b[0]) & 0x80, borrow;
+	mnt op1, op2;
+	int ea = a->b[7], eb = b->b[7], diff, c = 0, wrk = 0, exb, sign, i;
+	int sub = (a->b[0] ^ b->b[0]) & 0x80;
 
 	if (ea == 0) {			/* _x2op1: the answer is op2 */
 		*r = *b;
@@ -254,8 +353,8 @@ dbl6809 *r, *a, *b;
 		*r = *a;
 		return;
 	}
-	op1 = mant (a);
-	op2 = mant (b);
+	mant (&op1, a);
+	mant (&op2, b);
 	exb = ea;
 	diff = (eb - ea) & 0xff;
 	if (diff == 0) {
@@ -267,10 +366,8 @@ dbl6809 *r, *a, *b;
 	} else if (eb > ea) {
 		/* _dadds2: op1 shifted down to op2's exponent */
 		exb = eb;
-		while (diff--) {
-			c = op1 & 1;
-			op1 >>= 1;
-		}
+		while (diff--)
+			c = m_shr (&op1, 0);
 		if (sub) {
 			c = !c;		/* _dadds9 */
 			goto subtract;
@@ -279,54 +376,49 @@ dbl6809 *r, *a, *b;
 	} else {
 		/* _dadds6: op2 shifted down */
 		diff = (ea - eb) & 0xff;
-		while (diff--) {
-			c = op2 & 1;
-			op2 >>= 1;
-		}
+		while (diff--)
+			c = m_shr (&op2, 0);
 op1big:
 		if (sub)
 			goto subtract;
 	}
 add:
-	s = op1 + op2 + c;
-	if (s >> 56) {
+	if (m_add (&op1, &op1, &op2, c)) {
 		exb = (exb + 1) & 0xff;
-		s >>= 1;	/* the carry comes back in on top */
+		m_shr (&op1, 1);	/* the carry comes back in on top */
 	}
-	op1 = s & M56;
 	sign = b->b[0];			/* _dadds8: op2's sign */
 	goto just;
 subtract:
-	borrow = c;
-	s = op1 - op2 - borrow;
 	sign = a->b[0];
-	if (op1 < op2 + borrow) {
-		s = ~s & M56;		/* com: -(op1 - op2 - c) - 1 */
+	if (m_sub (&op1, &op1, &op2, c)) {
+		/* com: -(op1 - op2 - c) - 1 */
+		for (i = 1; i < 8; ++i)
+			op1.b[i] = ~op1.b[i];
 		if (wrk) {
 			/* _rndup on the raw mantissa: bytes 6..1, then 7 bits of
 			 * byte 0 (from there into the exponent) */
-			u64 lo = (s & (((u64) 1 << 48) - 1)) + 1;
-
-			if (lo >> 48) {
-				int top = (int) (s >> 48) & 0xff, t = (top & 0x7f) + 1;
+			for (i = 7; i > 1; --i)
+				if (++op1.b[i])
+					break;
+			if (i == 1) {
+				int top = op1.b[1], t = (top & 0x7f) + 1;
 
 				if (t & 0x80) {
 					exb = (exb + 1) & 0xff;
 					t &= 0x7f;
 				}
-				s = ((u64) ((t | (top & 0x80)) & 0xff) << 48);
-			} else
-				s = (s & ((u64) 0xff << 48)) | lo;
+				op1.b[1] = t | (top & 0x80);
+			}
 		}
 		sign = b->b[0];		/* _dadds11 */
 	}
-	op1 = s & M56;
 just:
 	/* _dadds13, _just: wrk is 0 now, so a shift up brings in zeros */
-	if (!(op1 & TOP)) {
+	if (!TOPBIT (&op1)) {
 		int exovr = 0;
 
-		if (op1 == 0) {
+		if (m_iszero (&op1)) {
 			fp_zero (r);
 			return;
 		}
@@ -334,12 +426,12 @@ just:
 			if (!(--exb & 0xff))
 				--exovr;
 			exb &= 0xff;
-			op1 <<= 1;
-		} while (!(op1 & TOP));
+			m_shl (&op1, 0);
+		} while (!TOPBIT (&op1));
 		if (exb == 0 || (exovr & 0xff))
 			fpfail (40);
 	}
-	setmant (r, op1, sign);
+	setmant (r, &op1, sign);
 	r->b[7] = exb;
 }
 
@@ -356,38 +448,36 @@ dbl6809 *d;
 		}
 }
 
-/* a non-negative integer, exactly: _ltod's result for a long */
-fp_fromint (d, n, sign)
-dbl6809 *d;
-u64 n;
-int sign;
-{
-	int e = 128;
-	u64 t;
-
-	if (n == 0) {
-		fp_zero (d);
-		return;
-	}
-	for (t = n; t; t >>= 1)
-		++e;
-	while (!(n & TOP))
-		n <<= 1;
-	setmant (d, n, sign);
-	d->b[7] = e;
-}
-
-/* _ltod (and _itod, after sign extension) */
+/* _ltod (and _itod, after sign extension): exact. The magnitude goes in
+ * the mantissa's low 32 bits and is shifted up to bit 55; the exponent
+ * counts its bits */
 fp_ltod (d, l)
 dbl6809 *d;
 long l;
 {
-	int32_t v = l;
+	uint32_t u = l;
+	int sign = 0, e = 128 + 56;
+	mnt m;
 
-	if (v < 0)
-		fp_fromint (d, (u64) -(int64_t) v, 0x80);
-	else
-		fp_fromint (d, (u64) v, 0);
+	if (u & 0x80000000L) {
+		u = -u;
+		sign = 0x80;
+	}
+	if (u == 0) {
+		fp_zero (d);
+		return;
+	}
+	m_zero (&m);
+	m.b[4] = u >> 24;
+	m.b[5] = u >> 16;
+	m.b[6] = u >> 8;
+	m.b[7] = u;
+	while (!TOPBIT (&m)) {
+		m_shl (&m, 0);
+		--e;
+	}
+	setmant (d, &m, sign);
+	d->b[7] = e;
 }
 
 /* _dtol: rounds down (towards minus infinity: a negative value with a
@@ -396,9 +486,9 @@ long
 fp_dtol (d)
 dbl6809 *d;
 {
-	int e = d->b[7], neg = d->b[0] & 0x80, i;
-	u64 m;
-	int64_t v;
+	int e = d->b[7], neg = d->b[0] & 0x80, i, lost = 0;
+	mnt m;
+	uint32_t v;
 
 	if (e == 0)
 		return 0;
@@ -410,14 +500,17 @@ dbl6809 *d;
 			for (i = 1; i < 7 && !d->b[i]; ++i)
 				;
 			if (i == 7)
-				return (long) INT32_MIN;
+				return (long) (int32_t) 0x80000000L;
 		}
 		fpfail (42);
 	}
-	m = mant (d);
-	v = m >> (56 - (e - 128));
+	mant (&m, d);
+	for (i = 56 - (e - 128); i > 0; --i)
+		lost |= m_shr (&m, 0);
+	v = ((uint32_t) m.b[4] << 24) | ((uint32_t) m.b[5] << 16)
+		| ((uint32_t) m.b[6] << 8) | m.b[7];
 	if (neg) {
-		if (m & ((((u64) 1) << (56 - (e - 128))) - 1))
+		if (lost)
 			++v;
 		v = -v;
 	}
@@ -475,15 +568,15 @@ int i;
 }
 
 /* scale(): d * 5^cnt (sign) or d / 5^cnt, then the exponent byte moved
- * by cnt, as the 6809 does it: in 8 bits, so out of range wraps */
-dbl6809
+ * by cnt, as the 6809 does it: in 8 bits, so out of range wraps. In
+ * place (the 6809 compiler returns no structs) */
 scale (d, cnt, sign)
-dbl6809 d;
+dbl6809 *d;
 int cnt, sign;
 {
 	dbl6809 p, q, r;
 
-	if (cnt && d.b[7]) {
+	if (cnt && d->b[7]) {
 		if (cnt > 9) {
 			tbl (&p, cnt % 10);
 			tbl (&q, cnt / 10 + 9);
@@ -491,30 +584,33 @@ int cnt, sign;
 		} else
 			tbl (&r, cnt);
 		if (sign)
-			fp_mul (&d, &d, &r);
+			fp_mul (d, d, &r);
 		else
-			fp_div (&d, &d, &r);
+			fp_div (d, d, &r);
 		if (sign)
-			d.b[7] += cnt;
+			d->b[7] += cnt;
 		else
-			d.b[7] -= cnt;
+			d->b[7] -= cnt;
 	}
-	return d;
 }
 
-/* lex.c's normaliz() on the 6809: the digit sum n (7 bytes) as
- * n[0] * 2^32 + n[1], where n[1] is a signed long, so n[0] gets one
- * more when n[1]'s top bit is set: _ltod, _dmul by 2^32, _ltod, _dadd.
- * Exact except at the very top (n[0] + 1 = 2^24), where _dadd's
- * alignment shifts a bit out and rounds its own way. */
+/* lex.c's normaliz() on the 6809: the digit sum n (bytes 1..7 of n,
+ * most significant first, as addin builds it) as n[0] * 2^32 + n[1],
+ * where n[1] is a signed long, so n[0] gets one more when n[1]'s top
+ * bit is set: _ltod, _dmul by 2^32, _ltod, _dadd. Exact except at the
+ * very top (n[0] + 1 = 2^24), where _dadd's alignment shifts a bit out
+ * and rounds its own way. d may be n itself: n is read first. */
 fp_normaliz (d, n)
 dbl6809 *d;
-u64 n;
+unsigned char *n;
 {
 	dbl6809 hi, two32, lo;
-	long n0 = (long) (n >> 32), n1 = (long) (int32_t) (uint32_t) n;
+	long n0, n1;
 	int i;
 
+	n0 = ((long) n[1] << 16) | ((long) n[2] << 8) | n[3];
+	n1 = (long) (int32_t) (((uint32_t) n[4] << 24) | ((uint32_t) n[5] << 16)
+			| ((uint32_t) n[6] << 8) | n[7]);
 	if (n1 < 0)
 		++n0;
 	fp_ltod (&hi, n0);

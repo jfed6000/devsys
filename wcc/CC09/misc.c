@@ -27,7 +27,7 @@ int count;
  * count of words is kept in count's own place on the stack (Y would
  * do, but dco68 -2 rewrites operands ending in ",y") */
 #asm
-move: pshs u
+_move: pshs u
  ldx 4,s p1
  ldu 6,s p2
  ldd 8,s count

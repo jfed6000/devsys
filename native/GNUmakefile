@@ -88,16 +88,18 @@ wcpp_CONV	:= cmoc
 # pass starts small (F$Fork won't fill all 8 slots) and grows with sbrk
 wcc68p1_DIR	:= $(DEVSYS)/wcc/CC09
 wcc68p1_OBJS	:= cmain misc build optim stats inits get local lex declare \
-		   scale symdb bank ir1
+		   fp6809 symdb bank ir1
 wcc68p1_DEFS	:= -DREGCONTS -DWPASS1
 wcc68p1_MEM	:= 10
 wcc68p1_CC	:= -s
+wcc68p1_CONV	:= cmoc
 wcc68p2_DIR	:= $(DEVSYS)/wcc/CC09
 wcc68p2_OBJS	:= ir2 misc longs floats codgen local tranexp regscont bool \
 		   symdb bank
 wcc68p2_DEFS	:= -DREGCONTS -DWPASS2
 wcc68p2_MEM	:= 10
 wcc68p2_CC	:= -s
+wcc68p2_CONV	:= cmoc
 
 wco68_DIR	:= $(DEVSYS)/wcc/COpt
 wco68_OBJS	:= main parse labels inst optim match misc ctype bank

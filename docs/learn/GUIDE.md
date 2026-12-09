@@ -260,3 +260,5 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-08 — ch 7 D109 paragraph extended: the test's "\n" (LF under CMOC) vs fgets stopping at CR; PR #58 merged, wlink switched (+890 bytes).
 - 2026-12-08 — ch 7 "What exit owes your files (D110)": exit vs _exit, Microware's _tidyup in the stdio member, their swapped names and empty tidyup, unbuffered stdout as the workaround (wcpp's lost speed), CMOC's destructors section, why unused streams are skipped; the hook through setbase that keeps the cost to 33/3 bytes.
 - 2026-12-09 — ch 7 "What exit owes your files (D110)" extended: PR #59 merged, te 62 s again, fflush(stdout) before direct writes, make's stack running into its new stdout buffer (no stack checks, -M=4).
+- 2026-12-09 — ch 7 "When the compiler's own double changed (D111)": wcc68 in CMOC's convention has 4-byte doubles, so the F256 uses fp6809.c too, its mantissa as 8 bytes.
+- 2026-12-09 — ch 7 "Two float formats side by side" (0.1 and 1.5 in Microware's 8-byte double and IEEE single, decoded), "A 56-bit number in 8 bytes", and the format a compiler uses vs the one it writes.

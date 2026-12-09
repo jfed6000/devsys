@@ -468,7 +468,7 @@ int n, f;
         defword();
         if (p) ieee32((unsigned char *) p,b);
         else b[0] = b[1] = b[2] = b[3] = 0;
-        od((int16_t) ((b[0] << 8) | b[1]));
+        od((short) ((b[0] << 8) | b[1]));
         ob(',');
         od((int16_t) ((b[2] << 8) | b[3]));
         nl();
@@ -486,7 +486,7 @@ int n, f;
         register unsigned char *b = (unsigned char *) p;
 
         for (i = 0; i < n; ++i, b += 2) {
-            od((int16_t) ((b[0] << 8) | b[1]));
+            od((short) ((b[0] << 8) | b[1]));
             if (i != n - 1) ob(',');
         }
 #endif /* FP6809 */

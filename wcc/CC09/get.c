@@ -192,8 +192,8 @@ register char *s;
  * _WRITTEN, reads as EOF in getc, so it is left to getc entirely) */
 char *lnfast();
 #asm
-lnfast: pshs u
- ldx <in
+_lnfast: pshs u
+ ldx <_in
  ldu 4,s lp
  lda 6,x
  bita #1 _WRITTEN
@@ -213,7 +213,7 @@ lnf1 cmpx ,s
  bra lnf1
 lnf3 leas 2,s
  tfr x,d
- ldx <in
+ ldx <_in
  std ,x _ptr
 lnf9 tfr u,d
  puls u,pc

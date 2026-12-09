@@ -251,12 +251,11 @@ extern int fp_add();
 extern int fp_div();
 extern int fp_dtof();
 extern long fp_dtol();
-extern int fp_fromint();
 extern int fp_ltod();
 extern int fp_mul();
 extern int fp_neg();
 extern int fp_normaliz();
-extern dbl6809 scale();
+extern int scale();
 #endif /* FP6809 */
 
 #endif /* DECLS_H */

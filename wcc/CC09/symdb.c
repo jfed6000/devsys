@@ -53,57 +53,57 @@ direct int symv;                /* and the value for spN */
  * "fcb $8C" is cmpx #, which skips the next entry's ldb. No sg6, sp6
  * or sp7: nothing uses them (a use would fail to link) */
 #asm
-sg9: ldb #18
+_sg9: ldb #18
  fcb $8C
-sg8: ldb #16
+_sg8: ldb #16
  fcb $8C
-sg7: ldb #14
+_sg7: ldb #14
  fcb $8C
-sg5: ldb #10
+_sg5: ldb #10
  fcb $8C
-sg4: ldb #8
+_sg4: ldb #8
  fcb $8C
-sg3: ldb #6
+_sg3: ldb #6
  fcb $8C
-sg2: ldb #4
+_sg2: ldb #4
  fcb $8C
-sg1: ldb #2
+_sg1: ldb #2
  fcb $8C
-sg0: ldb #0
+_sg0: ldb #0
  bsr symf
  ldd ,x
  rts
 
-sp9: ldb #18
+_sp9: ldb #18
  fcb $8C
-sp8: ldb #16
+_sp8: ldb #16
  fcb $8C
-sp5: ldb #10
+_sp5: ldb #10
  fcb $8C
-sp4: ldb #8
+_sp4: ldb #8
  fcb $8C
-sp3: ldb #6
+_sp3: ldb #6
  fcb $8C
-sp2: ldb #4
+_sp2: ldb #4
  fcb $8C
-sp1: ldb #2
+_sp1: ldb #2
  fcb $8C
-sp0: ldb #0
+_sp0: ldb #0
  bsr symf
- ldd <symv
+ ldd <_symv
  std ,x
  rts
 
-symp: clrb
+_symp: clrb
  bsr symf
  tfr x,d
  rts
 
 * X = the address of the field at offset B of symbol symh
 symf pshs b
- ldd <symh
+ ldd <_symh
  pshs d
- lbsr bank_ptr
+ lbsr _bank_ptr
  leas 2,s
  tfr d,x
  puls b

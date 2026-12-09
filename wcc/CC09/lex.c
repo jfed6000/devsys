@@ -17,7 +17,7 @@
 #include "cj.h"
 #include "ir.h"
 
-static DBLETYPE normaliz();
+static normaliz();
 static funcname();
 
 #define     isdigit(c)  (chartab[c]==DIGIT)
@@ -464,18 +464,15 @@ number(type,np)
 register numptrs np;
 {
     long i;
-    DBLETYPE n, scale(), normaliz();
+    DBLETYPE n;
     int exp, esign, digcount = 0, big;
     register char *cp;
 
     i = 0;
     numuns = 0;
-#ifdef FP6809
-    *(int64_t *) &n = 0;
-#else
-    n = 0;
-#endif
     cp = (char *) &n;
+    for (exp = 0; exp < 8; ++exp)  /* n = 0 (a struct, fp6809.c) */
+        cp[exp] = 0;
 
     if (type == DOUBLE) goto fraction;
 
@@ -542,7 +539,7 @@ fraction:
             }
         }
 
-        n = normaliz(&n);
+        normaliz(&n);
 
         if (cc=='E' || cc=='e') {
             esign=1;
@@ -566,7 +563,8 @@ fraction:
             digcount= -digcount;
             esign=1;
         } else esign=0;
-        *np.dp = scale(n,digcount,esign);
+        scale(&n, digcount, esign);    /* fp6809.c */
+        *np.dp = n;
         if (cc=='f' || cc=='F' || cc=='l' || cc=='L') getch();  /* C89: a
                                          * float or long double: a double */
         return DOUBLE;
@@ -909,32 +907,27 @@ char c;
 }
 
 
-static DBLETYPE
+/* the digit sum in n (an integer, 56 bits) becomes the double it is, in
+ * n itself, as the 6809's own arithmetic made it (fp6809.c; on the 6809
+ * too since D110: wcc68 built in CMOC's convention has 4-byte doubles) */
+static
 normaliz(n)
+DBLETYPE *n;
+{
 #ifdef _LIL_END
-int64_t *n;
-{
-    DBLETYPE d;
+    /* Linux: addin keeps n as a host int64_t; fp_normaliz wants the
+     * 6809's byte order */
+    uint64_t v = *(uint64_t *) n;
+    unsigned char b[8];
+    int k;
 
-    fp_normaliz(&d, (uint64_t) *n);  /* fp6809.c: as the 6809 does it */
-    return d;
-}
-#else /* big endian */
-long n[];
-{
-    register char *p;
-
-    /* devsys: n[1] is the low 32 bits, but a long is signed: with its
-     * top bit set it reads as n[1] - 2^32, so the high part gets one
-     * more 2^32 (4294967295.0 came out as 3865470565). Added a byte at
-     * a time: addin never sets byte 0, so the carry stops there */
-    p = (char *) n + 3;
-    if (p[1] & 0x80)
-        while (!++*p--)
-            ;
-    return n[0] * 4294967296. + n[1];
-}
+    for (k = 7; k >= 0; --k, v >>= 8)
+        b[k] = v;
+    fp_normaliz(n, b);
+#else /* big endian: addin's bytes as they are */
+    fp_normaliz(n, (unsigned char *) n);
 #endif
+}
 
 #if defined(MWOS) && defined(_BIG_END)
 /* addin (n, c): n = n * 10 + (c - '0') in bytes 1-7 of n (big-endian;
@@ -945,7 +938,7 @@ long n[];
  * shifts): 1.8M instructions on te. The result is the same: n * 10 + d
  * passes 56 bits exactly when one of the old steps did */
 #asm
-addin: pshs u
+_addin: pshs u
  ldu 4,s n
  ldb 7,s c
  subb #$30 the value of the digit
