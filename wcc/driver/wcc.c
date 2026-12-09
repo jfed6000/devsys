@@ -5,7 +5,7 @@
 
 	See 'git log' for changes.
 */
-#include "dcc.h"
+#include "wcc.h"
 
 #ifdef MWOS
 # include <module.h>

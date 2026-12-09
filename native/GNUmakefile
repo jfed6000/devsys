@@ -110,8 +110,8 @@ wco68_NOCHECK	:= bank
 wco68_MEM	:= 10
 wco68_CONV	:= cmoc
 
-wcc_DIR		:= $(DEVSYS)/wcc/DCC
-wcc_OBJS	:= dcc
+wcc_DIR		:= $(DEVSYS)/wcc/driver
+wcc_OBJS	:= wcc
 wcc_DEFS	:=
 wcc_CONV	:= cmoc
 

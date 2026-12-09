@@ -21,7 +21,7 @@
 # on the F256.
 
 HOSTARCH ?=
-HOSTDIRS := was/build/unix wlink wcc/CPP wcc/CC09 wcc/COpt wcc/DCC
+HOSTDIRS := was/build/unix wlink wcc/CPP wcc/CC09 wcc/COpt wcc/driver
 # The time every ROF header gets in make check and make sums (was reads
 # SOURCE_DATE_EPOCH): 2000-01-01 00:00 UTC
 EPOCH	:= 946684800
@@ -80,5 +80,5 @@ decls:
 	cd wcc/COpt && : >decls.h && $(MKDECLS) decls.h "wco68, the optimiser" -- \
 	    -fsigned-char -DUNIX -DDEBUG -DCONFDIR=\"x\" -- \
 	    main.c parse.c labels.c inst.c optim.c match.c misc.c ctype.c bank.c
-	cd wcc/DCC && : >decls.h && $(MKDECLS) decls.h "wcc, the compiler driver" -- \
-	    -fsigned-char -- dcc.c
+	cd wcc/driver && : >decls.h && $(MKDECLS) decls.h "wcc, the compiler driver" -- \
+	    -fsigned-char -- wcc.c

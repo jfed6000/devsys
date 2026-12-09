@@ -5,7 +5,8 @@ uncommitted changes in that working tree, saved as uncommitted-at-fork.patch
 DCC/dcc.c). Left out: object files, built binaries, and the *-orig.c /
 *-old.c backup copies. No upstream history kept.
 
-Build each part with "make -f GNUmakefile" in CPP, CC09, COpt and DCC.
+Build each part with "make -f GNUmakefile" in CPP, CC09, COpt and driver
+(DCC until D114).
 harness/dccdiff.py compares this build with CoCoC's on every C source.
 
 Changes (phase 6, docs/DESIGN.md D18):
@@ -86,6 +87,10 @@ driver), wcpp, wcc68 and wco68; wcc68's messages are wcc68.msg (native:
 /dd/SYS/wcc68.msg); the driver runs was and wlink. Directories and source
 file names (CPP, CC09, COpt, DCC, dcc.c, dcc.h) keep their names. The
 history above uses the names of its time.
+D114 (2026-12-09): the driver's directory and files are renamed too:
+DCC/ -> driver/, dcc.c -> wcc.c, dcc.h -> wcc.h; DCC's help text dcc.hlp,
+unused (the card's help is install/help/wcc.hp), is removed. CPP, CC09
+and COpt keep CoCoC's names.
 
 Design and roadmap: ../docs/DESIGN.md
 

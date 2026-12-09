@@ -14,12 +14,12 @@ STRICT	= -Werror=implicit-function-declaration -Werror=int-conversion \
 CFLAGS	= -g $(HOSTARCH) $(CSTD) -fsigned-char -Wno-implicit-int $(STRICT)
 LFLAGS	= $(HOSTARCH)
 PROG	= wcc
-FILES	= dcc.c
+FILES	= wcc.c
 
-$(PROG): $(FILES) dcc.h GNUmakefile
+$(PROG): $(FILES) wcc.h GNUmakefile
 	$(CC) $< $(CFLAGS) $(LFLAGS) -o $(PROG)
 
-$(FILES): dcc.h GNUmakefile
+$(FILES): wcc.h GNUmakefile
 
 install: $(PROG)
 	install -D -t $(HOME)/bin $(PROG)

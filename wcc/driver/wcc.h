@@ -102,7 +102,7 @@ char *chkccdev();
 
 #include "decls.h"
 
-/* Linux: error() is printf-style (dcc.c; step 33) */
+/* Linux: error() is printf-style (wcc.c; step 33) */
 #ifndef _OS9
 int error(char *format, ...);
 #endif
