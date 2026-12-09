@@ -349,7 +349,7 @@ stamp (path, buf)
 /* getfd (path, buf): I$GetStt SS.FD, the first 16 bytes of the file
  * descriptor. Returns -1 on error. */
 #asm
-getfd pshs y,u
+_getfd pshs y,u
  lda 7,s
  ldb #$0F SS.FD
  ldx 8,s

@@ -385,11 +385,19 @@ set_dtb (ZILCH)
 {
     static char dtbuf[4];
 #ifdef COCO
-    long now = time (0);
-    struct tm *tm = localtime (&now);
+    /* OS-9's F$Time packet is these six bytes in this order (D109): no
+     * time() and localtime(), which in nitros9-c-libs go through Unix
+     * seconds and back (utime, about 1,100 bytes) */
+    char t[6];
+    register int i;
+
+    _os_getime (t);
+    CmdCod = dtbuf;
+    NumBytes = 0;
+    for (i = 0; i < 6; ++i)
+        addbyte (t[i]);
 #else
     struct tm *tm = nowtm ();      /* file_io.c: SOURCE_DATE_EPOCH */
-#endif
 
     CmdCod = dtbuf;
     NumBytes = 0;
@@ -399,6 +407,7 @@ set_dtb (ZILCH)
     addbyte (tm->tm_hour);
     addbyte (tm->tm_min);
     addbyte (tm->tm_sec);
+#endif
     return 1;
 }
 

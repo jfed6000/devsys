@@ -194,24 +194,24 @@ bank_ptr (h)
  * pass), and every symbol, macro line and image record comes here.
  * BankCur is -1..14, so its low byte is enough to compare */
 #asm
-bank_ptr: lda 2,s
+_bank_ptr: lda 2,s
  lsra
  lsra
  lsra
  lsra
  deca
- cmpa BankCur+1,y
+ cmpa _BankCur+1,y
  bne bnkp2
 bnkp1 ldd 2,s
  anda #15
  lslb
  rola
- addd BankWin,y
+ addd _BankWin,y
  rts
 bnkp2 tfr a,b
  clra
  pshs d
- lbsr map
+ lbsr _map
  leas 2,s
  bra bnkp1
 #endasm
@@ -326,14 +326,14 @@ bank_stats (ZILCH)
  * ******************************************************************** */
 
 #asm
-allram pshs y,u
+_allram pshs y,u
  ldb #1
  os9 $39 F$AllRAM
  bcc allr1
  ldd #-1
 allr1 puls y,u,pc
 
-mapblk pshs y,u
+_mapblk pshs y,u
  ldx 6,s
  ldb #1
  os9 $4F F$MapBlk
@@ -342,13 +342,13 @@ mapblk pshs y,u
 mapb1 tfr u,d
  puls y,u,pc
 
-clrblk pshs y,u
+_clrblk pshs y,u
  ldu 6,s
  ldb #1
  os9 $50 F$ClrBlk
  puls y,u,pc
 
-delram pshs y,u
+_delram pshs y,u
  ldx 6,s
  ldb #1
  os9 $51 F$DelRAM

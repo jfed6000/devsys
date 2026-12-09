@@ -8,12 +8,16 @@
  * ******************************************************************** */
 
 #include <time.h>
+#ifdef COCO
+#include <os.h>                 /* _os_getime (D109) */
+#endif
 #ifndef COCO
 #include <stdlib.h>
 #endif
 #include "rma.h"
 
-/* OS-9's F$Time packet, for getime(). Our own name: the wcc library calls it
+/* OS-9's F$Time packet, for _os_getime() (D109: nitros9-c-libs' getime is
+ * C3's only). Our own name: the wcc library calls it
  * struct sgtbuf, nitros9-c-libs struct os_time (D104) */
 struct ostime {
     unsigned char t_year, t_month, t_day, t_hour, t_minute, t_second;
@@ -689,7 +693,7 @@ pagehdr (ZILCH)
         }
 
 #ifdef COCO
-        getime (&tm);
+        _os_getime (&tm);
 #else
         tm = nowtm ();
 #endif
@@ -1041,7 +1045,7 @@ do_psect (ZILCH)
     }
 
 #ifdef COCO
-    getime (&tm);
+    _os_getime (&tm);
     _strass (RofHdr.h_date, &tm, 5);
 #else
     tm = nowtm ();
@@ -1403,7 +1407,7 @@ wrtCmmns (parm)
  * at the end of the buffer; sets _ptr there and returns dest. No operand
  * here ends in ",y": dco68 -2 would make it an extended address */
 #asm
-lncopy: pshs u
+_lncopy: pshs u
  ldx 4,s fp
  ldd 4,x _end
  pshs d

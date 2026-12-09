@@ -609,7 +609,7 @@ _getnum (ZILCH)
         default:
             if ((_digit == '0') &&    /* RMA mode too: CMOC's asm (D90) */
                 ((SrcChar[1] == 'x') || (SrcChar[1] == 'X')) &&
-                (_chcodes[(int) SrcChar[2]] & 0x20))
+                (rmactype[(int) SrcChar[2]] & 0x20))
             {
                 SrcChar += 2;           /* lwasm: 0x hex */
                 _digit = *SrcChar;
@@ -637,7 +637,7 @@ _getnum (ZILCH)
     small = 0;
     NmbrInt = 0;
 
-    while ( _chcodes[_digit = (islower (_digit) ? _toupper (_digit) :
+    while ( rmactype[_digit = (islower (_digit) ? _toupper (_digit) :
                                                   _digit)] & CTyp)
     {
         _digit -= (_digit < 'A') ? '0' : ('A' - 10);

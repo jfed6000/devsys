@@ -61,6 +61,7 @@ was_DEFS	:= -DCOCO
 # space (D30). The data area must stay in one 8K block with the
 # parameters (up to 200 bytes), so that a 6-block was still forks (D37)
 was_MEM		:= 8
+was_CONV	:= cmoc
 # No stack checks (-s) in these: they don't recurse, and every call into
 # them comes from a checked function. The symbol accessors are was's
 # hottest calls, and the 6-byte check per function is room was needs: the

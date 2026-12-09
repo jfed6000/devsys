@@ -251,9 +251,11 @@ GLOBAL int rversion
 #endif
     ;
 
-/* This is a special version of chcodes required for "rma" */
+/* This is a special version of chcodes required for "rma". Its own name
+ * (D109, was _chcodes): with the wcc library it also served the library
+ * (first definition wins); nitros9-c-libs keeps its own, read ,pcr */
 
-GLOBAL u_char _chcodes[]
+GLOBAL u_char rmactype[]
 #ifdef MAIN
     = {
     '\x00', '\x00', '\x00', '\x00', '\x00', '\x00', '\x00', '\x00',

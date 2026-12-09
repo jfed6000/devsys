@@ -6,7 +6,7 @@
 #define NEED_CTYPE              /* isblank, notblank (MovLbl, SkipSpac) */
 #include "rma.h"
 
-#define _ischar(c) (_chcodes[(int)c]&(_DIGIT|_LOWER|_UPPER|_CONTROL))
+#define _ischar(c) (rmactype[(int)c]&(_DIGIT|_LOWER|_UPPER|_CONTROL))
 
 #ifdef COCO
 char *lblcopy ();
@@ -339,9 +339,9 @@ SkipSpac (ZILCH)
  * (SrcChar is in the direct page): no operand here may end
  * in ",y", which dco68 -2 would make an extended address */
 #asm
-lblcopy: pshs y,u
- ldx <SrcChar
- ldu #_chcodes
+_lblcopy: pshs y,u
+ ldx <_SrcChar
+ ldu #_rmactype
  ldy 6,s dest
 lbc1 cmpy 8,s lim
  bhs lbc2
@@ -354,7 +354,7 @@ lbc1 cmpy 8,s lim
  bra lbc1
 lbc2 tfr y,d
  puls y
- stx <SrcChar
+ stx <_SrcChar
  puls u,pc
 #endasm
 #endif
@@ -369,10 +369,10 @@ lbc2 tfr y,d
  * CmdNamEnd on a match. Entries are CODFORMs: the name pointer, then 2
  * bytes. As elsewhere, no operand may end in ",y" (dco68 -2) */
 #asm
-fcscan: pshs y,u
+_fcscan: pshs y,u
  ldx 6,s src
- ldy #CmdMnemonic
- ldu #_chcodes
+ ldy #_CmdMnemonic
+ ldu #_rmactype
 fcs1 ldb ,x+
  beq fcs2
  lda b,u
@@ -382,7 +382,7 @@ fcs1 ldb ,x+
 fcs1a stb ,y+
  bra fcs1
 fcs2 stb ,y+
- ldx #CmdMnemonic
+ ldx #_CmdMnemonic
  ldd ,x
  pshs d the first two characters, w
  ldu 10,s strt
@@ -396,13 +396,13 @@ fcs3 cmpu 12,s stop
  bne fcs9 past the entries for the letter
  tstb
  bne fcs4
- ldd #CmdMnemonic+1 one character, the same: a prefix
+ ldd #_CmdMnemonic+1 one character, the same: a prefix
  bra fcs8
 fcs4 leau 4,u
  bra fcs3
 fcs5 pshs u
  leax 1,x
- ldu #CmdMnemonic+1
+ ldu #_CmdMnemonic+1
 fcs6 ldb ,x+
  beq fcs7 the entry ended: a prefix
  cmpb ,u+
@@ -411,7 +411,7 @@ fcs6 ldb ,x+
  bra fcs4
 fcs7 tfr u,d q: U is at the character of the mnemonic after the prefix
  puls u
-fcs8 std <CmdNamEnd
+fcs8 std <_CmdNamEnd
  tfr u,d
  leas 2,s
  puls y,u,pc

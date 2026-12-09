@@ -1,4 +1,4 @@
-                                     /*extern  char    _chcodes[];*//* in chcodes.r */
+                                     /*extern  char    rmactype[];*//* in chcodes.r */
 #ifndef  _CTYPE_H
 #define _CTYPE_H        1
 
@@ -11,16 +11,16 @@
 #define _HEXDIG        0x40
 
 #define isascii(c)      ((unsigned)(c)<=0x7f)
-#define isalpha(c)      (_chcodes[c]&(_UPPER|_LOWER))
-#define isupper(c)      (_chcodes[c]&_UPPER)
-#define islower(c)      (_chcodes[c]&_LOWER)
-#define isdigit(c)      (_chcodes[c]&_DIGIT)
-#define isxdigit(c)     (_chcodes[c]&_HEXDIG)
-#define isspace(c)      (_chcodes[c]&_WHITE)
-#define ispunct(c)      (_chcodes[c]&_PUNCT)
-#define isalnum(c)      (_chcodes[c]&(_UPPER|_LOWER|_DIGIT))
-#define isprint(c)      (_chcodes[c]&(_PUNCT|_UPPER|_LOWER|_DIGIT))
-#define iscntrl(c)      (_chcodes[c]&_CONTROL)
+#define isalpha(c)      (rmactype[c]&(_UPPER|_LOWER))
+#define isupper(c)      (rmactype[c]&_UPPER)
+#define islower(c)      (rmactype[c]&_LOWER)
+#define isdigit(c)      (rmactype[c]&_DIGIT)
+#define isxdigit(c)     (rmactype[c]&_HEXDIG)
+#define isspace(c)      (rmactype[c]&_WHITE)
+#define ispunct(c)      (rmactype[c]&_PUNCT)
+#define isalnum(c)      (rmactype[c]&(_UPPER|_LOWER|_DIGIT))
+#define isprint(c)      (rmactype[c]&(_PUNCT|_UPPER|_LOWER|_DIGIT))
+#define iscntrl(c)      (rmactype[c]&_CONTROL)
 #define isgraph(c)      (isprint(c)&&c!=' ')
 #define _toupper(c)     ((c)&0xdf)
 #define _tolower(c)     ((c)|0x20)

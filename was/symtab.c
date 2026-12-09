@@ -230,14 +230,14 @@ static int search ();
  * is struct symblstr's on the 6809: locmsk at 1, left at 6, right at
  * 8, symblnam at 12. Stack: 4,s name, 6,s node (after pshs u) */
 #asm
-search: pshs u
- tst PragNoCase,y
+_search: pshs u
+ tst _PragNoCase,y
  beq srch0
  puls u
- lbra nsearch
+ lbra _nsearch
 srch0 ldd 4,s
  pshs d
- lbsr bucket
+ lbsr _bucket
  leas 2,s
  tfr d,x
  ldd ,x
@@ -251,13 +251,13 @@ srch1 std [6,s] *node = n
  lsra
  lsra
  deca
- cmpa BankCur+1,y
+ cmpa _BankCur+1,y
  bne srch8
  ldd [6,s]
  anda #$0F
  lslb
  rola
- addd BankWin,y
+ addd _BankWin,y
 srch2 tfr d,u U: the node
  ldx 4,s
  ldd ,x
@@ -271,7 +271,7 @@ srch2 tfr d,u U: the node
  ldx 6,s
  leax 2,x
  pshs x
- lbsr strcmp
+ lbsr _strcmp
  leas 4,s
  tstb
  beq srch7
@@ -293,7 +293,7 @@ srch7 clra
  puls u,pc
 srch8 ldd [6,s]
  pshs d
- lbsr bank_ptr
+ lbsr _bank_ptr
  leas 2,s
  bra srch2
 #endasm
