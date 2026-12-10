@@ -292,6 +292,7 @@ typedef struct expstr {
 #define NODESIZE sizeof(expnode)
 
 expnode *strass(), *strcopy(), *optnode();  /* optim.c, step 34 */
+long *lgrab();                  /* lex.c, D120 */
 
 typedef struct initstruct {
     struct initstruct *initnext;    /* next initializer */

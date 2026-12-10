@@ -113,7 +113,7 @@ donum:
                     sym = CONST;
                     break;
                 case LONG:
-                    longp = (long *) grab(sizeof(long));
+                    longp = lgrab();
                     *longp = *np.lp;
                     symval = (INTP) longp;
 #ifdef DEBUG
@@ -424,6 +424,36 @@ register char *word;
     while (c = *word++) n += c;
 
     return (n & 127);
+}
+
+
+/* A long constant's 4-byte cell (an expnode's val holds only a pointer
+ * on the 6809). grab's memory is never given back, so a cell whose
+ * owner is done goes on a free list (lfree) for the next one: without
+ * it native wcc68p1 ran out of memory at about 500 long constants in a
+ * file, a table's included (D120). Only a cell nothing else points to
+ * may be freed: copied trees (tcopy, register tracking) share cells. */
+static long *lcells;
+
+long *
+lgrab()
+{
+    register long *p;
+
+    if ((p = lcells) != NULL) {
+        lcells = *(long **) p;
+        return p;
+    }
+    return (long *) grab(sizeof(long));
+}
+
+lfree(p)
+long *p;
+{
+    if (p) {
+        *(long **) p = lcells;
+        lcells = p;
+    }
 }
 
 

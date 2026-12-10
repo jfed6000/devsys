@@ -272,11 +272,10 @@ doop:               tree->op=CONST;
                 } else if(lhs->op == LCONST) {
                     long *p;
 
-                    if ((p = lhs->val.lp) == NULL)
-                        p = (long *) grab(sizeof(long));
-
                     if (op == NOT)  /* an int: !5L is 0, not 5L */
                         return lfold(tree);
+                    if ((p = lhs->val.lp) == NULL)
+                        p = lgrab();
                     switch (op) {
                         case NEG:      *p = -*p; break;
                         case COMPL:    *p = ~*p; break;
@@ -312,26 +311,29 @@ doop:               tree->op=CONST;
 #define U32 unsigned
 #endif
 
-static long *l_cell;     /* an LCONST operand's cell, for the result */
-
 static long
 lval(e)
 register expnode *e;
 {
-    if (e == NULL) return 0;
-    if (e->op == CONST) return (long) e->val.num;
-    if (e->val.lp == NULL) return 0;
-    return *(l_cell = e->val.lp);
+    if (e == NULL || e->op != LCONST) return e ? (long) e->val.num : 0;
+    return e->val.lp ? *e->val.lp : 0;
+}
+
+/* an LCONST operand's cell, or NULL */
+static long *
+lcell(e)
+register expnode *e;
+{
+    return (e && e->op == LCONST) ? e->val.lp : NULL;
 }
 
 static expnode *
 lfold(tree)
 register expnode *tree;
 {
-    long l, r, v;
+    long l, r, v, *a, *b;
     int uns, op;
 
-    l_cell = NULL;
     l = lval(tree->left);
     r = lval(tree->right);
     uns = (tree->left->type == ULONG
@@ -389,6 +391,8 @@ register expnode *tree;
 #ifndef _OS9
     v = (int) v;                /* the 6809's 32 bits */
 #endif
+    a = lcell(tree->left);      /* read before the nodes go back */
+    b = lcell(tree->right);
     reltree(tree->left);
     reltree(tree->right);
     tree->left = tree->right = NULL;
@@ -396,14 +400,17 @@ register expnode *tree;
     if (tree->type == LONG || tree->type == ULONG) {
         long *p;
 
-        /* an operand's cell if it has one: constants' cells are never
-         * freed (grab), and native wcc68p1 holds a few hundred */
-        if ((p = l_cell) == NULL) p = (long *) grab(sizeof(long));
+        /* an operand's cell for the result, the other back to lgrab's
+         * list: in pass 1 a cell has one owner (tcopy copies, D120) */
+        if ((p = a) == NULL && (p = b) == NULL) p = lgrab();
+        else if (p == a) lfree(b);
         *p = v;
         tree->val.lp = p;
         tree->op = LCONST;
         tree->size = LONGSIZE;
     } else {
+        lfree(a);
+        lfree(b);
         tree->op = CONST;
         tree->val.num = (int) v;
     }
@@ -1029,7 +1036,7 @@ register expnode *node;
                 case LONG:
                 case ULONG:
                     if (node->op == CONST) {
-                        register long *ptr = (long *)grab(sizeof(long)); /* not LONGSIZE: a host long (step 33) */
+                        register long *ptr = lgrab(); /* a host long, not LONGSIZE (step 33) */
                         *ptr = node->val.num;
                         node->val.lp = ptr;
 fixl:
@@ -1071,7 +1078,7 @@ fixf:
                      * unsigned int in C89, D87) or "= 40000U" was not
                      * constant enough for a static initialiser */
                     if (node->op == CONST) {
-                        register long *ptr = (long *)grab(sizeof(long));
+                        register long *ptr = lgrab();
                         *ptr = (long) (unsigned short) node->val.num;
                         node->val.lp = ptr;
                         goto fixl;

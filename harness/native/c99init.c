@@ -3,7 +3,9 @@
  * arrays of pointers to other locals, ints from parameters, a struct from
  * expressions, longs, an array whose size the list gives, elements left
  * out (zero), a constant-only list (the old static copy, unchanged), and
- * the object re-initialised on each call. */
+ * the object re-initialised on each call. D120: run-time elements whose
+ * constants fold (-5L, 2L * 3L) kept the folded value in a cell shared
+ * with the run-time copy, which then computed with it. */
 
 #include <stdio.h>
 
@@ -28,6 +30,7 @@ int f(int a, long b)
     int n[5] = { 1, a, 3 };
     struct pt p = { a + 1, 'z', b, a * 2 };
     long ls[] = { 5L, b, b + 1 };
+    long fl[] = { 2L * 3L + b, -5L * b };
     int k[] = { 7, 8, 9 };
 
     check("v[0]", (long) v[0][0], (long) 'o');
@@ -44,6 +47,8 @@ int f(int a, long b)
     check("ls[1]", ls[1], b);
     check("ls[2]", ls[2], b + 1);
     check("sizeof ls", (long) sizeof ls, 12L);
+    check("fl[0]", fl[0], 6L + b);
+    check("fl[1]", fl[1], -5L * b);
     check("k[2]", (long) k[2], 9L);
     n[1] = -1;                  /* the next call starts afresh */
     return n[0] + n[1];

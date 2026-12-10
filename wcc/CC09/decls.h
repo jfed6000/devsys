@@ -134,6 +134,8 @@ extern int lcall();
 extern int lddexp();
 extern int ldxexp();
 extern int lexinit();
+extern int lfree();
+extern long *lgrab();
 extern int lload();
 extern int loadexp();
 extern int loadxexp();

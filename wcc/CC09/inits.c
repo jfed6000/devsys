@@ -57,6 +57,19 @@ register expnode *p;
     if (!p) return NULL;
     q = newnode(0,0,0,0,0,0);
     *q = *p;
+    /* a constant's own cell (D120): optim folds in place (-5L, -1.5,
+     * and lfold's result in an operand's cell), and the copy is the
+     * run-time tree of a C99 element, so sharing changed its value */
+    if (p->op == LCONST && p->val.lp) {
+        q->val.lp = lgrab();
+        *q->val.lp = *p->val.lp;
+    }
+#ifdef  DOFLOATS
+    else if (p->op == FCONST && p->val.dp) {
+        q->val.dp = (DBLETYPE *) grab(sizeof(DBLETYPE));
+        *q->val.dp = *p->val.dp;
+    }
+#endif
     q->left = tcopy(p->left);
     q->right = tcopy(p->right);
     return q;
@@ -295,6 +308,8 @@ err:
                 break;
             case LCONST:
                 datdef(p->val.lp,type);
+                lfree(p->val.lp);   /* this node's alone (tcopy copies */
+                p->val.lp = NULL;   /* cells): reused (D120) */
                 break;
             case STRING:
                 defword();
