@@ -1,5 +1,9 @@
  psect strass_a,0,0,0,0,0
 
+* devsys (D116): the wcc library's lib.a/strass.a, copied into wcc's
+* runtime: wcc68 calls _strass for a struct assignment in either
+* convention, and nitros9-c-libs doesn't define it.
+
 * _strass(to, from, count)
 * char  *to, *from;
 * int   count;

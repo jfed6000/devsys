@@ -94,10 +94,15 @@ sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
 
 DEVSYS = os.path.dirname(HERE)
-CINCLUDE = os.path.join(DEVSYS, "clib", "include")   # the wcc library's C headers (step 33)
+CINCLUDE = os.path.join(DEVSYS, "harness", "mwinclude")   # CoCoC's C headers, for Microware-convention inputs (step 33; clib/include until D116)
 COCOC = os.path.expanduser("~/projects/dcc/CoCoC")
 LIB = os.path.join(DEVSYS, "clib", "lib")   # step 18
 RTLIB = os.path.join(DEVSYS, "wcc", "rt", "lib")   # wcc's runtime (D115)
+RTINCLUDE = os.path.join(DEVSYS, "wcc", "rt", "include")   # its stdarg.h (D116)
+NCLINCLUDE = os.path.join(DEVSYS, "corpus", "nitros9-c-libs", "include")
+NCLLIB = os.path.join(DEVSYS, "ncl", "lib", "n9c.l")      # make's (D106)
+# MC6839 floating point, which CMOC-convention doubles call (D94)
+FPO9 = os.path.join(DEVSYS, "corpus", "nfp09", "ROM", "Float09.bin")
 LAS = os.path.join(DEVSYS, "was/build/unix/was")
 LLINK = os.path.join(DEVSYS, "wlink/wlink")
 DCC = os.path.join(DEVSYS, "wcc")
@@ -125,20 +130,23 @@ def cr_copy(src, dst):
 
 def build_and_run(name):
     """harness/native/NAME.c built with the devsys passes and run in the
-    model: it must print "NAME: all right" and exit 0."""
+    model: it must print "NAME: all right" and exit 0. CMOC's convention,
+    wcc's default since D116: nitros9-c-libs' headers then wcc's, wcc68 -m,
+    wcstart.r and n9c.l (Microware's is checked by symcheck and dccdiff)."""
     d = os.path.join(WORK, name)
     os.makedirs(os.path.join(d, "CMDS"))
     src = os.path.join(HERE, "native", name + ".c")
-    p = run([os.path.join(DCC, "CPP/wcpp"), "-I=" + CINCLUDE, src], d)
+    p = run([os.path.join(DCC, "CPP/wcpp"), "-I=" + NCLINCLUDE, "-I=" + RTINCLUDE, src], d)
     open(os.path.join(d, "x.i"), "wb").write(p.stdout)
-    run([os.path.join(DCC, "CC09/wcc68"), "x.i", "-o=x.raw.a"], d)
+    run([os.path.join(DCC, "CC09/wcc68"), "-m", "x.i", "-o=x.raw.a"], d)
     with open(os.path.join(d, "x.raw.a"), "rb") as fin:
         opt = subprocess.run([os.path.join(DCC, "COpt/wco68")], stdin=fin,
                              capture_output=True, env=lwdiff.clean_env())
     open(os.path.join(d, "x.a"), "wb").write(opt.stdout)
     run([LAS, "x.a", "-o=x.r"], d)
-    run([LLINK, os.path.join(LIB, "cstart.r"), "x.r", "-l=" + os.path.join(LIB, "clib.l"),
-         "-o=CMDS/" + name, "-n=" + name], d)
+    run([LLINK, os.path.join(RTLIB, "wcstart.r"), "x.r", f"-l={NCLLIB}", f"-l={NCLLIB}",
+         "-l=" + os.path.join(RTLIB, "wcrt.l"), f"-l={NCLLIB}", "-o=CMDS/" + name, "-n=" + name], d)
+    shutil.copy(FPO9, os.path.join(d, "CMDS", "FPO9"))
     out = os.path.join(d, "printed")
     r = os9run(d, ".", os.path.join(d, "CMDS", name), [], out)
     printed = open(out, "rb").read().decode("latin-1").replace("\r", "\n").strip() \
@@ -328,14 +336,9 @@ def check_dcpp():
     if not objs or not all(os.path.exists(f) for f in have) or \
             not os.path.exists(os.path.join(NATIVE, "bin", "wcc68p1")):
         return False, "build native/ first (make -f GNUmakefile there)"
-    conv = run(["make", "-s", "-f", "GNUmakefile", "--eval", "pv:\n\t@echo $(wcpp_CONV)", "pv"],
-               NATIVE).stdout.decode().split()
-    if "cmoc" in conv:                  # linked as native/GNUmakefile does (D107)
-        ncl = "-l=" + os.path.join(DEVSYS, "ncl", "lib", "n9c.l")
-        start, libs = os.path.join(RTLIB, "wcstart.r"), [ncl, ncl, "-l=" + os.path.join(RTLIB, "wcrt.l"), ncl]
-    else:
-        start = os.path.join(LIB, "cstart.r")
-        libs = ["-l=" + os.path.join(LIB, "sys.l"), "-l=" + os.path.join(LIB, "clib.l")]
+    # linked as native/GNUmakefile does (CMOC's convention, D107)
+    ncl = "-l=" + NCLLIB
+    start, libs = os.path.join(RTLIB, "wcstart.r"), [ncl, ncl, "-l=" + os.path.join(RTLIB, "wcrt.l"), ncl]
     run([LLINK, "-o=CMDS/dcpp16", "-n=dcpp16", "-M=16", start] + have + libs, d)
     shutil.copy(os.path.join(NATIVE, "bin", "wcc68p1"), os.path.join(d, "CMDS"))
     for f in glob.glob(os.path.join(CINCLUDE, "**", "*"), recursive=True):

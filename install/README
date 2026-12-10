@@ -7,16 +7,19 @@ The tools (in /dd/CMDS; "help NAME" describes each):
   make    rebuilds what changed (rules in /dd/SYS/make.default)
 
 Where things are:
-  /dd/DEFS            C headers (stdio.h ...)
+  /dd/DEFS            os9defs.a, for assembly
   /dd/DEFS/NITROS9    NitrOS9 main's assembler defs: defsfile, os9.d,
                       wildbits.d ...
-  /dd/LIB             C libraries (clib.l, sys.l, cstart.r) and
+  /dd/DEFS/n9c        the C headers: nitros9-c-libs' (and cgfx's)
+  /dd/DEFS/wcc        wcc's own header, stdarg.h
+  /dd/LIB             the C libraries wcc links: nitros9-c-libs' n9c.l,
+                      n9cf.l for floats (wcc -F, FPO9 in /dd/CMDS),
+                      n9cgfx.l for cgfx (wcc -lg), with wcc's runtime,
+                      wcstart.r and wcrt.l (CMOC's convention); and
                       NitrOS9 main's alib.l, net.l, wildbitsl2.l
-  /dd/DEFS/n9c        nitros9-c-libs' C headers (and cgfx's), and in
-                      /dd/LIB its libraries with wcc's runtime,
-                      wcstart.r and wcrt.l: wcc -C builds against them
-                      (CMOC's convention); n9c.l, n9cf.l for floats (wcc -C -F,
-                      FPO9 in /dd/CMDS), n9cgfx.l for cgfx (wcc -C -lg)
+                      (wcc -W compiles in Microware's convention and
+                      links cstart.r and clib.l, which devsys doesn't
+                      supply: CoCoC's or Microware's, if installed)
   /dd/DEVSYS/N9C      nitros9-c-libs' library sources; to rebuild all
                       three libraries on this machine (about 10 minutes):
                         chd /dd/DEVSYS/N9C
@@ -61,7 +64,7 @@ Good to know:
 - OS-9 will not redirect into a file that exists: delete it first.
 - A command longer than the shell's line (about 200 characters): put
   the arguments in a file, one or more a line, and give was, wlink or
-  wcc --args=FILE (wcc -C -s ed.r --args=objs -f=/dd/devsys/ex/ed).
+  wcc --args=FILE (wcc -s ed.r --args=objs -f=/dd/devsys/ex/ed).
 - NitrOS9's grep (and one built from grep.as) ends with an error
   number such as ERROR #115 even when it worked: a bug in main's
   alib (FGETS_NOCR loses the end-of-file code), not in the build.

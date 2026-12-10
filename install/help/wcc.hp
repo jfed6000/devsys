@@ -5,11 +5,13 @@ Opts  : -f=<path>  output program (a bare name goes to /dd/cmds)
         -r         stop at the .r object    -a  stop at assembly
         -w         check for errors only    -k  K&R C (not C89)
         -dSYM[=v]  define SYM               -o  don't optimize
-        -l=<file>  library                  -ls sys.l
+        -l=<file>  library                  -ls sys.l (-W)
         -n=<name>  module name              -s  no stack checks
         -T=<dir>   temporary files (default /dd/tmp)
-        -C         CMOC's convention: nitros9-c-libs
+        default    CMOC's convention: nitros9-c-libs
                    (/dd/defs/n9c, /dd/lib/n9c.l)
-        -F         with -C: floats (n9cf.l, FPO9)
-        -lg        with -C: their cgfx (n9cgfx.l)
+        -F         floats (n9cf.l, FPO9)
+        -lg        their cgfx (n9cgfx.l)
+        -W         Microware's convention: /dd/defs,
+                   cstart.r and clib.l (not supplied)
         --args=<file>  more arguments from a file

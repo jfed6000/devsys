@@ -149,11 +149,20 @@ char **argv;
 						cflag = TRUE;
 						break;
 
-					case 'C':     /* CMOC's convention, nitros9-c-libs (D91) */
+					case 'C':     /* CMOC's convention, nitros9-c-libs (D91):
+						       * the default since D116, kept for old
+						       * command lines */
 						Cflag = TRUE;
 						break;
 
-					case 'F':     /* with -C, floats: CMOC's --mc6839 (D94) */
+					case 'W':     /* Microware's convention (D116): its
+						       * cstart.r and clib.l from /dd/lib,
+						       * which devsys doesn't ship (CoCoC's,
+						       * Microware's), headers from /dd/defs */
+						Cflag = FALSE;
+						break;
+
+					case 'F':     /* floats: CMOC's --mc6839 (D94) */
 						Fflag = TRUE;
 						break;
 
@@ -390,6 +399,10 @@ saver:
 				if (!(p = chkccdev ()))
 					error ("can't find default drive");
 				sprintf (ofn, "-I=%s/defs/n9c", p);
+				splcat (ofn);
+				/* then wcc's own, stdarg.h, as CMOC's
+				 * include directory (D116) */
+				sprintf (ofn, "-I=%s/defs/wcc", p);
 				splcat (ofn);
 				if (Fflag)	/* the headers then declare atof ... */
 					splcat ("-D_CMOC_MC6839_");
@@ -890,9 +903,11 @@ usage()
 		"   -2           Use Level 2-only optimizations",
 		"   -a           Stop after generating assembly",
 		"   -c           Include C comments in assembly",
-		"   -C           CMOC's convention, for nitros9-c-libs",
+		"   Default: CMOC's convention, nitros9-c-libs",
 		"                (/dd/defs/n9c, /dd/lib/n9c.l)",
-		"   -F           with -C: floats (n9cf.l; FPO9 in /dd/cmds)",
+		"   -W           Microware's convention: /dd/defs,",
+		"                cstart.r and clib.l (not supplied)",
+		"   -F           Floats (n9cf.l; FPO9 in /dd/cmds)",
 		"   -dSYM[=val]  Define a preprocessor symbol",
 		"   -f=<path>    Output to path",
 		"   -k           K&R C: no __STDC__, void is an int",
@@ -912,15 +927,15 @@ usage()
 		"   -b=<path>    Use an alternate \"cstart\"",
 		"   -e<#>        Set edition of output module",
 		"   -l=<path>    Link with a library file",
-		"   -lg          Link with cgfx.l (-C: n9cgfx.l) (Graphics library)",
-		"   -ll          Link with lexlib.l         (Lex helper library)",
-		"   -ls          Link with sys.l                (System library)",
+		"   -lg          Link with n9cgfx.l (-W: cgfx.l) (Graphics library)",
+		"   -ll          -W: link with lexlib.l     (Lex helper library)",
+		"   -ls          -W: link with sys.l            (System library)",
 		"   -M           Ask linker for linkage map",
 		"   -m<##[K]>    Set memory size for output module",
 		"   -n=<name>    Set name of output module",
 		"   -S           Ask linker for symbol table",
-		"   -t           Link with clibt.l (Transcendental math library)",
-		"   -x           Use current directory for the main library",
+		"   -t           -W: link with clibt.l (Transcendental math library)",
+		"   -x           -W: use current directory for the main library",
 		NULL
 	};
 

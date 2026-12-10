@@ -5,7 +5,8 @@
  * closing quote and an EXTERNAL line, which was takes in RMA mode too; a
  * directive indented by blanks; a line over 100 characters. The text reaches the assembler as written:
  * wco68 leaves it alone (silent.py also checks that a bsr in it is still
- * a bsr, which wco68 makes an lbsr in wcc's own code). */
+ * a bsr, which wco68 makes an lbsr in wcc's own code). The asm text
+ * names C objects as CMOC's convention does, with a '_' (D116). */
 
 #include <stdio.h>
 
@@ -35,10 +36,10 @@ asm int twice(int n)
 __norts__ asm int alen(char *s)
 {
     asm {
-strlen  EXTERNAL
+_strlen EXTERNAL
         ldd   2,s
         pshs  d
-        lbsr  strlen
+        lbsr  _strlen
         leas  2,s
         rts
     }
@@ -49,12 +50,12 @@ int addfour(int a)
     gval = a;
     asm {
 *       { a comment with braces }
-        ldd   gval,y
+        ldd   _gval,y
         bsr   cmasm1    wco68 would make this an lbsr
         bra   cmasm2
 cmasm1  addd  #FOUR
         rts
-cmasm2  std   gval,y
+cmasm2  std   _gval,y
     }
     return gval;
 }
@@ -63,9 +64,9 @@ int letter()
 {
     asm {
         ldd   #'A'
-        std   gval,y
+        std   _gval,y
     }
-    asm{ inc gval+1,y }
+    asm{ inc _gval+1,y }
     return gval;
 }
 

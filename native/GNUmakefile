@@ -2,19 +2,17 @@
 #
 # Builds was, wlink and DCC (wcc, wcpp, wcc68p1/p2, wco68) as OS-9 Level 2
 # modules, compiled on Linux by devsys's own DCC and linked by its own wlink
-# against devsys's C library (clib/, step 18). The result is what goes onto the F256:
+# against nitros9-c-libs (D104-D116). The result is what goes onto the F256:
 #
 #   make -f GNUmakefile          # everything into bin/
 #   make -f GNUmakefile was      # one tool
 #
 # Each .c goes through the same passes the wcc driver runs on the F256:
 #   wcpp (preprocess) -> wcc68 (compile) -> wco68 (optimise) -> was (assemble)
-# and the .r files are linked with cstart.r, sys.l and clib.l.
+# and the .r files are linked with wcstart.r, n9c.l and wcrt.l.
 # The host tools must be built first (see CLAUDE.md "Key files").
 
 DEVSYS	:= $(abspath ..)
-CLIB	:= $(DEVSYS)/clib/lib
-CLIBS	:= $(CLIB)/cstart.r $(CLIB)/sys.l $(CLIB)/clib.l
 
 DCPP	:= $(DEVSYS)/wcc/CPP/wcpp
 DCC68	:= $(DEVSYS)/wcc/CC09/wcc68
@@ -30,11 +28,10 @@ KR	:= -k
 
 HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS) $(LLINK)
 
-# Retiring the wcc library (D104, D107): a tool with TOOL_CONV := cmoc is
-# built in CMOC's convention (wcc68 -m, as wcc -C) with nitros9-c-libs'
-# headers and linked with their C library (ncl/, D106) and our CMOC
-# runtime (wcc/rt, D115: wcstart.r, wcrt.l), in wcc -C's library order;
-# the others as before, Microware's, with the wcc library
+# Every tool is built in CMOC's convention (wcc68 -m, as wcc; D107-D112)
+# with nitros9-c-libs' headers and linked with their C library (ncl/,
+# D106) and wcc's runtime (wcc/rt, D115: wcstart.r, wcrt.l), in wcc's
+# library order. The wcc library, Microware's convention, is gone (D116)
 NCLSRC	:= $(DEVSYS)/corpus/nitros9-c-libs
 NCL	:= $(DEVSYS)/ncl/lib/n9c.l
 RTLIB	:= $(DEVSYS)/wcc/rt/lib
@@ -62,7 +59,6 @@ was_DEFS	:= -DCOCO
 # space (D30). The data area must stay in one 8K block with the
 # parameters (up to 200 bytes), so that a 6-block was still forks (D37)
 was_MEM		:= 8
-was_CONV	:= cmoc
 # No stack checks (-s) in these: they don't recurse, and every call into
 # them comes from a checked function. The symbol accessors are was's
 # hottest calls, and the 6-byte check per function is room was needs: the
@@ -75,13 +71,11 @@ wlink_DIR	:= $(DEVSYS)/wlink
 wlink_OBJS	:= rlink_main globals rl_02 rl_03 misc rl_05 util lwsel bigbuf
 wlink_DEFS	:= -DCOCO
 wlink_MEM	:= 10
-wlink_CONV	:= cmoc
 
 wcpp_DIR	:= $(DEVSYS)/wcc/CPP
 wcpp_OBJS	:= main misc scan dues eval history lex macros parse
 wcpp_DEFS	:= -DDCC
 wcpp_MEM	:= 135
-wcpp_CONV	:= cmoc
 
 # wcc68 as two passes (step 34, D74): pass 1 reads the C and writes the
 # intermediate file, pass 2 writes the assembly; the one-pass wcc68 (48,076
@@ -94,14 +88,12 @@ wcc68p1_OBJS	:= cmain misc build optim stats inits get local lex declare \
 wcc68p1_DEFS	:= -DREGCONTS -DWPASS1
 wcc68p1_MEM	:= 10
 wcc68p1_CC	:= -s
-wcc68p1_CONV	:= cmoc
 wcc68p2_DIR	:= $(DEVSYS)/wcc/CC09
 wcc68p2_OBJS	:= ir2 misc longs floats codgen local tranexp regscont bool \
 		   symdb bank
 wcc68p2_DEFS	:= -DREGCONTS -DWPASS2
 wcc68p2_MEM	:= 10
 wcc68p2_CC	:= -s
-wcc68p2_CONV	:= cmoc
 
 wco68_DIR	:= $(DEVSYS)/wcc/COpt
 wco68_OBJS	:= main parse labels inst optim match misc ctype bank
@@ -109,12 +101,10 @@ wco68_DEFS	:=
 # no stack checks in the bank accessor (called for every record access)
 wco68_NOCHECK	:= bank
 wco68_MEM	:= 10
-wco68_CONV	:= cmoc
 
 wcc_DIR		:= $(DEVSYS)/wcc/driver
 wcc_OBJS	:= wcc
 wcc_DEFS	:=
-wcc_CONV	:= cmoc
 
 # make: CoCoC's make (Tim Koonce's), forked into devsys (step 15, D45).
 # wcpp defines OS9 itself; -s as its original OS-9 makefile had
@@ -127,7 +117,6 @@ make_CC		:= -s
 # ibrk takes below it; their exit flush made stdout buffered, one more
 # buffer, and the stack ran into it
 make_MEM	:= 4
-make_CONV	:= cmoc
 
 TOOLS	:= was wlink wcpp wcc68p1 wcc68p2 wco68 wcc make
 # The tools that map RAM blocks into windows (F$MapBlk): topslot.py
@@ -136,9 +125,7 @@ TOOLS	:= was wlink wcpp wcc68p1 wcc68p2 wco68 wcc make
 MAPPERS	:= was wlink wcc68p1 wcc68p2 wco68
 TOPSLOT	?= python3 $(DEVSYS)/harness/topslot.py
 
-# The wcc library too, which no tool links any more (phase C) but the
-# harness's Microware-convention tests still do, until phase D (D104)
-all: $(TOOLS) $(CLIBS)
+all: $(TOOLS)
 
 .PHONY: all clean $(TOOLS)
 
@@ -146,43 +133,30 @@ all: $(TOOLS) $(CLIBS)
 define TOOL
 $(1): $(BIN)/$(1)
 
-# A stamp named after the tool's convention: changing TOOL_CONV makes a
-# new one, newer than every object, so they are all compiled again (D108)
-$(OBJ)/$(1)/.conv-$(if $(CMOC_$(1)),cmoc,mw): | $(OBJ)/$(1)
-	rm -f $(OBJ)/$(1)/.conv-*
-	touch $$@
-
-$(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) $(if $(CMOC_$(1)),$(NCL)) $(OBJ)/$(1)/.conv-$(if $(CMOC_$(1)),cmoc,mw) | $(OBJ)/$(1)
-	cd $(OBJ)/$(1) && $(DCPP) $(KRCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(if $(CMOC_$(1)),$(NCLSRC)/include,$(DEVSYS)/clib/include) $$< >$$*.i
-	cd $(OBJ)/$(1) && $(DCC68) $(KR) $(if $(CMOC_$(1)),-m) $$($(1)_CC) $$(if $$(filter $$*,$$($(1)_NOCHECK)),-s) $$*.i -o=$$*.raw.a
+$(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) $(NCL) | $(OBJ)/$(1)
+	cd $(OBJ)/$(1) && $(DCPP) $(KRCPP) $$($(1)_DEFS) -I=$$($(1)_DIR) -I=$(NCLSRC)/include $$< >$$*.i
+	cd $(OBJ)/$(1) && $(DCC68) $(KR) -m $$($(1)_CC) $$(if $$(filter $$*,$$($(1)_NOCHECK)),-s) $$*.i -o=$$*.raw.a
 	cd $(OBJ)/$(1) && $(DCO68) $(OPTFLAGS) <$$*.raw.a >$$*.a
 	cd $(OBJ)/$(1) && $(LAS) -l -s -o=$$*.r $$*.a >$$*.lst || { grep -B1 -A1 '\*\*\*' $$*.lst; exit 1; }
 
-$(BIN)/$(1): $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(if $(CMOC_$(1)),$(CMOCRT) $(NCL),$(CLIBS)) | $(BIN)
-	$(LLINK) -o=$$@ -n=$(1) $(if $($(1)_MEM),-M=$($(1)_MEM)) -m -s $(if $(CMOC_$(1)),$(RTLIB)/wcstart.r,$(CLIB)/cstart.r) $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(if $(CMOC_$(1)),-l=$(NCL) -l=$(NCL) -l=$(RTLIB)/wcrt.l -l=$(NCL),-l=$(CLIB)/sys.l -l=$(CLIB)/clib.l) >$(OBJ)/$(1).map
+$(BIN)/$(1): $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(CMOCRT) $(NCL) | $(BIN)
+	$(LLINK) -o=$$@ -n=$(1) $(if $($(1)_MEM),-M=$($(1)_MEM)) -m -s $(RTLIB)/wcstart.r $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) -l=$(NCL) -l=$(NCL) -l=$(RTLIB)/wcrt.l -l=$(NCL) >$(OBJ)/$(1).map
 	$(if $(and $(TOPSLOT),$(filter $(1),$(MAPPERS))),$(TOPSLOT) $$@:$(OBJ)/$(1).map || { rm -f $$@; exit 1; })
 
 $(OBJ)/$(1):
 	mkdir -p $$@
 endef
 
-$(foreach t,$(TOOLS),$(eval CMOC_$(t) := $(filter cmoc,$($(t)_CONV))))
 $(foreach t,$(TOOLS),$(eval $(call TOOL,$(t))))
 
 $(BIN):
 	mkdir -p $@
 
-# The libraries: clib's own makefile, when a tool or a library source
-# changed. A stamp, not a grouped target (&:, GNU make 4.3): macOS and
-# GnuWin32 have make 3.81 (step 33)
-$(CLIBS): $(CLIB)/.stamp
-$(CLIB)/.stamp: $(HOSTTOOLS) $(shell find $(DEVSYS)/clib/klibc $(DEVSYS)/clib/syslib $(DEVSYS)/wcc/rt/defs $(DEVSYS)/clib/include -type f) $(DEVSYS)/clib/GNUmakefile
-	$(MAKE) -C $(DEVSYS)/clib -f GNUmakefile
-	touch $@
-
-# wcc's runtime for CMOC's convention (D115): its own makefile
+# wcc's runtime for CMOC's convention (D115): its own makefile, when a
+# tool or a source changed. A stamp, not a grouped target (&:, GNU make
+# 4.3): macOS and GnuWin32 have make 3.81 (step 33)
 $(CMOCRT): $(RTLIB)/.stamp
-$(RTLIB)/.stamp: $(HOSTTOOLS) $(shell find $(DEVSYS)/wcc/rt -maxdepth 2 -type f -name '*.[ac]') $(DEVSYS)/wcc/rt/GNUmakefile
+$(RTLIB)/.stamp: $(HOSTTOOLS) $(shell find $(DEVSYS)/wcc/rt/*.[ac] $(DEVSYS)/wcc/rt/defs -type f) $(DEVSYS)/wcc/rt/GNUmakefile
 	$(MAKE) -C $(DEVSYS)/wcc/rt -f GNUmakefile
 	touch $@
 

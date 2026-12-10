@@ -20,8 +20,10 @@ git revision (default HEAD) on every input, in three builds:
 
 Each run must give the reference's exit status, messages and assembly.
 Inputs: every C source in CoCoC (through the devsys wcpp), the
-cross-build's native/obj/*/*.i (run make in native/ first), clib's
-clib/obj/*/*.i, harness/native/*.c, and any --add FILE.c. The bankwin
+cross-build's native/obj/*/*.i (run make in native/ first), the C of
+nitros9-c-libs and of wcc's runtime as make builds them (ncl/obj/*.i,
+wcc/rt/obj/*.i; until D116 the wcc library's clib/obj/*/*.i),
+harness/native/*.c, and any --add FILE.c. The bankwin
 and bank16 builds print the blocks they used and their window switches.
 
   python3 harness/symcheck.py                     # against HEAD's wcc68
@@ -40,7 +42,7 @@ import tarfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
-CINCLUDE = os.path.join(DEVSYS, "clib", "include")   # the wcc library's C headers (step 33)
+CINCLUDE = os.path.join(DEVSYS, "harness", "mwinclude")   # CoCoC's C headers, for Microware-convention inputs (step 33; clib/include until D116)
 COCOC = os.path.expanduser("~/projects/dcc/CoCoC")
 sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402
@@ -77,7 +79,7 @@ def reference(ref):
 def preprocess(src, d, n):
     pre = subprocess.run([os.path.join(DEVSYS, "wcc/CPP/wcpp"),
                           "-I=" + os.path.dirname(src), "-I=" + CINCLUDE,
-                          src], cwd=d, env=lwdiff.clean_env(), capture_output=True, timeout=60)
+                          "-I=" + os.path.join(DEVSYS, "wcc", "rt", "include"), src], cwd=d, env=lwdiff.clean_env(), capture_output=True, timeout=60)
     if pre.returncode or not pre.stdout:
         return None
     i = os.path.join(d, f"c{n}.i")
@@ -94,7 +96,8 @@ def inputs(extra):
     files = [i for n, s in enumerate(srcs) if (i := preprocess(s, d, n))]
     seen = set()
     for f in files + sorted(glob.glob(os.path.join(DEVSYS, "native", "obj", "*", "*.i"))) \
-            + sorted(glob.glob(os.path.join(DEVSYS, "clib", "obj", "*", "*.i"))):
+            + sorted(glob.glob(os.path.join(DEVSYS, "ncl", "obj", "**", "*.i"), recursive=True)) \
+            + sorted(glob.glob(os.path.join(DEVSYS, "wcc", "rt", "obj", "*.i"))):
         h = hashlib.md5(open(f, "rb").read()).hexdigest()
         if h not in seen:
             seen.add(h)

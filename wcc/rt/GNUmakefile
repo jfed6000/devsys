@@ -9,7 +9,11 @@
 #   wcrt.l     the helpers wcc68's code calls and that library doesn't
 #              define: long arithmetic (dword, divmod, clushr), the
 #              double helpers on FPO9 (flt) and their text conversion
-#              (fltio, C, before flt, whose entries it calls: D94)
+#              (fltio, C, before flt, whose entries it calls: D94), and
+#              struct assignment (strass, D116)
+#   include/   the header the compiler supplies, as CMOC's own include
+#              directory does: stdarg.h (D88); /dd/DEFS/wcc on the F256,
+#              searched after /dd/DEFS/n9c (D116)
 # A program links: wcstart.r OBJS -l=n9c.l -l=n9c.l -l=wcrt.l -l=n9c.l
 # (wcc -C's order). Until D115 these were clib/cmoc's cmoc_cstart.r and
 # cmoc.l.
@@ -34,10 +38,11 @@ OPTFLAGS ?= -2
 OBJ	?= obj
 LIB	?= lib
 
-RTL	:= $(patsubst %,$(OBJ)/%.r,dword divmod fltio flt clushr)
+RTL	:= $(patsubst %,$(OBJ)/%.r,dword divmod fltio flt clushr strass)
 
 # The Linux tools are named in an ordinary rule so the pattern rules may
-# use them (cygwin's was.exe: see clib/GNUmakefile)
+# use them: on cygwin the files are was.exe and the like (stat finds
+# "was", make's directory listing doesn't)
 all: $(HOSTTOOLS) $(LIB)/wcstart.r $(LIB)/wcrt.l
 
 .PHONY: all clean

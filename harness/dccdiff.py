@@ -33,7 +33,7 @@ import lwdiff  # noqa: E402
 
 HOME = os.path.expanduser("~")
 COCOC = os.path.join(HOME, "projects/dcc/CoCoC")
-CINCLUDE = os.path.join(os.path.dirname(HERE), "clib", "include")   # the wcc library's C headers (step 33)
+CINCLUDE = os.path.join(os.path.dirname(HERE), "harness", "mwinclude")   # CoCoC's C headers, for Microware-convention inputs (step 33; clib/include until D116)
 TIMEOUT = 30
 
 

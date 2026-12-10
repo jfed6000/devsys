@@ -5,14 +5,17 @@
       A copy of the boot image (default boot/wildbits/l2/l2_wildbits_devsysk2.dsk,
       D44) with devsys installed (D47):
         /dd/CMDS        was, wlink, wcc, wcpp, wcc68p1, wcc68p2, wco68, make
-        /dd/LIB         devsys's C libraries (clib/, step 18); NitrOS9
+        /dd/LIB         wcc's runtime and nitros9-c-libs' libraries (below); NitrOS9
                         main's alib.l, net.l and wildbitsl2.l (assembled
                         by the host was)
-        /dd/DEFS        CoCoC's C headers, devsys's os9defs.a
+        /dd/DEFS        os9defs.a (assembly)
         /dd/DEFS/NITROS9  NitrOS9 main's defs/ and its recipe's defsfile
-        /dd/DEFS/n9c, /dd/LIB/n9c.l, n9cf.l, n9cgfx.l, wcstart.r, wcrt.l
-                        wcc -C (D91): nitros9-c-libs' headers and library
-                        (harness/ncl.py; D113's names), wcc's runtime (D115)
+        /dd/DEFS/n9c, /dd/DEFS/wcc, /dd/LIB/n9c.l, n9cf.l, n9cgfx.l,
+        wcstart.r, wcrt.l
+                        wcc (CMOC's convention, its default since D116):
+                        nitros9-c-libs' headers and libraries (harness/
+                        ncl.py; D113's names), wcc's runtime and its own
+                        stdarg.h (D115, D116)
         /dd/DEVSYS/N9C  nitros9-c-libs' lib/, cgfx/ and include/, and mklib,
                         which builds its libraries on the F256 and installs
                         them as /dd/LIB/n9c.l, n9cf.l, n9cgfx.l (D92, D101):
@@ -254,8 +257,8 @@ def build(image, out, platform, extra=()):
     with open(mk, "w") as f:
         f.write("\n".join(["-p",
                            "* mklib - build nitros9-c-libs' libraries on the F256 (devsys",
-                           "* D92, D101) and install them in /dd/LIB as wcc -C's: n9c.l,",
-                           "* n9cf.l (wcc -C -F, floats) and n9cgfx.l (wcc -C -lg, cgfx).",
+                           "* D92, D101) and install them in /dd/LIB as wcc's: n9c.l,",
+                           "* n9cf.l (wcc -F, floats) and n9cgfx.l (wcc -lg, cgfx).",
                            "*   chd /dd/DEVSYS/N9C",
                            "*   shell <mklib",
                            "* About 10 minutes. Each member's messages: lib/NAME.out, .err",

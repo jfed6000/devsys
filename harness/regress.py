@@ -42,7 +42,7 @@ import io
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
-CINCLUDE = os.path.join(DEVSYS, "clib", "include")   # the wcc library's C headers (step 33)
+CINCLUDE = os.path.join(DEVSYS, "harness", "mwinclude")   # CoCoC's C headers, for Microware-convention inputs (step 33; clib/include until D116)
 HOME = os.path.expanduser("~")
 sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402

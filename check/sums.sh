@@ -10,7 +10,6 @@ else
 fi
 for f in native/bin/make native/bin/was native/bin/wcc native/bin/wcc68p1 \
          native/bin/wcc68p2 native/bin/wco68 native/bin/wcpp native/bin/wlink \
-         clib/lib/cstart.r clib/lib/clib.l clib/lib/clibt.l clib/lib/sys.l \
          wcc/rt/lib/wcstart.r wcc/rt/lib/wcrt.l ncl/lib/n9c.l; do
     h=$($sum "$f") || exit 1
     echo "${h%% *}  $f"

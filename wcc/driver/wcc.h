@@ -28,8 +28,9 @@
 direct int	aflag = FALSE,
 			bflag = FALSE,
 			cflag = FALSE,
-			Cflag = FALSE,	/* -C: CMOC's convention (D91) */
-			Fflag = FALSE,	/* -F: with -C, floats (D94) */
+			Cflag = TRUE,	/* CMOC's convention (D91; the default since
+					 * D116, -W clears it) */
+			Fflag = FALSE,	/* -F: floats, n9cf.l (D94) */
 			fflag = FALSE,
 			kflag = FALSE,
 			lgflg = FALSE,
