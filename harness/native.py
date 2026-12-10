@@ -75,7 +75,9 @@ COCOC = os.path.join(HOME, "projects/dcc/CoCoC")
 # The C libraries devsys builds (step 18) and its os9defs.a (CoCoC's without
 # the unfinished CMOC blocks no RMA-syntax assembler takes)
 CLIB = os.path.join(DEVSYS, "clib", "lib")
-CLIBDEFS = os.path.join(DEVSYS, "clib", "defs")
+CLIBDEFS = os.path.join(DEVSYS, "wcc", "rt", "defs")     # D115
+# wcc's runtime for CMOC's convention (D115, was clib/cmoc): wcstart.r, wcrt.l
+RTLIB = os.path.join(DEVSYS, "wcc", "rt", "lib")
 NATIVE = os.path.join(DEVSYS, "native")
 # The devsys boot disk (boot/wildbits/l2: NitrOS9 main plus pipes and /nil,
 # D44); build it with "make" there
@@ -247,7 +249,7 @@ def suite_link(dsk):
         os9("makdir", f"{dsk},T/L{t}", check=False)
         names = os.path.join(WORK, f"{t}.names")
         with open(names, "w") as f:
-            f.write(("/dd/lib/cmoc_cstart.r\n" if tool_cmoc(t) else "/dd/lib/cstart.r\n")
+            f.write(("/dd/lib/wcstart.r\n" if tool_cmoc(t) else "/dd/lib/cstart.r\n")
                     + "".join(f"{o}.r\n" for o in order))
         put(names, f"{dsk},T/L{t}/names", text=True)
         for o in order:
@@ -259,7 +261,7 @@ def suite_link(dsk):
         lines += [f"chd /dd/T/L{t}",
                   f"wlink -o=/dd/T/L{t}/{t} -n={t} {'-M=' + mem + ' ' if mem else ''}"
                   f"-m -z=names "
-                  + ("-l=/dd/lib/n9c.l -l=/dd/lib/n9c.l -l=/dd/lib/cmoc.l -l=/dd/lib/n9c.l"
+                  + ("-l=/dd/lib/n9c.l -l=/dd/lib/n9c.l -l=/dd/lib/wcrt.l -l=/dd/lib/n9c.l"
                      if tool_cmoc(t) else "-l=/dd/lib/sys.l -l=/dd/lib/clib.l")
                   + " >map >>err"]
         tools.append(t)
@@ -377,15 +379,15 @@ NCL_PROGS = ["hello", "ctypetest", "printtest", "stringtest", "lmultest",
 def put_ncl(dsk):
     """wcc -C's files (D91): nitros9-c-libs' headers in /dd/DEFS/n9c, its
     library as /dd/LIB/n9c.l (D113) (built on Linux by harness/ncl.py), our
-    cmoc_cstart.r and cmoc.l. Returns the ncl module."""
+    wcstart.r and wcrt.l (D115). Returns the ncl module."""
     import ncl
     ncl.setup()
     os.makedirs(os.path.join(ncl.WORK, "CMDS"), exist_ok=True)
     for lib in ncl.LIBS:                        # n9c.l, and n9cf.l for -F (D94)
         ncl.build_lib(lib)
         put(os.path.join(ncl.WORK, lib + ".l"), f"{dsk},LIB/{NCLLIBS[lib][2]}")
-    for f in ("cmoc_cstart.r", "cmoc.l"):
-        put(os.path.join(CLIB, f), f"{dsk},LIB/{f}")
+    for f in ("wcstart.r", "wcrt.l"):
+        put(os.path.join(RTLIB, f), f"{dsk},LIB/{f}")
     # FPO9, the MC6839 floating point -F's programs call (D94)
     os9("del", f"{dsk},CMDS/FPO9", check=False)
     put(ncl.FPO9, f"{dsk},CMDS/FPO9")
@@ -1193,13 +1195,13 @@ NCLLIB = os.path.join(DEVSYS, "ncl", "lib", "n9c.l")     # make's (D106)
 
 def put_tool_libs(dsk, headers=True):
     """What a CMOC-convention tool (D107) is built with on the F256: make's
-    ncl/lib/n9c.l (D106) as /dd/LIB/n9c.l (D113), our cmoc_cstart.r and cmoc.l,
+    ncl/lib/n9c.l (D106) as /dd/LIB/n9c.l (D113), our wcstart.r and wcrt.l,
     and (headers) the pinned nitros9-c-libs headers in /dd/DEFS/n9c for
     wcc -C. Unlike put_ncl, no ncl.py build: nothing in its work directory,
     which another suite may be using at the same time."""
     put(NCLLIB, f"{dsk},LIB/n9c.l")
-    for f in ("cmoc_cstart.r", "cmoc.l"):
-        put(os.path.join(CLIB, f), f"{dsk},LIB/{f}")
+    for f in ("wcstart.r", "wcrt.l"):
+        put(os.path.join(RTLIB, f), f"{dsk},LIB/{f}")
     if headers:
         for root, dirs, files in os.walk(NCLINCLUDE):
             rel = os.path.relpath(root, NCLINCLUDE)
@@ -1253,8 +1255,8 @@ def host_link(tool, rels, out):
     mem = native_var(f"{tool}_MEM")
     lib = CLIB
     if tool_cmoc(tool):                 # as wcc -C links (D107)
-        start = os.path.join(lib, "cmoc_cstart.r")
-        libs = [f"-l={NCLLIB}", f"-l={NCLLIB}", f"-l={lib}/cmoc.l", f"-l={NCLLIB}"]
+        start = os.path.join(RTLIB, "wcstart.r")
+        libs = [f"-l={NCLLIB}", f"-l={NCLLIB}", f"-l={RTLIB}/wcrt.l", f"-l={NCLLIB}"]
     else:
         start = os.path.join(lib, "cstart.r")
         libs = [f"-l={lib}/sys.l", f"-l={lib}/clib.l"]
@@ -1291,8 +1293,8 @@ def suite_self(dsk):
                 put(os.path.join(src, f), f"{dsk},{d}/{f}", text=True)
         mk = [f"* native.py's self suite: {tool} built on the F256", ""]
         mk += [f"{tool}.mod: {' '.join(o + '.r' for o in objs)}",
-               "    wlink " + ("/dd/LIB/cmoc_cstart.r -z=objs -l=/dd/LIB/n9c.l -l=/dd/LIB/n9c.l "
-                            "-l=/dd/LIB/cmoc.l -l=/dd/LIB/n9c.l " if cmoc else
+               "    wlink " + ("/dd/LIB/wcstart.r -z=objs -l=/dd/LIB/n9c.l -l=/dd/LIB/n9c.l "
+                            "-l=/dd/LIB/wcrt.l -l=/dd/LIB/n9c.l " if cmoc else
                             "/dd/LIB/cstart.r -z=objs -l=/dd/LIB/sys.l -l=/dd/LIB/clib.l ")
                + f"-o=/dd/{d}/{tool}.mod -n={tool}" + (f" -M={mem[0]}" if mem else "")
                + f" -m >{tool}.map", ""]

@@ -33,11 +33,12 @@ HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS) $(LLINK)
 # Retiring the wcc library (D104, D107): a tool with TOOL_CONV := cmoc is
 # built in CMOC's convention (wcc68 -m, as wcc -C) with nitros9-c-libs'
 # headers and linked with their C library (ncl/, D106) and our CMOC
-# runtime (clib/cmoc: cmoc_cstart.r, cmoc.l), in wcc -C's library order;
+# runtime (wcc/rt, D115: wcstart.r, wcrt.l), in wcc -C's library order;
 # the others as before, Microware's, with the wcc library
 NCLSRC	:= $(DEVSYS)/corpus/nitros9-c-libs
 NCL	:= $(DEVSYS)/ncl/lib/n9c.l
-CMOCRT	:= $(CLIB)/cmoc_cstart.r $(CLIB)/cmoc.l
+RTLIB	:= $(DEVSYS)/wcc/rt/lib
+CMOCRT	:= $(RTLIB)/wcstart.r $(RTLIB)/wcrt.l
 
 # -2: the optimizer's Level 2 patterns (D4). Level 2 data starts at
 # address 0, so Y is always 0 and "leax >n,y" can be "ldx #n".
@@ -135,7 +136,9 @@ TOOLS	:= was wlink wcpp wcc68p1 wcc68p2 wco68 wcc make
 MAPPERS	:= was wlink wcc68p1 wcc68p2 wco68
 TOPSLOT	?= python3 $(DEVSYS)/harness/topslot.py
 
-all: $(TOOLS)
+# The wcc library too, which no tool links any more (phase C) but the
+# harness's Microware-convention tests still do, until phase D (D104)
+all: $(TOOLS) $(CLIBS)
 
 .PHONY: all clean $(TOOLS)
 
@@ -156,7 +159,7 @@ $(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) $(i
 	cd $(OBJ)/$(1) && $(LAS) -l -s -o=$$*.r $$*.a >$$*.lst || { grep -B1 -A1 '\*\*\*' $$*.lst; exit 1; }
 
 $(BIN)/$(1): $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(if $(CMOC_$(1)),$(CMOCRT) $(NCL),$(CLIBS)) | $(BIN)
-	$(LLINK) -o=$$@ -n=$(1) $(if $($(1)_MEM),-M=$($(1)_MEM)) -m -s $(if $(CMOC_$(1)),$(CLIB)/cmoc_cstart.r,$(CLIB)/cstart.r) $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(if $(CMOC_$(1)),-l=$(NCL) -l=$(NCL) -l=$(CLIB)/cmoc.l -l=$(NCL),-l=$(CLIB)/sys.l -l=$(CLIB)/clib.l) >$(OBJ)/$(1).map
+	$(LLINK) -o=$$@ -n=$(1) $(if $($(1)_MEM),-M=$($(1)_MEM)) -m -s $(if $(CMOC_$(1)),$(RTLIB)/wcstart.r,$(CLIB)/cstart.r) $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(if $(CMOC_$(1)),-l=$(NCL) -l=$(NCL) -l=$(RTLIB)/wcrt.l -l=$(NCL),-l=$(CLIB)/sys.l -l=$(CLIB)/clib.l) >$(OBJ)/$(1).map
 	$(if $(and $(TOPSLOT),$(filter $(1),$(MAPPERS))),$(TOPSLOT) $$@:$(OBJ)/$(1).map || { rm -f $$@; exit 1; })
 
 $(OBJ)/$(1):
@@ -172,9 +175,15 @@ $(BIN):
 # The libraries: clib's own makefile, when a tool or a library source
 # changed. A stamp, not a grouped target (&:, GNU make 4.3): macOS and
 # GnuWin32 have make 3.81 (step 33)
-$(CLIBS) $(CMOCRT): $(CLIB)/.stamp
-$(CLIB)/.stamp: $(HOSTTOOLS) $(shell find $(DEVSYS)/clib/klibc $(DEVSYS)/clib/syslib $(DEVSYS)/clib/defs $(DEVSYS)/clib/include -type f) $(DEVSYS)/clib/GNUmakefile
+$(CLIBS): $(CLIB)/.stamp
+$(CLIB)/.stamp: $(HOSTTOOLS) $(shell find $(DEVSYS)/clib/klibc $(DEVSYS)/clib/syslib $(DEVSYS)/wcc/rt/defs $(DEVSYS)/clib/include -type f) $(DEVSYS)/clib/GNUmakefile
 	$(MAKE) -C $(DEVSYS)/clib -f GNUmakefile
+	touch $@
+
+# wcc's runtime for CMOC's convention (D115): its own makefile
+$(CMOCRT): $(RTLIB)/.stamp
+$(RTLIB)/.stamp: $(HOSTTOOLS) $(shell find $(DEVSYS)/wcc/rt -maxdepth 2 -type f -name '*.[ac]') $(DEVSYS)/wcc/rt/GNUmakefile
+	$(MAKE) -C $(DEVSYS)/wcc/rt -f GNUmakefile
 	touch $@
 
 # nitros9-c-libs' library (D106): its own makefile, which first checks

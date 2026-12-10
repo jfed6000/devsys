@@ -97,6 +97,7 @@ DEVSYS = os.path.dirname(HERE)
 CINCLUDE = os.path.join(DEVSYS, "clib", "include")   # the wcc library's C headers (step 33)
 COCOC = os.path.expanduser("~/projects/dcc/CoCoC")
 LIB = os.path.join(DEVSYS, "clib", "lib")   # step 18
+RTLIB = os.path.join(DEVSYS, "wcc", "rt", "lib")   # wcc's runtime (D115)
 LAS = os.path.join(DEVSYS, "was/build/unix/was")
 LLINK = os.path.join(DEVSYS, "wlink/wlink")
 DCC = os.path.join(DEVSYS, "wcc")
@@ -331,11 +332,11 @@ def check_dcpp():
                NATIVE).stdout.decode().split()
     if "cmoc" in conv:                  # linked as native/GNUmakefile does (D107)
         ncl = "-l=" + os.path.join(DEVSYS, "ncl", "lib", "n9c.l")
-        start, libs = "cmoc_cstart.r", [ncl, ncl, "-l=" + os.path.join(LIB, "cmoc.l"), ncl]
+        start, libs = os.path.join(RTLIB, "wcstart.r"), [ncl, ncl, "-l=" + os.path.join(RTLIB, "wcrt.l"), ncl]
     else:
-        start = "cstart.r"
+        start = os.path.join(LIB, "cstart.r")
         libs = ["-l=" + os.path.join(LIB, "sys.l"), "-l=" + os.path.join(LIB, "clib.l")]
-    run([LLINK, "-o=CMDS/dcpp16", "-n=dcpp16", "-M=16", os.path.join(LIB, start)] + have + libs, d)
+    run([LLINK, "-o=CMDS/dcpp16", "-n=dcpp16", "-M=16", start] + have + libs, d)
     shutil.copy(os.path.join(NATIVE, "bin", "wcc68p1"), os.path.join(d, "CMDS"))
     for f in glob.glob(os.path.join(CINCLUDE, "**", "*"), recursive=True):
         if os.path.isfile(f):

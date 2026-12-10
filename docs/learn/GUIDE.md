@@ -265,3 +265,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-09 — ch 7 "The last tool: was (D112)": F$Time vs time()/localtime() (room from the clock), was's own character table renamed rmactype; phase C done.
 - 2026-12-09 — ch 7 "What to call the libraries (D113)": no -l naming rule on OS-9, C3's clib.l/cgfx.l in Microware's convention vs ours, n9c.l/n9cf.l/n9cgfx.l and /dd/DEFS/n9c; older ncl.l/ncgfx.l mentions updated.
 - 2026-12-09 — D114: the driver's source is wcc/driver/wcc.c (was DCC/dcc.c); file references in ch 7, ch 11 and Appendix A updated, Appendix A explains how to diff it against CoCoC's dcc.c.
+- 2026-12-09 — ch 7 "The compiler's own two files (D115)": startup and helper library as every compiler's pair (crt0/libgcc, crt.asm/libcmoc), why they follow the code generator, cmoc_cstart.r/cmoc.l → wcstart.r/wcrt.l in wcc/rt.

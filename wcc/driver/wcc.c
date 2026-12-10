@@ -564,7 +564,7 @@ saver:
 		strcpy (ofn, mainline);	/* use cstart.r or whatever */
 	} else {
 		sprintf (ofn, "%s%s%s", p, libdir,	/* global */
-			 Cflag ? "cmoc_cstart.r" : mainline);
+			 Cflag ? "wcstart.r" : mainline);
 	}
 	splcat (ofn);
 
@@ -619,14 +619,14 @@ saver:
 	}
 
 	if (Cflag) {
-		/* nitros9-c-libs as n9c.l (D113), then what it lacks (cmoc.l).
+		/* nitros9-c-libs as n9c.l (D113), then what it lacks (wcrt.l, D115).
 		 * wlink reads a library once: two pairs of its members call each
-		 * other, so it is named twice, and again after cmoc.l (D90) */
+		 * other, so it is named twice, and again after wcrt.l (D90) */
 		/* -F: its floating library n9cf.l (D94) */
 		sprintf (ofn, "-l=%s%sn9c%s.l", p, libdir, Fflag ? "f" : "");
 		splcat (ofn);
 		splcat (ofn);
-		sprintf (ofn, "-l=%s%scmoc.l", p, libdir);
+		sprintf (ofn, "-l=%s%swcrt.l", p, libdir);
 		splcat (ofn);
 		sprintf (ofn, "-l=%s%sn9c%s.l", p, libdir, Fflag ? "f" : "");
 		splcat (ofn);

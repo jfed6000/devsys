@@ -10,9 +10,9 @@
                         by the host was)
         /dd/DEFS        CoCoC's C headers, devsys's os9defs.a
         /dd/DEFS/NITROS9  NitrOS9 main's defs/ and its recipe's defsfile
-        /dd/DEFS/n9c, /dd/LIB/n9c.l, n9cf.l, n9cgfx.l, cmoc_cstart.r, cmoc.l
+        /dd/DEFS/n9c, /dd/LIB/n9c.l, n9cf.l, n9cgfx.l, wcstart.r, wcrt.l
                         wcc -C (D91): nitros9-c-libs' headers and library
-                        (harness/ncl.py; D113's names), our CMOC-mode runtime
+                        (harness/ncl.py; D113's names), wcc's runtime (D115)
         /dd/DEVSYS/N9C  nitros9-c-libs' lib/, cgfx/ and include/, and mklib,
                         which builds its libraries on the F256 and installs
                         them as /dd/LIB/n9c.l, n9cf.l, n9cgfx.l (D92, D101):

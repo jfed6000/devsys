@@ -13,9 +13,9 @@ Where things are:
   /dd/LIB             C libraries (clib.l, sys.l, cstart.r) and
                       NitrOS9 main's alib.l, net.l, wildbitsl2.l
   /dd/DEFS/n9c        nitros9-c-libs' C headers (and cgfx's), and in
-                      /dd/LIB its libraries with cmoc_cstart.r and
-                      cmoc.l: wcc -C builds against them (CMOC's
-                      convention); n9c.l, n9cf.l for floats (wcc -C -F,
+                      /dd/LIB its libraries with wcc's runtime,
+                      wcstart.r and wcrt.l: wcc -C builds against them
+                      (CMOC's convention); n9c.l, n9cf.l for floats (wcc -C -F,
                       FPO9 in /dd/CMDS), n9cgfx.l for cgfx (wcc -C -lg)
   /dd/DEVSYS/N9C      nitros9-c-libs' library sources; to rebuild all
                       three libraries on this machine (about 10 minutes):

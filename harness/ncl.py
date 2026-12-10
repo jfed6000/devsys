@@ -5,7 +5,8 @@ Stage 5's proof: wcc programs built against nitros9-c-libs, unmodified.
 The library is written for CMOC's calling convention, so its C and the
 programs are compiled in wcc's CMOC mode (wcc68 -m: C names with a '_',
 a long result through a hidden pointer, const objects in the code); our
-startup and the helpers it lacks are clib's cmoc_cstart.r and cmoc.l.
+startup and the helpers it lacks are wcc's runtime, wcstart.r and wcrt.l
+(wcc/rt, D115).
 
   python3 harness/ncl.py                # build lib/ and every unittest/,
                                         # run each in the 6809 model
@@ -26,7 +27,7 @@ and the members are put in the order a one-pass link needs: each one
 before the members it calls (wlink takes a library member only for a name
 still unresolved). One pair calls each other (printf/pflinit), so a
 program names the library twice. A test links as
-  cmoc_cstart.r TEST.r -l=ncl.l -l=ncl.l -l=cmoc.l -l=ncl.l  (n9c.l on the F256, D113)
+  wcstart.r TEST.r -l=ncl.l -l=ncl.l -l=wcrt.l -l=ncl.l  (n9c.l on the F256, D113)
 """
 
 import argparse
@@ -55,7 +56,7 @@ WCC68 = os.path.join(ROOT, "wcc", "CC09", "wcc68")
 WCO68 = os.path.join(ROOT, "wcc", "COpt", "wco68")
 WAS = os.path.join(ROOT, "was", "build", "unix", "was")
 WLINK = os.path.join(ROOT, "wlink", "wlink")
-CLIB = os.path.join(ROOT, "clib", "lib")
+RTLIB = os.path.join(ROOT, "wcc", "rt", "lib")      # wcc's runtime (D115)
 OS9RUN = os.path.join(HERE, "os9run.py")
 
 
@@ -295,8 +296,8 @@ def build_test(name):
     if err:
         return err
     ncl = os.path.join(WORK, ("nclf" if name in FLOAT_TESTS else "ncl") + ".l")
-    p = run([WLINK, os.path.join(CLIB, "cmoc_cstart.r"), name + ".r",
-             f"-l={ncl}", f"-l={ncl}", f"-l={os.path.join(CLIB, 'cmoc.l')}", f"-l={ncl}",
+    p = run([WLINK, os.path.join(RTLIB, "wcstart.r"), name + ".r",
+             f"-l={ncl}", f"-l={ncl}", f"-l={os.path.join(RTLIB, 'wcrt.l')}", f"-l={ncl}",
              f"-o={os.path.join(WORK, 'CMDS', name)}", f"-n={name}"], obj)
     if p.returncode:
         return "wlink: " + (p.stdout + p.stderr).decode("latin-1")[:400]
@@ -496,8 +497,8 @@ def build_util(name):
         if err:
             return err
     ncl = os.path.join(WORK, "ncl.l")
-    p = run([WLINK, os.path.join(CLIB, "cmoc_cstart.r")] + [m + ".r" for m in srcs] +
-            [f"-l={ncl}", f"-l={ncl}", f"-l={os.path.join(CLIB, 'cmoc.l')}", f"-l={ncl}",
+    p = run([WLINK, os.path.join(RTLIB, "wcstart.r")] + [m + ".r" for m in srcs] +
+            [f"-l={ncl}", f"-l={ncl}", f"-l={os.path.join(RTLIB, 'wcrt.l')}", f"-l={ncl}",
              f"-o={os.path.join(WORK, 'UCMDS', name)}", f"-n={name}"], obj)
     if p.returncode:
         return "wlink: " + (p.stdout + p.stderr).decode("latin-1")[:400]
