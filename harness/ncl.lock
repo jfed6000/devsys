@@ -4,7 +4,7 @@
 # the source of ncl/lib/n9c.l, which make and make check build (D106,
 # ncl/fetch.sh): after moving the pin, run ncl.py --write-order and make sums.
 # url  commit
-https://github.com/nitros9project/nitros9-c-libs.git  d4eb0db5133488dd1dd9d61f5b5196430df2c65e
+https://github.com/nitros9project/nitros9-c-libs.git  f605d6f129ed8604b466cfc0a720e64454cc97c5
 # nfp09: Motorola's MC6839 floating point (public domain since 1988),
 # ROM/Float09.bin is FPO9, the module wcc's CMOC-mode floats call (D94);
 # cloned into corpus/nfp09
