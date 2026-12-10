@@ -115,6 +115,12 @@ EDGES = [
     "long a = 2147483648;", "long a = 4294967295;", "long a = 4294967296;",
     "long a = -2147483648L;", "long a = 0xFFFF;", "long a = 0x80000000;",
     "int a = 2147483648 > 0;", "int a = 0xFFFF > 0;", "long a = 65536L > 0;",
+    # the format's range (D121): the top, overflow (was 0), underflow to 0
+    # (1e-39 was huge, 1e-45 an overflow), past the power table
+    "double a = 1.7e38;", "double a = 1.71e38;", "double a = 3e38;",
+    "double a = 1e-38;", "double a = 2.9e-39;", "double a = 1e-39;",
+    "double a = 1e-45;", "double a = 1e-99999;",
+    "double a = 0." + "0" * 60 + "1;", "double a = 1" + "0" * 60 + ".0;",
 ]
 
 

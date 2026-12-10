@@ -829,6 +829,16 @@ ord:
             case MINUS:
                 if (isdleaf(rhs)) {
                     tranexp(rhs);
+#ifdef REGCONTS
+                    /* D63: register tracking found the value already in
+                     * a register ("i += i" twice: D holds i), and an
+                     * instruction can't take D or X as its operand */
+                    if (rhs->op == DREG || rhs->op == XREG) {
+                        gen(PUSH,rhs->op);
+                        gen(op,DREG,STACK);
+                        break;
+                    }
+#endif
                     switch (op) {
                         case AND:
                         case OR:

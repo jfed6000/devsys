@@ -581,11 +581,17 @@ fraction:
             }
             exp=0;
             while(isdigit(cc)) {
-                exp=exp*10 + (cc - '0');
+                if (exp < 1000) exp=exp*10 + (cc - '0');  /* no int wrap */
                 getch();
             }
 
-            if (exp>=40) return 0; /* overflow */
+            /* e40 and up overflow; e-40 and below underflow to 0, which
+             * scale() gives for any count past its table (D121; until
+             * then e-40 was "constant overflow" too) */
+            if (exp>=40) {
+                if (esign) return 0;
+                exp = 99;
+            }
 
             digcount += esign ? -exp : exp;
         }
@@ -593,7 +599,7 @@ fraction:
             digcount= -digcount;
             esign=1;
         } else esign=0;
-        scale(&n, digcount, esign);    /* fp6809.c */
+        if (scale(&n, digcount, esign)) return 0;  /* fp6809.c: overflow */
         *np.dp = n;
         if (cc=='f' || cc=='F' || cc=='l' || cc=='L') getch();  /* C89: a
                                          * float or long double: a double */

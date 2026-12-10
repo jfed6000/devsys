@@ -46,6 +46,34 @@ GEN_CMDS = []                   # recipe steps that write an include file (colle
 TIMEOUT = 300  # seconds per assembly (lwasm takes 65 s for main's diag)
 
 
+def dtb_only(a, b, crc=3):
+    """a and b differ only in a dtb (6 bytes: year-1900, month, day, hour,
+    minute, second), each a valid date and time, and in the module's crc
+    bytes at the end, which the date changes. lwasm stamps dtb with the
+    clock (it ignores SOURCE_DATE_EPOCH), so wbinfo matches only when both
+    assemble in the same second (D121)."""
+    if len(a) != len(b) or len(a) <= crc:
+        return False
+    diff = [i for i in range(len(a) - crc) if a[i] != b[i]]
+    if not diff or diff[-1] - diff[0] >= 6:
+        return False
+    for start in range(max(0, diff[-1] - 5), diff[0] + 1):
+        if start + 6 > len(a) - crc:
+            continue
+        ok = True
+        for x in (a, b):
+            y, mo, d, h, mi, se = x[start:start + 6]
+            try:        # a real date from 2000 on, as both assemblers stamp
+                datetime.datetime(1900 + y, mo, d, h, mi, se)
+            except ValueError:
+                ok = False
+            if y < 100:
+                ok = False
+        if ok:
+            return True
+    return False
+
+
 def clean_env():
     env = dict(os.environ)
     env.pop("LD_PRELOAD", None)  # stops the libgtk3-nocsd noise on stderr
@@ -353,6 +381,9 @@ def classify(job, ref_ok, ref_out, ref_msg, lasr):
         if a == b:
             r["status"] = "MATCH"
             r["detail"] = "%d bytes" % len(a)
+        elif dtb_only(a, b):
+            r["status"] = "MATCH"
+            r["detail"] = "%d bytes (dtb's date and the crc masked)" % len(a)
         else:
             first = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]),
                          min(len(a), len(b)))
@@ -454,6 +485,8 @@ def run_links(jobs, results, args, refdir, lasdir):
             a, b = open(refout, "rb").read(), open(lasout, "rb").read()
             if a == b:
                 r["status"], r["detail"] = "LINK_MATCH", f"{len(a)} bytes"
+            elif dtb_only(a, b):
+                r["status"], r["detail"] = "LINK_MATCH", f"{len(a)} bytes (dtb's date and the crc masked)"
             else:
                 k = next((i for i in range(min(len(a), len(b))) if a[i] != b[i]), min(len(a), len(b)))
                 r["status"] = "LINK_DIFF"

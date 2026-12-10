@@ -3,7 +3,9 @@
  * (REGCONTS) matched expressions by operator, value and modifier only:
  * after "ldb [7,s]" for p->c[0] it took D to hold p->i too, and stored D
  * where "ldd [7,s]" was needed. Each function reads one place as a char
- * and as an int, in either order. */
+ * and as an int, in either order. D63: the same tracking made the second
+ * "i += i" (D already holding i) an "addd" of register D itself,
+ * rejected as "dereference"; and(), sub(), xor() do it with &, -, ^. */
 
 #include <stdio.h>
 
@@ -45,6 +47,36 @@ int w4 (p) union u *p;          /* int, then char, as a value */
     return r;
 }
 
+int dbl (s) register char *s;     /* i += i twice (D63) */
+{
+    register int i;
+
+    i = *s;
+    i += i;
+    i += i;
+    return i;
+}
+
+int sub (s) register char *s;     /* i -= i after i += i */
+{
+    register int i;
+
+    i = *s;
+    i += i;
+    i -= i;
+    return i;
+}
+
+int xor (s) register char *s;     /* i ^= i after i |= 1 */
+{
+    register int i;
+
+    i = *s;
+    i |= 1;
+    i ^= i;
+    return i + 7;
+}
+
 main ()
 {
     union u x;
@@ -55,6 +87,9 @@ main ()
     if (w2 (&x) != 0x1234 + 0x12) { printf ("w2 wrong\n"); ++bad; }
     if (w3 (&x) != 1000 + 0x12) { printf ("w3 wrong\n"); ++bad; }
     if (w4 (&x) != 0x1234 + 0x12) { printf ("w4 wrong\n"); ++bad; }
+    if (dbl ("A") != 4 * 'A') { printf ("dbl wrong\n"); ++bad; }
+    if (sub ("A") != 0) { printf ("sub wrong\n"); ++bad; }
+    if (xor ("A") != 7) { printf ("xor wrong\n"); ++bad; }
     if (bad)
         printf ("regwidth: %d wrong\n", bad);
     else

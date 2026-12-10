@@ -568,15 +568,25 @@ int i;
 }
 
 /* scale(): d * 5^cnt (sign) or d / 5^cnt, then the exponent byte moved
- * by cnt, as the 6809 does it: in 8 bits, so out of range wraps. In
- * place (the 6809 compiler returns no structs) */
+ * by cnt. In place (the 6809 compiler returns no structs). Returns 1
+ * when the value is too big for the format (number() then reports
+ * "constant overflow"); too small is 0, as C allows. Until D121 the
+ * exponent moved in 8 bits, so 3e38 wrapped to 0, and a count of 60 or
+ * more read past the power table. */
 scale (d, cnt, sign)
 dbl6809 *d;
 int cnt, sign;
 {
 	dbl6809 p, q, r;
+	int e;
 
 	if (cnt && d->b[7]) {
+		if (cnt >= 60) {	/* past the table: surely out of range */
+			if (sign)
+				return 1;
+			fp_zero (d);
+			return 0;
+		}
 		if (cnt > 9) {
 			tbl (&p, cnt % 10);
 			tbl (&q, cnt / 10 + 9);
@@ -587,11 +597,15 @@ int cnt, sign;
 			fp_mul (d, d, &r);
 		else
 			fp_div (d, d, &r);
-		if (sign)
-			d->b[7] += cnt;
+		e = d->b[7] + (sign ? cnt : -cnt);
+		if (e > 255)
+			return 1;
+		if (e < 1)
+			fp_zero (d);
 		else
-			d->b[7] -= cnt;
+			d->b[7] = e;
 	}
+	return 0;
 }
 
 /* lex.c's normaliz() on the 6809: the digit sum n (bytes 1..7 of n,

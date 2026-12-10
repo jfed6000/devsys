@@ -33,7 +33,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEVSYS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import lwdiff  # noqa: E402
+import lwdiff  # runs: a fixed SOURCE_DATE_EPOCH, so dtb is the same in both (D121)  # noqa: E402
 
 JOBS = os.path.join(HERE, "out", "l2-jr2", "jobs.json")
 GEN = os.path.join(HERE, "out", "l2-jr2", "generated")
@@ -56,7 +56,7 @@ def symtab(text):
 
 
 def run(job, was, out, img, rundir):
-    env = dict(lwdiff.clean_env(), LASIMG_TRACE="1")
+    env = dict(lwdiff.clean_env(), LASIMG_TRACE="1", SOURCE_DATE_EPOCH="1700000000")
     if os.path.exists(out):
         os.remove(out)
     p = subprocess.run(argv_for(job, was, out, img), cwd=rundir, env=env,
@@ -127,7 +127,7 @@ def variants(was):
     ]
     open(os.path.join(d, "none.r"), "wb").close()
     bad = 0
-    env = dict(lwdiff.clean_env(), LASIMG_TRACE="1")
+    env = dict(lwdiff.clean_env(), LASIMG_TRACE="1", SOURCE_DATE_EPOCH="1700000000")
     for i, (what, pre, extra, src, want) in enumerate(cases):
         if pre:
             pre()
