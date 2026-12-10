@@ -74,7 +74,6 @@ OS9 = os.path.join(HOME, "projects/coco-shelf/bin/os9")
 COCOC = os.path.join(HOME, "projects/dcc/CoCoC")
 # The C libraries devsys builds (step 18) and its os9defs.a (CoCoC's without
 # the unfinished CMOC blocks no RMA-syntax assembler takes)
-CLIB = os.path.join(DEVSYS, "clib", "lib")
 CLIBDEFS = os.path.join(DEVSYS, "wcc", "rt", "defs")     # D115
 # wcc's runtime for CMOC's convention (D115, was clib/cmoc): wcstart.r, wcrt.l
 RTLIB = os.path.join(DEVSYS, "wcc", "rt", "lib")
@@ -1378,8 +1377,9 @@ PROG_PRAGMAS = "pcaspcr,nosymbolcase,condundefzero,undefextern,dollarnotlocal,no
 
 
 def host_prog_c(name, src, opts):
-    """A C program through the host passes as wcc runs them, from a copy
-    named NAME.c (wcc68 names the psect after the file)."""
+    """A C program through the host passes as wcc runs them (CMOC's
+    convention, wcc's default since D116), from a copy named NAME.c
+    (wcc68 names the psect after the file)."""
     d = os.path.join(WORK, "progs-host")
     os.makedirs(d, exist_ok=True)
     shutil.copy(src, os.path.join(d, name + ".c"))
@@ -1392,16 +1392,17 @@ def host_prog_c(name, src, opts):
             sys.exit(f"host {argv[0]} ({name}): {p.stderr.decode(errors='replace')[-500:]}")
         return p
     pre = run([os.path.join(wcc, "CPP/wcpp"), "-I=" + os.path.dirname(src),
-               "-I=" + CINCLUDE, name + ".c"])
+               "-I=" + NCLINCLUDE, "-I=" + RTINCLUDE, name + ".c"])
     open(os.path.join(d, name + ".i"), "wb").write(pre.stdout)
-    run([os.path.join(wcc, "CC09/wcc68"), name + ".i", f"-o={name}.raw.a"])
+    run([os.path.join(wcc, "CC09/wcc68"), "-m", name + ".i", f"-o={name}.raw.a"])
     with open(os.path.join(d, name + ".raw.a"), "rb") as fin:
         opt = run([os.path.join(wcc, "COpt/wco68")], stdin=fin)
     open(os.path.join(d, name + ".a"), "wb").write(opt.stdout)
     run([REF, f"-o={name}.r", name + ".a"])
     mem = [o.replace("-m=", "-M=") for o in opts.split() if o.startswith("-m=")]
     run([os.path.join(DEVSYS, "wlink/wlink"), f"-o={name}"] + mem +
-        [os.path.join(CLIB, "cstart.r"), name + ".r", "-l=" + os.path.join(CLIB, "clib.l")])
+        [os.path.join(RTLIB, "wcstart.r"), name + ".r", f"-l={NCLLIB}", f"-l={NCLLIB}",
+         "-l=" + os.path.join(RTLIB, "wcrt.l"), f"-l={NCLLIB}"])
     return os.path.join(d, name)
 
 
@@ -1551,10 +1552,10 @@ def suite_topwin(dsk):
     os.makedirs(host, exist_ok=True)
     env = lwdiff.clean_env()
     pre = subprocess.run([os.path.join(DEVSYS, "wcc/CPP/wcpp"), "-I=" + os.path.dirname(src),
-                          "-I=" + CINCLUDE, src],
+                          "-I=" + NCLINCLUDE, "-I=" + RTINCLUDE, src],
                          env=env, capture_output=True, check=True).stdout
     open(os.path.join(host, "te.i"), "wb").write(pre)
-    subprocess.run([os.path.join(DEVSYS, "wcc/CC09/wcc68"), "te.i", "-o=te.raw.a"],
+    subprocess.run([os.path.join(DEVSYS, "wcc/CC09/wcc68"), "-m", "te.i", "-o=te.raw.a"],
                    cwd=host, env=env, capture_output=True, check=True)
     with open(os.path.join(host, "te.raw.a"), "rb") as fin:
         opt = subprocess.run([os.path.join(DEVSYS, "wcc/COpt/wco68")], stdin=fin,
@@ -1565,9 +1566,9 @@ def suite_topwin(dsk):
     lines = ["chd /dd/T/W",
              "was -o=ref.r te.a >lr.out >>lr.err",
              "/dd/T/W/X/was -o=big.r te.a >lb.out >>lb.err",
-             "wcc68p1 te.i -o=ref.w >dr.out >>dr.err",
+             "wcc68p1 -m te.i -o=ref.w >dr.out >>dr.err",
              "wcc68p2 ref.w -o=ref.a >dr2.out >>dr2.err",
-             "/dd/T/W/X/wcc68p1 te.i -o=big.w >db.out >>db.err",
+             "/dd/T/W/X/wcc68p1 -m te.i -o=big.w >db.out >>db.err",
              "/dd/T/W/X/wcc68p2 big.w -o=big.a >db2.out >>db2.err",
              "wcc te.c -m=2k -f=/dd/T/W/te >te.out >>te.err",
              "echo topwin done >w.ok"]
