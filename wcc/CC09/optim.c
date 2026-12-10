@@ -7,8 +7,48 @@
 */
 
 #include "cj.h"
+#include "ir.h"
 #define swap(type,x,y)  {type t;t = x;x = y;y = t;}
 
+
+
+/* -m (CMOC's convention): a call returning a struct passes the address
+ * to put it at as a hidden argument, pushed last: the call site's own
+ * static buffer. The callee copies its value there and, as wcc's
+ * functions always did, returns that address in D (structret, stats.c),
+ * which the call's value is (CMOC's callers reload it; wcc links no
+ * CMOC objects). As the long's _flacc (D90) and Microware's static
+ * return buffer: used at once, before the call site runs again. */
+static
+hidret(tree)
+register expnode *tree;
+{
+    register expnode *a, *b;
+    register symrec *p;
+    SYM buf;
+    int lno;
+    char *pnt;
+
+    lno = tree->lno;
+    pnt = tree->pnt;
+    buf = symanon();
+    p = SYMP(buf);
+    p->type = tree->type;
+    p->size = tree->size;
+    p->dims = tree->dimptr;
+    p->storage = STATIC;
+    p->blklev = 1;
+    SP_OFFSET(buf,IR_NEWLAB());
+    locstat(SG_OFFSET(buf),SG_SIZE(buf),0);
+    b = optnode(newnode(NAME,0,0,buf,lno,pnt));
+    b = optnode(newnode(AMPER,b,0,0,lno,pnt));
+    b = optnode(newnode(ARG,b,0,0,lno,pnt));
+    if ((a = tree->right) == 0) tree->right = b;
+    else {
+        while (a->right) a = a->right;
+        a->right = b;
+    }
+}
 
 
 /* optim()'s work on one node whose children are done: type it, fold it,
@@ -25,6 +65,7 @@ register expnode *tree;
     if (tree->op == CALL && (tree->type == STRUCT || tree->type == UNION)) {
         /* a function returning a struct returns its address (step 34):
          * the call is *(address), so f().x, s = f() and g(f()) work */
+        if (mflag) hidret(tree);
         tree->type = incref(tree->type);
         tree = chtype(newnode(STAR,tree,0,0,tree->lno,tree->pnt));
     }
@@ -92,6 +133,8 @@ register expnode *tree;
 }
 
 
+static expnode *lfold();
+
 expnode *
 fold(tree)
 register expnode *tree;
@@ -107,6 +150,10 @@ register expnode *tree;
     if (isbin(op = tree->op) || op == DBLAND || op == DBLOR) {
         if ((opl = (lhs->op == CONST)) & (opr = (rhs->op == CONST)))
             goto doop;
+        /* a long constant on either side and a constant on the other
+         * (C89's constant expressions: "int a = 65536L > 0;") */
+        if ((opl || lhs->op == LCONST) && (opr || rhs->op == LCONST))
+            return lfold(tree);
         /* here, either lhs or rhs (or both) is not a constant */
         if (opl)
             switch (op) {
@@ -228,10 +275,15 @@ doop:               tree->op=CONST;
                     if ((p = lhs->val.lp) == NULL)
                         p = (long *) grab(sizeof(long));
 
+                    if (op == NOT)  /* an int: !5L is 0, not 5L */
+                        return lfold(tree);
                     switch (op) {
                         case NEG:      *p = -*p; break;
                         case COMPL:    *p = ~*p; break;
                     }
+#ifndef _OS9
+                    *p = (int) *p;  /* the 6809's 32 bits */
+#endif
                     lhs->val.lp = p;
                     release(tree);
                     tree = lhs;
@@ -247,6 +299,114 @@ doop:               tree->op=CONST;
                 }
 #endif
         }
+    return tree;
+}
+
+
+/* step 34 (C89): an operator on constants of which one is a long
+ * (fold): the value at 32 bits on both machines (a host long may be 64);
+ * a long result an LCONST, a comparison's or a logical one an int */
+#ifdef _OS9
+#define U32 unsigned long
+#else
+#define U32 unsigned
+#endif
+
+static long *l_cell;     /* an LCONST operand's cell, for the result */
+
+static long
+lval(e)
+register expnode *e;
+{
+    if (e == NULL) return 0;
+    if (e->op == CONST) return (long) e->val.num;
+    if (e->val.lp == NULL) return 0;
+    return *(l_cell = e->val.lp);
+}
+
+static expnode *
+lfold(tree)
+register expnode *tree;
+{
+    long l, r, v;
+    int uns, op;
+
+    l_cell = NULL;
+    l = lval(tree->left);
+    r = lval(tree->right);
+    uns = (tree->left->type == ULONG
+           || (tree->right && tree->right->type == ULONG));
+    op = tree->op;
+    if (op >= EQ && op <= UGT) {
+        /* <, = and > as bits 2, 1 and 0 for EQ NEQ LEQ LT GEQ GT; the
+         * unsigned four as the signed with the sign bits flipped */
+        static char rel[] = { 2, 5, 6, 4, 3, 1 };
+
+        if (op >= ULEQ) {
+            uns = 1;
+            op -= ULEQ - LEQ;
+        }
+        if (uns) {
+            l ^= 0x80000000L;
+            r ^= 0x80000000L;
+#ifndef _OS9
+            l = (int) l;        /* the 6809's 32 bits */
+            r = (int) r;
+#endif
+        }
+        v = (rel[op - EQ] >> (l < r ? 2 : l == r)) & 1;
+    } else switch (op) {
+        case PLUS:  v = l + r; break;
+        case MINUS: v = l - r; break;
+        case TIMES: v = l * r; break;
+        case UDIV:
+        case DIV:
+        case UMOD:
+        case MOD:
+            if (r == 0) {
+                diverr();
+                v = 0;
+                break;
+            }
+            v = (uns || op == UDIV || op == UMOD) ? (U32) l / (U32) r : l / r;
+            if (op == MOD || op == UMOD) v = l - v * r;
+            break;
+        case AND:   v = l & r; break;
+        case OR:    v = l | r; break;
+        case XOR:   v = l ^ r; break;
+        case SHL:   v = l << (int) r; break;
+        case USHR:
+        case SHR:
+            v = (uns || op == USHR) ? (long) ((U32) l >> (int) r)
+                                    : l >> (int) r;
+            break;
+        case DBLAND: v = (l && r); break;
+        case DBLOR: v = (l || r); break;
+        case NOT:   v = !l; break;
+        default:
+            return tree;        /* left to the code */
+    }
+#ifndef _OS9
+    v = (int) v;                /* the 6809's 32 bits */
+#endif
+    reltree(tree->left);
+    reltree(tree->right);
+    tree->left = tree->right = NULL;
+    tree->sux = 0;
+    if (tree->type == LONG || tree->type == ULONG) {
+        long *p;
+
+        /* an operand's cell if it has one: constants' cells are never
+         * freed (grab), and native wcc68p1 holds a few hundred */
+        if ((p = l_cell) == NULL) p = (long *) grab(sizeof(long));
+        *p = v;
+        tree->val.lp = p;
+        tree->op = LCONST;
+        tree->size = LONGSIZE;
+    } else {
+        tree->op = CONST;
+        tree->val.num = (int) v;
+    }
     return tree;
 }
 
@@ -1224,8 +1384,7 @@ expnode *
 strass(lhs,rhs)
 register expnode *lhs, *rhs;
 {
-    register expnode *a, *c;
-    int lno, savmos, size;
+    int lno, size;
     char *pnt;
 
     lno = lhs->lno;
@@ -1237,7 +1396,23 @@ register expnode *lhs, *rhs;
         reltree(lhs);
         return optnode(newnode(CONST,0,0,0,lno,pnt));
     }
-    a = optnode(newnode(AMPER,lhs,0,0,lno,pnt));
+    return strcopy(optnode(newnode(AMPER,lhs,0,0,lno,pnt)),rhs,size);
+}
+
+
+/* _strass(a, &rhs, size): a struct copied to address a (strass; and
+ * under -m a struct result to the hidden pointer, structret) */
+expnode *
+strcopy(a,rhs,size)
+register expnode *a, *rhs;
+int size;
+{
+    register expnode *c;
+    int lno, savmos;
+    char *pnt;
+
+    lno = a->lno;
+    pnt = a->pnt;
     a = optnode(newnode(ARG,a,0,0,lno,pnt));
     c = optnode(newnode(AMPER,rhs,0,0,lno,pnt));
     a = optnode(newnode(ARG,c,a,0,lno,pnt));

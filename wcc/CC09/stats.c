@@ -446,6 +446,16 @@ expnode *e;
     lno = e->lno;
     pnt = e->pnt;
     size = SG_SIZE(curfunc);
+    if (rethid) {       /* -m: _strass(hidden, &e, size); return hidden */
+        if (e->type != ftype || e->size != size) {
+            terror(e,M_TYPE_MISMATCH);
+            reltree(e);
+            return optnode(newnode(CONST,0,0,0,lno,pnt));
+        }
+        b = optnode(newnode(NAME,0,0,rethid,lno,pnt));
+        reltree(IR_EXPR(strcopy(b,e,size)));
+        return optnode(newnode(NAME,0,0,rethid,lno,pnt));
+    }
     if (!retbuf) {
         d = SG_DIMS(curfunc);
         retbuf = symanon();

@@ -619,12 +619,14 @@ SYM fptr;
     IR_STLEVSP(stlev,paramlev);
     offset = 2 + (MAXREG * 2);
     rethid = 0;
-    if (mflag && (ftype == LONG || ftype == ULONG || ftype == DOUBLE)) {
+    if (mflag && (ftype == LONG || ftype == ULONG || ftype == DOUBLE
+                  || ftype == STRUCT || ftype == UNION)) {
         static SYM hidsym;      /* one, in no table, for every function */
 
         if (!hidsym) hidsym = symanon();
         p = SYMP(rethid = hidsym);
-        p->type = incref(ftype);
+        /* a struct's: only its value is used (structret, stats.c) */
+        p->type = incref(ftype == STRUCT || ftype == UNION ? CHAR : ftype);
         p->size = POINTSIZE;
         p->storage = AUTO;
         p->blklev = 1;

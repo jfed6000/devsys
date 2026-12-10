@@ -210,6 +210,7 @@ extern int startfunc();
 extern int statement();
 extern int storerr();
 extern expnode *strass();
+extern expnode *strcopy();
 extern expnode *subtree();
 extern SYM symanon();
 extern int symdone();
