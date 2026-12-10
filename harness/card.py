@@ -16,20 +16,20 @@
                         nitros9-c-libs' headers and libraries (harness/
                         ncl.py; D113's names), wcc's runtime and its own
                         stdarg.h (D115, D116)
-        /dd/DEVSYS/N9C  nitros9-c-libs' lib/, cgfx/ and include/, and mklib,
+        /dd/DEV/WDK/N9C  nitros9-c-libs' lib/, cgfx/ and include/, and mklib,
                         which builds its libraries on the F256 and installs
                         them as /dd/LIB/n9c.l, n9cf.l, n9cgfx.l (D92, D101):
                         chd there, shell <mklib
         /dd/SYS         make.default; wcc68.msg (wcc68's messages);
                         n9mod.opt and n9obj.opt (was options for NitrOS9
                         sources); help entries in helpmsg
-        /dd/DEVSYS      README, EX (examples), G (selftest's sources), selftest
-      --add FILE (repeatable) also puts FILE in /dd/DEVSYS, a text file
+        /dd/DEV/WDK      README, EX (examples), G (selftest's sources), selftest
+      --add FILE (repeatable) also puts FILE in /dd/DEV/WDK, a text file
       with CR line ends: a program of your own to build on the machine,
       e.g. --add ~/projects/f256/jfed/te/te/te.c (step 20).
       Write it to the card with dd (check the device with lsblk first).
-      On the F256 type:   /dd/DEVSYS/selftest
-      It writes everything to /dd/DEVSYS/R (run it once per card write:
+      On the F256 type:   /dd/DEV/WDK/selftest
+      It writes everything to /dd/DEV/WDK/R (run it once per card write:
       OS-9's shell won't redirect into a file that exists).
   card.py check FILE [--platform k2|jr2]
       FILE: the card read back (dd with an explicit byte count). Compares
@@ -75,7 +75,7 @@ INSTALL = os.path.join(DEVSYS, "install")
 WORK = os.path.join(HERE, "out", "card")
 SRCDIR = "level1/cmds"
 CMDS = ["echo", "date", "attr", "copy", "dir", "list", "free", "dump"]
-D = "DEVSYS"
+D = "DEV/WDK"     # the WDK's own directory (D118; /dd/DEV/WDK until then)
 NDEFS = "DEFS/NITROS9"
 OBJPROG = "grep"
 HEY = "hello from was on the F256"
@@ -155,7 +155,7 @@ def defs_files():
 def local_uses(src):
     """The files a command source uses from its own directory (main's
     level1/cmds/attr.asm: "use rbfguard.asm", 2026-11-13), which go beside
-    it in /dd/DEVSYS/G. defsfile is the card's own (-i=, the recipe's), so
+    it in /dd/DEV/WDK/G. defsfile is the card's own (-i=, the recipe's), so
     level1/cmds/defsfile is left out."""
     d = os.path.dirname(src)
     names = []
@@ -200,7 +200,7 @@ def helpmsg(old):
 
 def host_layout(n, root):
     """The install's files as a Linux tree (root/DEFS/NITROS9, root/LIB,
-    root/DEVSYS/...), for the host reference runs."""
+    root/DEV/WDK/...), for the host reference runs."""
     shutil.rmtree(root, ignore_errors=True)
     for d in (NDEFS, "LIB", f"{D}/G", f"{D}/EX"):
         os.makedirs(os.path.join(root, d))
@@ -248,6 +248,8 @@ def build(image, out, platform, extra=()):
     # wcc -C (D91): nitros9-c-libs' headers and library, our CMOC runtime;
     # its sources and mklib, which builds the library on the F256 (D92)
     # D101: all three of wcc -C's libraries: n9c.l, n9cf.l (-F), n9cgfx.l (-lg)
+    for d in ("DEV", D):    # /dd/DEV: one directory per development kit (D118)
+        os9("makdir", f"{out},{d}", check=False)
     _, _, lines = native.stage_ncllib(out, f"{D}/N9C", tuple(native.NCLLIBS))
     install = []
     for objdir, _, fname in native.NCLLIBS.values():
@@ -256,10 +258,10 @@ def build(image, out, platform, extra=()):
     mk = os.path.join(WORK, "mklib")
     with open(mk, "w") as f:
         f.write("\n".join(["-p",
-                           "* mklib - build nitros9-c-libs' libraries on the F256 (devsys",
+                           "* mklib - build nitros9-c-libs' libraries on the F256 (WDK",
                            "* D92, D101) and install them in /dd/LIB as wcc's: n9c.l,",
                            "* n9cf.l (wcc -F, floats) and n9cgfx.l (wcc -lg, cgfx).",
-                           "*   chd /dd/DEVSYS/N9C",
+                           "*   chd /dd/DEV/WDK/N9C",
                            "*   shell <mklib",
                            "* About 10 minutes. Each member's messages: lib/NAME.out, .err",
                            "* (cgfx/ for cgfx's).",
@@ -279,7 +281,7 @@ def build(image, out, platform, extra=()):
     os9("del", f"{out},SYS/helpmsg", check=False)
     put(hp, f"{out},SYS/helpmsg", text=True)
 
-    # /dd/DEVSYS: README, examples, selftest's sources
+    # /dd/DEV/WDK: README, examples, selftest's sources
     for d in (D, f"{D}/EX", f"{D}/EX/M", f"{D}/G", f"{D}/R"):
         os9("makdir", f"{out},{d}", check=False)
     put(os.path.join(INSTALL, "README"), f"{out},{D}/README", text=True)
@@ -303,7 +305,7 @@ def build(image, out, platform, extra=()):
     r, ex = f"/dd/{D}/R", f"/dd/{D}/EX"
     mod, obj = "--args=/dd/SYS/n9mod.opt", "--args=/dd/SYS/n9obj.opt"
     libs = " ".join(f"-l=/dd/LIB/{name}.l" for name in lib_order(n))
-    lines = ["-x", "* devsys selftest: results in /dd/DEVSYS/R", f"mfree >{r}/M0",
+    lines = ["-x", "* WDK selftest: results in /dd/DEV/WDK/R", f"mfree >{r}/M0",
              f"date -t >{r}/T0",
              # 1. C
              f"chd {ex}", f"wcc hello.c -f={r}/hello >{r}/CO >>{r}/CE",
@@ -485,9 +487,9 @@ def check(dsk, platform, n=None):
         print("    " + err("MK", "MKE", "MOE"))
 
     hl = text(f"{r}/HL") or ""
-    ok = "devsys assembler" in hl
+    ok = "WDK assembler" in hl
     bad += not ok
-    print(f"  help was: {'devsys entry' if ok else 'MISSING: ' + hl[:100]!r}")
+    print(f"  help was: {'WDK entry' if ok else 'MISSING: ' + hl[:100]!r}")
 
     times = [(text(f"{r}/T{k}") or "").strip() for k in range(6)]
     try:
@@ -522,7 +524,7 @@ def check(dsk, platform, n=None):
     hosts = {"ncl": "ncl.l", "nclf": "nclf.l", "cgfx": "cgfx.l"}
     built = os.path.join(res, "n9c.l")
     if not get(f"{dsk},{D}/N9C/obj/n9c.l", built):
-        print("  mklib: not run (no /dd/DEVSYS/N9C/obj/n9c.l)")
+        print("  mklib: not run (no /dd/DEV/WDK/N9C/obj/n9c.l)")
     else:
         ncl.build_lib("ncl")
         ncl.build_lib("nclf")
@@ -596,7 +598,7 @@ def main():
                     help="build, check: the machine (sets main's -Dk2 or -Djr2)")
     ap.add_argument("--out", default=os.path.join(HERE, "out", "devsys_k2.dsk"))
     ap.add_argument("--add", action="append", default=[],
-                    help="build: another file for /dd/DEVSYS (repeatable)")
+                    help="build: another file for /dd/DEV/WDK (repeatable)")
     a = ap.parse_args()
     if a.cmd == "build":
         if subprocess.run(["make", "-s", "-f", "GNUmakefile"], cwd=native.NATIVE).returncode:

@@ -269,3 +269,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-09 — ch 7 "One library, one default (D116)": wcc defaults to CMOC's convention, -W for Microware's (links whatever clib.l is installed, e.g. the mega disk's CoCoC), clib/ removed; _strass and stdarg.h as what a compiler must supply itself.
 - 2026-12-10 — ch 7 "Your programs on the new library (D116)": extra getstat/setstat arguments harmless because the caller pops; struct assignment copies the struct, not a pointer (keytest's newstat = oldstat)
 - 2026-12-10 — ch 7 "Returning a struct, and arithmetic the compiler does itself (D117)": static buffer vs hidden pointer, why initialisers need folding, 32-bit truncation on Linux, the cost of long operations on the 6809, the !5L bug.
+- 2026-12-10 — ch 7 "A name and a place on the disk: /dd/DEV/WDK (D118)": WDK as the package name, /dd/DEV for development kits, what stays in CMDS/LIB/DEFS and why.

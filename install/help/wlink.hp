@@ -1,6 +1,6 @@
 @WLINK
 Syntax: wlink <file>... [<opts>]
-Usage : devsys linker: ROF objects and libraries into an OS-9 module
+Usage : WDK linker: ROF objects and libraries into an OS-9 module
 Opts  : -o=<path>   output module (a bare name goes to /dd/cmds)
         -l=<file>   library (.l: objects one after another)
         -n=<name>   module name      -e=<n>  edition

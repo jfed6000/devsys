@@ -1,4 +1,5 @@
-devsys: build NitrOS9 Level 2 programs on the F256 itself
+WDK, the Wild Development Kit: build NitrOS9 Level 2 programs on
+the F256 itself
 
 The tools (in /dd/CMDS; "help NAME" describes each):
   was     the assembler: lwasm's syntax (NitrOS9's sources) and RMA's
@@ -18,35 +19,35 @@ Where things are:
                       wcstart.r and wcrt.l (CMOC's convention); and
                       NitrOS9 main's alib.l, net.l, wildbitsl2.l
                       (wcc -W compiles in Microware's convention and
-                      links cstart.r and clib.l, which devsys doesn't
+                      links cstart.r and clib.l, which the WDK doesn't
                       supply: CoCoC's or Microware's, if installed)
-  /dd/DEVSYS/N9C      nitros9-c-libs' library sources; to rebuild all
+  /dd/DEV/WDK/N9C     nitros9-c-libs' library sources; to rebuild all
                       three libraries on this machine (about 10 minutes):
-                        chd /dd/DEVSYS/N9C
+                        chd /dd/DEV/WDK/N9C
                         shell <mklib
   /dd/SYS/wcc68.msg   the C compiler's error messages
   /dd/SYS/n9mod.opt   was options for a NitrOS9 module source
   /dd/SYS/n9obj.opt   was options for a NitrOS9 object source (section)
-  /dd/DEVSYS/EX       the examples below
+  /dd/DEV/WDK/EX      the examples below
 
 A NitrOS9 module ("mod", "use defsfile"):
-  chd /dd/devsys/ex
+  chd /dd/dev/wdk/ex
   was hello.asm --args=/dd/sys/n9mod.opt -o=hello
   attr hello e pe
-  /dd/devsys/ex/hello      (a bare name runs from /dd/CMDS)
+  /dd/dev/wdk/ex/hello      (a bare name runs from /dd/CMDS)
 
 An object program linked with NitrOS9's libraries (grep, from main):
   was grep.as --args=/dd/sys/n9obj.opt -o=grep.o
-  wlink grep.o -l=/dd/lib/wildbitsl2.l -l=/dd/lib/net.l -l=/dd/lib/alib.l -o=/dd/devsys/ex/grep
-  /dd/devsys/ex/grep -n "was" /dd/devsys/README
+  wlink grep.o -l=/dd/lib/wildbitsl2.l -l=/dd/lib/net.l -l=/dd/lib/alib.l -o=/dd/dev/wdk/ex/grep
+  /dd/dev/wdk/ex/grep -n "was" /dd/dev/wdk/README
 
 A C program:
-  wcc hello.c -f=/dd/devsys/ex/hi
-  /dd/devsys/ex/hi
+  wcc hello.c -f=/dd/dev/wdk/ex/hi
+  /dd/dev/wdk/ex/hi
   wcc hello.c -w             (only checks for errors)
 
 make (C and assembly, see EX/M/makefile):
-  chd /dd/devsys/ex/m
+  chd /dd/dev/wdk/ex/m
   make
   mkdemo
 
@@ -64,9 +65,9 @@ Good to know:
 - OS-9 will not redirect into a file that exists: delete it first.
 - A command longer than the shell's line (about 200 characters): put
   the arguments in a file, one or more a line, and give was, wlink or
-  wcc --args=FILE (wcc -s ed.r --args=objs -f=/dd/devsys/ex/ed).
+  wcc --args=FILE (wcc -s ed.r --args=objs -f=/dd/dev/wdk/ex/ed).
 - NitrOS9's grep (and one built from grep.as) ends with an error
   number such as ERROR #115 even when it worked: a bug in main's
   alib (FGETS_NOCR loses the end-of-file code), not in the build.
-- /dd/DEVSYS/selftest checks the whole disk (results in
-  /dd/DEVSYS/R). It runs once per card write.
+- /dd/DEV/WDK/selftest checks the whole disk (results in
+  /dd/DEV/WDK/R). It runs once per card write.
