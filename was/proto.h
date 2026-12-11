@@ -57,7 +57,7 @@ int end_rept(void);
 /* file_io.c */
 void GetOpts(unsigned _argc, char **_argv);
 FILE *f_opn(const char *fna, char *fmo);
-FILE *u_opn(char *fna, char *fmo);
+FILE *u_opn(char *fna);
 void pagehdr(void);
 void newline(void);
 int getsrcline(void);
@@ -95,7 +95,7 @@ void cond_skip(int n);
 unsigned bank_mark(void);
 unsigned bank_after(unsigned h, int size);
 SYMH sym_after(SYMH h);
-FILE *u_find(char *fna, char *fmo);
+FILE *u_find(char *fna, char *from);
 
 /* preload.c */
 void preload_add(char *file);

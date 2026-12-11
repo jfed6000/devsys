@@ -5,6 +5,8 @@ Usage : WDK assembler: NitrOS9's sources (lwasm syntax) and RMA's
 Opts  : -o=<path>    write the module or ROF object to path
         -l           print a listing      -s  print the symbol table
         -i=<dir>     look for "use" files in dir as well
+                     ("use" looks beside the using file, then
+                     in the current directory, then each -i)
         -D<sym>[=val] define sym
         --pragma=<list>  lwasm pragmas, as in NitrOS9's makefiles
         --args=<file>    read more options from file

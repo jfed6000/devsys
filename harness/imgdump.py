@@ -58,10 +58,13 @@ def main():
             t, m, v, n = r.sym()
             print(f"  defined before:  {n:12} typ {t:02x} msk {m:02x} value {v:#x}")
         elif tag == "F":
-            use, p = r.name(), r.name()
+            use = r.name()
+            frm = r.name() if ver >= 4 else ""     # D126: the file doing the use
+            p = r.name()
             st = r.d[r.i:r.i + 9]
             r.i += 9
-            print(f"  file  {use:12} {p}  stamp {st.hex()}")
+            print(f"  file  {use:12} {p}  stamp {st.hex()}"
+                  + (f"  (use in {frm})" if frm else ""))
         elif tag == "T":
             kind = chr(r.byte())
             print(f"  {'nam' if kind == 'n' else 'ttl'}   {r.name()!r}")

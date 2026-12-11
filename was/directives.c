@@ -847,8 +847,7 @@ do_use (ZILCH)
 
     if ( ! img_use (SrcChar))
     {
-        *(ThisFile++) = SrcFile;
-        SrcFile = u_opn (SrcChar, "r");
+        SrcFile = u_opn (SrcChar);     /* pushes the includer */
 
         if (ImgRec)
         {

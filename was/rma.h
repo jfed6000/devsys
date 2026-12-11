@@ -171,6 +171,7 @@ extern char *ImgName,       /* --defsimg=FILE */
             ImgOn;          /* report changes to symbols */
 extern FILE **ImgBase;      /* use-file stack level of the recorded use */
 extern char UsePath[];      /* path u_find() opened (file_io.c) */
+extern char *UseFrom;       /* the file doing u_opn()'s use (file_io.c) */
 
 /* lwasm pragmas set with --pragma= (file_io.c GetOpts) */
 GLOBAL char PragExport,     /* export: section labels are exported */

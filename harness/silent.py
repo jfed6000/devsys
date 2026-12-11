@@ -451,6 +451,35 @@ def check_macros():
     return bad == 0 and not left, f"{bad} of 12 concurrent runs differ, {len(left)} work files left"
 
 
+def check_usedir():
+    """D126: a use-file is looked for first in the directory of the file
+    doing the use, as lwasm does, then the current directory and -i=. A
+    source assembled from another directory (lib/obj, as nitros9-c-libs'
+    makefile does) uses ../include/a.d, which uses b.d: lwasm takes
+    include/b.d, not the b.d in the current directory. Host was and
+    native was (in the model) against lwasm's raw output."""
+    d = os.path.join(WORK, "usedir")
+    files = {"include/a.d": "FROMA equ 1\n use b.d\n",
+             "include/b.d": "FROMB equ 7\n",
+             "lib/obj/b.d": "FROMB equ 9\n",
+             "lib/x.asm": " use ../include/a.d\n fcb FROMA,FROMB\n"}
+    for name, text in files.items():
+        os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True)
+        open(os.path.join(d, name), "w").write(text)
+    obj = os.path.join(d, "lib", "obj")
+    run([lwdiff.DEFAULT_LWASM, "--format=raw", "--output=l.raw", "../x.asm"], obj)
+    run([LAS, "--lwasm", "-o=w.raw", "../x.asm"], obj)
+    n = os.path.join(d, "n")
+    for name in files:
+        cr_copy(os.path.join(d, name), os.path.join(n, name))
+    os9run(n, "lib/obj", os.path.join(NATIVE, "bin", "was"), ["--lwasm", "-o=n.raw", "../x.asm"],
+           os.path.join(n, "out"))
+    got = [open(f, "rb").read() if os.path.exists(f) else b"" for f in
+           (os.path.join(obj, "l.raw"), os.path.join(obj, "w.raw"), os.path.join(n, "lib/obj/n.raw"))]
+    ok = got[0] == b"\x01\x07" and got[1] == got[0] and got[2] == got[0]
+    return ok, f"lwasm {got[0].hex()}, was {got[1].hex()}, native was {got[2].hex()}"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--keep", action="store_true", help=f"keep {WORK}")
@@ -469,7 +498,7 @@ def main():
                         ("cmocasm", check_cmocasm), ("c99init", check_c99init),
                         ("ucinc", check_ucinc), ("regcmp", check_regcmp),
                         ("synerr", check_synerr), ("volatile", check_volatile),
-                        ("lconv", check_lconv)):
+                        ("lconv", check_lconv), ("usedir", check_usedir)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

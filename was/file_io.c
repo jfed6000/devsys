@@ -590,42 +590,44 @@ f_opn (fna, fmo)
     return fptr;
 }
 
-/* Find and open a use-file: the name as given, else in each include
- * directory. Returns the FILE * (UsePath is the path opened), or 0.
+/* Find and open a use-file (D126, lwasm's order): in the directory of
+ * the file doing the use (from: the part of its path up to the last
+ * '/'; none if the name is absolute or from has no directory, which is
+ * the name as given), then in each include directory, the first of
+ * them "." (rma_main.c). Returns the FILE * (UsePath is the path
+ * opened), or 0.
  */
 
 char UsePath[128];
 
 FILE *
 #ifndef _OS9
-u_find(char *fna, char *fmo)
+u_find(char *fna, char *from)
 #else
-u_find(fna, fmo)
+u_find(fna, from)
     char *fna,
-         *fmo;
+         *from;
 #endif
 {
      FILE           *fptr;
+     register char  *p;
      int            i;
 
-    /* First try the raw entry */
-
-    strncpy(UsePath, fna, sizeof (UsePath) - 1);
-
-    if ((fptr = fopen(UsePath, fmo)) != 0)
+    for (i = -1; i < inccount; ++i)
     {
-        return fptr;
-    }
+        if (i < 0)
+        {
+            p = ((*fna != '/') && (p = rindex (from, '/'))) ? p + 1 : from;
+            *UsePath = '\0';
+            strncat (UsePath, from, p - from);
+        }
+        else
+        {
+            sprintf (UsePath, "%s/", incdirs[i]);
+        }
 
-    /* Try each include-path to open the use-file */
-
-    for (i = 0; i < inccount; i++)
-    {
-        /* Prepend include dirs in front */
-
-        sprintf(UsePath, "%s/%s", incdirs[i], fna);
-
-        if ((fptr = fopen(UsePath, fmo)) != 0)
+        if ((strlen (UsePath) + strlen (fna) < sizeof (UsePath)) &&
+            (fptr = fopen (strcat (UsePath, fna), "r")))
         {
             return fptr;
         }
@@ -634,21 +636,66 @@ u_find(fna, fmo)
     return 0;
 }
 
-/* Open a use-file; it is an error if it can't be found */
+/* The directory of each open use-file, for u_find (D126): FilDir[n]
+ * for level n of the use stack (n = ThisFile - FrstFil; level 0, the
+ * source file, is CurSrcName, whose directory u_find takes): the part
+ * of UsePath up to its last '/' ("" for none), kept once for the whole
+ * run in DirList (getmem: a run meets few directories, and was's data,
+ * stack and heap share one 8K block, D37). UseFrom is the including
+ * file's of the use u_opn opened last (defsimg.c records it).
+ */
+
+static char *FilDir[13];
+static char *DirList;           /* each: the next one's address, the text */
+char *UseFrom;
+
+static char *
+#ifndef _OS9
+dirof (int n)
+#else
+dirof (n)
+    int n;
+#endif
+{
+    register char *p;
+
+    for (p = DirList; p; p = *(char **) p)
+    {
+        if ( ! strncmp (p + sizeof (char *), UsePath, n) && ! p[sizeof (char *) + n])
+        {
+            return p + sizeof (char *);
+        }
+    }
+
+    p = (char *) getmem (n + 1 + sizeof (char *));
+    *(char **) p = DirList;
+    DirList = p;
+    p += sizeof (char *);
+    *p = '\0';
+    return strncat (p, UsePath, n);
+}
+
+/* Open a use-file and make it the current file, its includer pushed;
+ * it is an error if it can't be found */
 
 FILE *
 #ifndef _OS9
-u_opn(char *fna, char *fmo)
+u_opn(char *fna)
 #else
-u_opn(fna, fmo)
-    char *fna,
-         *fmo;
+u_opn(fna)
+    char *fna;
 #endif
 {
      FILE           *fptr;
+     register char  *p;
+     char           **fp = &FilDir[ThisFile - FrstFil];
 
-    if ((fptr = u_find(fna, fmo)) != 0)
+    p = *fp ? *fp : (char *) CurSrcName;
+
+    if ((fptr = u_find (fna, UseFrom = p)))
     {
+        fp[1] = dirof ((p = rindex (UsePath, '/')) ? p + 1 - UsePath : 0);
+        *(ThisFile++) = SrcFile;
         return fptr;
     }
 

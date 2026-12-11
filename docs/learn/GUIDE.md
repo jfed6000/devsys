@@ -275,3 +275,5 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-10 — "Where output goes" rewritten, new "Why it used to be different (D123)": fopen's "x" mode, build vs install, make's execution-directory lookup; glossary "execution directory" updated.
 - 2026-12-10 — "Building NitrOS9 on the F256: a generated recipe (D124)": GNU make features our make lacks, generating from a dry run, make's 1,024-character buffer vs the shell's line, MAXARGS 30 and options files.
 - 2026-12-10 — "The last difference between Linux and the F256 (D125)": a long constant made an int, 32-bit vs 16-bit int in the compiler, clra/clrb vs ldd #0, wco68 sharing function endings.
+- 2026-12-11 — "Where use looks for a file (D126)": lwasm's search order (the including file's directory first), the room it took (stack checks, one 8K data block), image format 4; "Why was's short ,pcr is left alone".
+- 2026-12-11 — "Three layers between printf and the screen": stdio buffering, SCF's line editing (I$WritLn vs I$Write, LF to CR LF), the driver's control codes ($09 cursor up on VTIO, a tab on a serial terminal); CMOC's LF, wcc's CR, tabs.

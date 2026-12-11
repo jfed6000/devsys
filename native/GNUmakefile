@@ -64,8 +64,11 @@ was_MEM		:= 8
 # hottest calls, and the 6-byte check per function is room was needs: the
 # module must stay at most 48,384 bytes (6 blocks ending by $FD00, D37).
 # labels, sizing and macros joined for lwasm's export/extern (D76): none
-# asks more than 32 bytes beyond the check's 64-byte margin
-was_NOCHECK	:= symtab bank defsimg module preload findcmd labels sizing macros registers
+# asks more than 32 bytes beyond the check's 64-byte margin; directives
+# for lwasm's use-file search (D126): its largest frame is 66 bytes, and
+# its calls into expressions reach numeric's checked functions
+was_NOCHECK	:= symtab bank defsimg module preload findcmd labels sizing macros registers \
+		   directives
 
 wlink_DIR	:= $(DEVSYS)/wlink
 wlink_OBJS	:= rlink_main globals rl_02 rl_03 misc rl_05 util lwsel bigbuf

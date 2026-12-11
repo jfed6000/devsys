@@ -50,7 +50,8 @@
  * Not when listing: pass 2 lists the defs' lines.                  *
  *                                                                  *
  * File: "LASI", a byte '1' once complete, version, options, the    *
- * use's name, then tagged records: P, F and T (nam/ttl lines, done *
+ * use's name, then tagged records: P, F (a use: its name, the     *
+ * file doing it, the path, the stamp), T (nam/ttl lines, done      *
  * again on loading), G (counters, conditionals), S (the symbols    *
  * created), Z, E (end). Values are in the machine's byte order: an *
  * image is for the machine that made it (its dates are, too).      *
@@ -64,9 +65,10 @@
 #endif
 
 /* The file starts "LASI", '0' ('1' once complete), the version (3:
- * since D55 the symbols' types keep sizing's SZ_CODE) */
-#define MAGIC   "LASI0\003"
-#define DONE    "LASI1\003"
+ * since D55 the symbols' types keep sizing's SZ_CODE; 4: since D126 an
+ * F record names the file doing the use) */
+#define MAGIC   "LASI0\004"
+#define DONE    "LASI1\004"
 #define DIFFMAX 64              /* symbols pass 2 may change */
 
 /* States */
@@ -491,7 +493,7 @@ files (check)
      int check;
 #endif
 {
-    char buf[128], st[9], st2[9];
+    char buf[128], from[128], st[9], st2[9];
     register char *t;
     int c;
     FILE *f;
@@ -513,13 +515,16 @@ files (check)
             continue;
         }
 
-        /* the use's name, the path it resolved to, the stamp */
+        /* the use's name, the file doing it ("": the source file; D126:
+         * the search starts in its directory), the path it resolved to,
+         * the stamp */
 
         gets0 (buf, sizeof (buf));
+        gets0 (from, sizeof (from));
 
         if (check)
         {
-            if ( ! (f = u_find (buf, "r")))
+            if ( ! (f = u_find (buf, *from ? from : (char *) CurSrcName)))
             {
                 return -1;
             }
@@ -819,6 +824,7 @@ img_file (use)
 
     pc ('F');
     puts0 (use);
+    puts0 (UseFrom == CurSrcName ? "" : UseFrom);
     puts0 (UsePath);
     wr (st, 9);
 }
