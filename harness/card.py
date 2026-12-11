@@ -337,7 +337,7 @@ def build(image, out, platform, extra=()):
               f'{r}/{OBJPROG} -n "selftest" /dd/{D}/README >{r}/GO >>{r}/GOE',
               f"date -t >{r}/T4",
               # 5. make
-              f"chd {ex}/M", f"make >{r}/MK >>{r}/MKE", f"mkdemo >{r}/MO >>{r}/MOE",
+              f"chd {ex}/M", f"make >{r}/MK >>{r}/MKE", f"{ex}/M/mkdemo >{r}/MO >>{r}/MOE",
               f"date -t >{r}/T5", f"help was >{r}/HL"]
     # free RAM after: less than before means a tool kept blocks (F$DelRAM)
     lines += [f"mfree >{r}/M1", f"mmap >{r}/MM", f"echo done >{r}/DONE"]

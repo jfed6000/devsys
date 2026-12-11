@@ -34,7 +34,7 @@ A NitrOS9 module ("mod", "use defsfile"):
   chd /dd/dev/wdk/ex
   was hello.asm --args=/dd/sys/n9mod.opt -o=hello
   attr hello e pe
-  /dd/dev/wdk/ex/hello      (a bare name runs from /dd/CMDS)
+  /dd/dev/wdk/ex/hello      (the shell runs a bare name only from /dd/CMDS)
 
 An object program linked with NitrOS9's libraries (grep, from main):
   was grep.as --args=/dd/sys/n9obj.opt -o=grep.o
@@ -42,14 +42,16 @@ An object program linked with NitrOS9's libraries (grep, from main):
   /dd/dev/wdk/ex/grep -n "was" /dd/dev/wdk/README
 
 A C program:
-  wcc hello.c -f=/dd/dev/wdk/ex/hi
+  chd /dd/dev/wdk/ex
+  wcc hello.c -f=hi
   /dd/dev/wdk/ex/hi
+  wcc hello.c -f=/dd/cmds/hi   (installs it: then "hi" runs it)
   wcc hello.c -w             (only checks for errors)
 
 make (C and assembly, see EX/M/makefile):
   chd /dd/dev/wdk/ex/m
   make
-  mkdemo
+  /dd/dev/wdk/ex/m/mkdemo
 
 Good to know:
 - An options file holds NitrOS9 main's -D settings and pragmas, the
@@ -59,9 +61,10 @@ Good to know:
   fast. It is used when nothing is defined before "use defsfile" and
   the options are the same; otherwise was reads the defs as usual.
   After a defs file changes, the next assembly records it again.
-- was writes its output to the current directory; wlink and wcc -f=
-  write a bare name to the execution directory (/dd/CMDS), so give
-  them a full path to put the program somewhere else.
+- was, wlink and wcc -f= write a bare name to the current directory.
+  The shell runs a program by name only from /dd/CMDS, so run one of
+  yours by its path, or install it there (-f=/dd/cmds/NAME, or copy
+  it and "attr NAME e pe").
 - OS-9 will not redirect into a file that exists: delete it first.
 - A command longer than the shell's line (about 200 characters): put
   the arguments in a file, one or more a line, and give was, wlink or

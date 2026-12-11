@@ -30,10 +30,18 @@ extern void getref();          /* (def_ref *ref, char *filename) */
 #   define SETSIZE(fd, n) ftruncate (fd, n)
 #endif
 
+/* The output goes to the current directory on both machines (owner,
+ * 2026-12-10, D123): "wx+" put a bare -o=name in the execution
+ * directory, as Microware's rlink and cc did, and gave the file its
+ * execute attributes; on OS-9 those are now set after the open, as "x"
+ * gave them: e pe r w pr (RBF's SS.Attr takes them in X) */
+#define WMODE "w+"
 #ifdef _OS9
-#   define WMODE "wx+"
+/* 0x2F: S_IREAD 0x01 | S_IWRITE 0x02 | S_IEXEC 0x04 | S_IOREAD 0x08 |
+ * S_IOEXEC 0x20 (their fcntl.h, whose os.h clashes with our types) */
+#   define OUTATTR(fp) _ss_attr (fileno (fp), (char *) 0x2F)
 #else
-#   define WMODE "w+"
+#   define OUTATTR(fp)
 #endif
 
 
@@ -85,6 +93,7 @@ wrtlwmod()
     {
         fatal("can't create output file");
     }
+    OUTATTR(OutFile);
 
     if (SETSIZE(fileno(OutFile), o9_int(mod_hdr.m_size)))
     {
@@ -186,6 +195,7 @@ wrtmodule()
     {
         fatal("can't create output file");
     }
+    OUTATTR(OutFile);
 
 #ifdef _OS9
     if (!OutFile->_base)        /* as InFile's (readrofs, rl_02.c) */

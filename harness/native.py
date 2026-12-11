@@ -16,7 +16,8 @@ Suites (default: all):
   cc    native wcc compiles and links a small C program (native/hello.c)
         with the whole native chain (wcpp, wcc68, wco68, was, wlink); the
         module must equal the one the host passes build from the same
-        source, and it must run. wcc's wlink puts it in /dd/CMDS
+        source, and it must run. wcc's wlink puts it in the current
+        directory (D123), so it runs by its path
 
   self  step 17: every tool built on the F256 by make (wcc, native
         wlink); each object must equal the host passes', each module the
@@ -259,8 +260,7 @@ def suite_link(dsk):
         put(names, f"{dsk},T/L{t}/names", text=True)
         for o in order:
             put(os.path.join(NATIVE, "obj", t, o + ".r"), f"{dsk},T/L{t}/{o}.r")
-        # A full -o path: on OS-9 a bare name goes to the execution
-        # directory (wlink opens it with mode "x"), i.e. into /dd/CMDS
+        # A full -o path (a bare one goes to the current directory, D123)
         mem = subprocess.run(["make", "-s", "-f", "GNUmakefile", f"printmem-{t}"],
                              cwd=NATIVE, capture_output=True, text=True).stdout.strip()
         lines += [f"chd /dd/T/L{t}",
@@ -336,7 +336,7 @@ def suite_cc(dsk):
     for name, src, _ in CC_PROGS:
         put(src, f"{dsk},T/C/{name}.c", text=True)
         lines += [f"wcc {name}.c -f={name} >{name}.out >>{name}.err",
-                  f"{name} >{name}.run >>{name}.rerr"]
+                  f"/dd/T/C/{name} >{name}.run >>{name}.rerr"]
     # The devsys disk's pipes and /nil (D44): wcc -w sends wcc68's output
     # to /nil; a shell pipeline needs PipeMan, Piper and Pipe
     lines += ["wcc hello.c -w >w.out >>w.err", "echo w done >w.ok",
@@ -348,7 +348,7 @@ def suite_cc(dsk):
             ref = host_cc(name, src)
             out = os.path.join(WORK, "cc", name)
             os.makedirs(os.path.dirname(out), exist_ok=True)
-            ok = get(f"{dsk},CMDS/{name}", out)
+            ok = get(f"{dsk},T/C/{name}", out)
             same = ok and (name in CC_DATED
                            or open(out, "rb").read() == open(ref, "rb").read())
             printed = (os9_text(f"{dsk},T/C/{name}.run") or "").strip()
@@ -421,11 +421,11 @@ def suite_ncl(dsk):
     lines = ["chd /dd/T/M"]
     for n in NCL_PROGS:
         put(os.path.join(ncl.SRC, "unittest", n + ".c"), f"{dsk},T/M/{n}.c", text=True)
-        # its own file name (cc's hello is in CMDS too), the module's name
-        # as the host build's
+        # in the current directory (D123), run by its path; the module's
+        # name as the host build's
         flt = " -F" if n in ncl.FLOAT_TESTS else ""      # floats (D94)
         lines += [f"wcc -C{flt} -s -2 {n}.c -f=nc_{n} -n={n} >{n}.cout >>{n}.cerr",
-                  f"nc_{n} >>>-{n}.out"]
+                  f"/dd/T/M/nc_{n} >>>-{n}.out"]
 
     def check():
         good = 0
@@ -434,7 +434,7 @@ def suite_ncl(dsk):
             ref = os.path.join(ncl.WORK, "CMDS", n)
             out = os.path.join(WORK, "ncl", n)
             os.makedirs(os.path.dirname(out), exist_ok=True)
-            got = get(f"{dsk},CMDS/nc_{n}", out)
+            got = get(f"{dsk},T/M/nc_{n}", out)
             same = not err and got and open(out, "rb").read() == open(ref, "rb").read()
             text = (os9_text(f"{dsk},T/M/{n}.out") or "").strip()
             ok, fails = ncl.verdict(n, text)
@@ -543,7 +543,7 @@ def suite_ncllib(dsk):
     put(os.path.join(ncl.SRC, "unittest", "hello.c"), f"{dsk},T/L/hello.c", text=True)
     lines += ["chd /dd/T/L/obj", "del /dd/LIB/n9c.l", "copy n9c.l /dd/LIB/n9c.l", "chd /dd/T/L",
               "wcc -C -s -2 hello.c -f=nl_hello -n=hello >hello.cout >>hello.cerr",
-              "nl_hello >>>-hello.out"]
+              "/dd/T/L/nl_hello >>>-hello.out"]
 
     def check():
         ok = True
@@ -626,7 +626,7 @@ def suite_nclutils(dsk):
         cmd = next((c for c in runs if c.split()[0] == n and "edout" not in c), None)
         if cmd:
             tried[n] = cmd
-            lines.append(f"nu_{cmd} >-{n}.run >>-{n}.rerr")
+            lines.append(f"/dd/T/G/u/nu_{cmd} >-{n}.run >>-{n}.rerr")
     for d in ncl.UTIL_DIRS:
         lines.append(f"chd /dd/T/G/{d}")
         for f in sorted(os.listdir(os.path.join(u, d))):
@@ -642,7 +642,8 @@ def suite_nclutils(dsk):
             f.write("\n".join(f"obj/{m}.r" for m in srcs) + "\n")
         put(path, f"{dsk},T/G/{d}/link.args", text=True)
         lines.append(f"wcc -C -s -2 --args=link.args -f=nu_{d} -n={d} >-link.out >>-link.err")
-    lines += ["chd /dd/T/G/u", "nu_ed <edcmds >-ed.run >>-ed.rerr", "nu_cat edout >-edcat.run"]
+    lines += ["chd /dd/T/G/u", "/dd/T/G/ed/nu_ed <edcmds >-ed.run >>-ed.rerr",
+              "/dd/T/G/u/nu_cat edout >-edcat.run"]
 
     def check():
         tmp = os.path.join(WORK, "nclutils")
@@ -668,7 +669,7 @@ def suite_nclutils(dsk):
         good, ran, bad = 0, 0, []
         for n in single:
             out = os.path.join(tmp, n)
-            same = get(f"{dsk},CMDS/nu_{n}", out) and \
+            same = get(f"{dsk},T/G/u/nu_{n}", out) and \
                 open(out, "rb").read() == open(os.path.join(ncl.WORK, "UCMDS", n), "rb").read()
             right = True
             if n in tried:
@@ -704,7 +705,7 @@ def suite_nclutils(dsk):
                 else:
                     bad.append(m)
             out = os.path.join(tmp, "nu_" + d)
-            linked = get(f"{dsk},CMDS/nu_{d}", out) and \
+            linked = get(f"{dsk},T/G/{d}/nu_{d}", out) and \
                 open(out, "rb").read() == open(os.path.join(ncl.WORK, "UCMDS", d), "rb").read()
             print(f"nclutils: {d} {good} of {len(srcs)} files compiled on the F256 identical "
                   f"to the host's; linked through wcc --args "
@@ -730,10 +731,13 @@ def suite_make(dsk):
     os9("makdir", f"{dsk},T/M", check=False)
     for f in ("main.c", "util.c", "utilbad.c", "dbl.a", "makefile"):
         put(os.path.join(MAKEDIR, f), f"{dsk},T/M/{f}", text=True)
+    # D123: prog is built in /dd/T/M and run by its path; before step 2 a
+    # newer prog in /dd/CMDS must not hide it (make looked there first)
     lines = ["chd /dd/T/M",
-             "make >m1.out >>m1.err", "prog >r1 >>r1.err",
+             "make >m1.out >>m1.err", "/dd/T/M/prog >r1 >>r1.err",
              "sleep 3700", "touch util.c",
-             "make >m2.out >>m2.err", "prog >r2 >>r2.err",
+             "copy prog /dd/CMDS/prog", "touch /dd/CMDS/prog",
+             "make >m2.out >>m2.err", "/dd/T/M/prog >r2 >>r2.err", "del /dd/CMDS/prog",
              # copy keeps the source's date, older than util.r: touch it
              "sleep 3700", "del util.c", "copy utilbad.c util.c", "touch util.c",
              "make >m3.out >>m3.err", "echo after >m3.ok"]
@@ -746,7 +750,8 @@ def suite_make(dsk):
             ("first make builds everything",
              all(w in m1 for w in ("main.c", "util.c", "dbl.a", "-f=prog")) and
              text("r1") == "prog: 5 42"),
-            ("after touching util.c, make compiles only util.c and relinks",
+            ("after touching util.c, make compiles only util.c and relinks"
+             " (a newer prog in /dd/CMDS doesn't count)",
              "util.c" in m2 and "main.c" not in m2 and "dbl.a" not in m2 and
              "-f=prog" in m2 and text("r2") == "prog: 5 42"),
             ("a failing compile stops make before the link",

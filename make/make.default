@@ -14,7 +14,8 @@ LFLAGS =
 RMA = was
 RFLAGS =
 * Directories to use for executables and .r files.
-* Note: ODIR is relative to current exec dir; RDIR is  relative to data dir
+* Both are relative to the current (data) directory (D123: ODIR was
+* relative to the execution directory, where wcc wrote a program)
 ODIR =
 RDIR =
 

@@ -1,7 +1,7 @@
 @WCC
 Syntax: wcc [<opts>] <file>...
 Usage : C compiler: wcpp, wcc68p1, wcc68p2, wco68, was and wlink
-Opts  : -f=<path>  output program (a bare name goes to /dd/cmds)
+Opts  : -f=<path>  output program (a bare name: the current directory)
         -r         stop at the .r object    -a  stop at assembly
         -w         check for errors only    -k  K&R C (not C89)
         -dSYM[=v]  define SYM               -o  don't optimize

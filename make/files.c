@@ -157,8 +157,10 @@ struct name *          np;
        suff=suffix(np->n_name);
        fullname[0]='\0';
        
+       /* devsys (D123): a program is looked for in the current
+        * directory (or ODIR), as wcc and wlink now write it there; it
+        * was the execution directory first, then the data directory */
        if ((suff == (char *)0 ) && (rules)) { /* Is this an executable? */
-               mode = 4;
                strcpy(fullname,object_dir);
                if (strlen(object_dir) != 0)
                        strcat(fullname,"/");
@@ -169,8 +171,7 @@ struct name *          np;
        }
        strcat(fullname,np->n_name);
 
-       if (((fd = open(fullname, mode)) < 0) &&   /* Check mode first */
-           ((fd = open(fullname,  0  )) < 0))    /* Then data dir */
+       if ((fd = open(fullname, mode)) < 0)
        {
                if (errno != E_PNNF)
                        fatal("Can't open %s with mode %d; error %d",
@@ -245,7 +246,7 @@ struct name *          np;
                fullname[0]='\0';
 
                if ((suff == (char *)0 ) && (rules)) { /* Is this an exec? */
-                       mode = 4;
+                       /* devsys (D123): the current directory, as above */
                        strcpy(fullname,object_dir);
                        if (strlen(object_dir) != 0)
                                strcat(fullname,"/");
