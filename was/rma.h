@@ -187,6 +187,8 @@ GLOBAL char InModule,   /* between mod and emod */
             InTop,      /* lwasm mode, outside a module: code allowed */
             TopPending, /* switch to InTop at the start of the next line */
             UsedModule, /* this file has a module: raw output, no ROF */
+            ModOrSect,  /* pass 1 saw a mod or a section: not lwasm's raw
+                         * format, where rmb writes zeros (D122) */
             SawPsect;   /* this file has a psect */
 
 /* The address of the line being assembled, which branch and ",pcr"

@@ -170,7 +170,7 @@ mod_pass (ZILCH)
 {
     if ( ! Pass2)
     {
-        SawPsect = UsedModule = 0;
+        SawPsect = UsedModule = ModOrSect = 0;
         CondCount = 0;
     }
 
@@ -278,7 +278,7 @@ do_mod (ZILCH)
     DataCtr = 0;
     CurntOrg = &DataCtr;
     InModule = 1;
-    UsedModule = 1;
+    UsedModule = ModOrSect = 1;
     ModCrc[0] = ModCrc[1] = ModCrc[2] = 0xff;
 
     ModBytes[0] = 0x87;
@@ -379,9 +379,30 @@ mod_emod (ZILCH)
 int
 mod_rmb (ZILCH)
 {
+    register unsigned n;
+
     NumBytes = 0;
     WhereLoc = CODENT | DIRENT;
-    return do_rmb ();
+
+    if ( ! do_rmb ())
+    {
+        return 0;
+    }
+
+    /* lwasm's raw format (a file with no module and no section) writes
+     * rmb's bytes as zeros, so later bytes stay at their addresses; in
+     * --format=os9 a top-level rmb writes nothing, as here (D122). Pass 2
+     * only: pass 1 has seen the whole file. The counter moved in do_rmb */
+
+    if (Pass2 && LwasmMode && ! ModOrSect)     /* in a module: ModOrSect */
+    {
+        for (n = (unsigned) NmbrInt; n; --n)     /* a count fits 16 bits */
+        {
+            mod_write ("", 1);
+        }
+    }
+
+    return 1;
 }
 
 /* ******************************************************************** *

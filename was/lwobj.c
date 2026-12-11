@@ -296,7 +296,7 @@ do_section (ZILCH)
     }
 
     leave_section ();
-    InSection = 1;
+    InSection = ModOrSect = 1;
     SecOrgBad = 0;
 
     /* A number for each section name, for sizing.c: lwasm can only

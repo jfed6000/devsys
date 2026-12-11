@@ -78,6 +78,10 @@ proof for the native chain (native.py cc builds and runs longret.c).
               pointer, cut to 32 bits, crashed the code generator. Run
               from a directory with a long path: the message names the
               whole file (it was cut at 30 characters, FNAMESIZE).
+ 23. rawrmb   was writes a raw file's rmb as zeros, as lwasm's raw format
+              (D122; it skipped them, moving later bytes up), and still
+              nothing for a module file's top-level rmb: both against
+              lwasm's own output.
 
   python3 harness/silent.py [--keep]
 """
@@ -328,6 +332,26 @@ def check_export():
                 f"{'same' if ours == theirs else 'DIFFERENT'}; undefined export status {u.returncode}")
 
 
+def check_rawrmb():
+    """D122: in a raw file (no module, no section) lwasm writes an rmb's
+    bytes as zeros; was skipped them, so later bytes moved up. A module
+    file's top-level rmb (defs' org 0 blocks) still writes nothing."""
+    d = os.path.join(WORK, "rawrmb")
+    os.makedirs(d)
+    cases = {"raw": " rmb 1\n fcb 1\nbuf rmb 2\nnx fcb 2\n fdb nx\n rmb 3\n",
+             "mod": " org 0\nX.A rmb 2\n mod eom,name,$11,$81,start,256\n"
+                    "name fcs /t/\nstart rts\n emod\neom equ *\n"}
+    same = []
+    for name, text in cases.items():
+        open(os.path.join(d, name + ".asm"), "w").write(text)
+        run([LAS, "--lwasm", f"-o={name}.w", name + ".asm"], d)
+        fmt = "raw" if name == "raw" else "os9"
+        run([lwdiff.DEFAULT_LWASM, f"--format={fmt}", f"--output={name}.l", name + ".asm"], d)
+        a, b = (open(os.path.join(d, name + x), "rb").read() for x in (".w", ".l"))
+        same.append(a == b)
+    return all(same), f"raw file {'same' if same[0] else 'DIFFERENT'} as lwasm, module file {'same' if same[1] else 'DIFFERENT'}"
+
+
 def check_dcpp():
     d = os.path.join(WORK, "wcpp")
     os.makedirs(os.path.join(d, "CMDS"))
@@ -405,7 +429,7 @@ def main():
                         ("wcpp", check_dcpp), ("macros", check_macros),
                         ("regwidth", check_regwidth), ("unsgn", check_unsgn),
                         ("cstr", check_cstr), ("undef", check_undef),
-                        ("export", check_export), ("proto", check_proto),
+                        ("export", check_export), ("rawrmb", check_rawrmb), ("proto", check_proto),
                         ("c89", check_c89), ("voiderr", check_voiderr),
                         ("datetime", check_datetime), ("structs", check_structs),
                         ("dollar", check_dollar), ("stdarg", check_stdarg),
