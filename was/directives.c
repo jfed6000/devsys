@@ -204,7 +204,7 @@ l1780 (parm)
 
     if (Label == 0)
     {
-        return e_report ("label missing");
+        return nolabel ();
     }
 
     l2069 (parm);
@@ -335,7 +335,7 @@ do_comon (ZILCH)
 {
     if (Label == 0)
     {
-        return e_report ("label missing");
+        return nolabel ();
     }
 
     if (l1723 () == 0)

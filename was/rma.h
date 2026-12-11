@@ -179,7 +179,8 @@ GLOBAL char PragExport,     /* export: section labels are exported */
             SawOs9Sec;      /* the file has a __os9 section */
 GLOBAL const char *CurSrcName;  /* source file being assembled */
 GLOBAL char PragNoCase,     /* nosymbolcase: symbol names ignore case */
-            PragUndefZero;  /* condundefzero: undefined symbol in an if = 0 */
+            PragUndefZero,  /* condundefzero: undefined symbol in an if = 0 */
+            PragAutoBr;     /* autobranchlength: branches sized (part3.c) */
 
 /* OS-9 module format (module.c) */
 GLOBAL int AbsCtr,      /* location counter outside any section/module */

@@ -7,6 +7,8 @@
 #include "rma.h"
 
 int is_pass1 (ZILCH);
+static int brnch8 (ZILCH);
+int auto_brnch ();
 
 static int poprnd (
 #ifndef _OS9
@@ -18,11 +20,176 @@ static int poprnd (
 #   define strchr(a, b) index(a, b)
 #endif
 
+#ifdef COCO
+/* auto_brnch (op): the C below, on the 6809 (D128): DCC's code was 211
+ * bytes, most of what the pragma cost, and was must stay within 48,384
+ * bytes (D37). op is the argument at 4,s; its high byte then holds what
+ * the 8-bit form saves (0x41 or 0x42, sizing.c). No operand here ends in
+ * ",y": wco68 -2 would make it an extended address */
+#asm
+_auto_brnch: pshs u
+ ldd 4,s op in B
+ lda #$41 bra and bsr save a byte at 8 bits
+ cmpb #$16 lbra is bra
+ bne ab1
+ ldb #$20
+ab1 cmpb #$17 lbsr is bsr
+ bne ab2
+ ldb #$8D
+ab2 cmpb #$20
+ beq ab3
+ cmpb #$8D
+ beq ab3
+ inca the others two
+ab3 std 4,s save, op
+ lbsr _SkipSpac
+ ldu <_SrcChar
+ ldd ,u the first two characters
+ cmpa #$3C less than
+ beq ab4
+ cmpa #$3E greater than
+ bne ab6
+ab4 cmpb #$20 forced unless a blank or the end follows
+ ble ab6
+ leax 1,u
+ stx <_SrcChar
+ suba #$3E 0 to force the long form
+ tfr a,b
+ bra ab9
+ab6 tst >_SzTrial
+ beq ab7
+ lbsr _getNmbr the target, for the record
+ stu <_SrcChar
+ab7 ldb 4,s
+ clra
+ pshs d
+ ldb #2
+ pshs d
+ ldd <_NmbrInt+2
+ pshs d
+ lbsr _sz_pcr
+ leas 6,s
+ab9 ldx #_MLCod+1
+ stx <_CmdCod
+ lda 5,s
+ sta ,x opcode
+ clr -1,x no prebyte
+ tstb
+ beq ab10
+ puls u
+ lbra _brnch8
+ab10 ldb #3
+ clr <_NumBytes
+ stb <_NumBytes+1
+ ldb #$16 lbra
+ suba #$20
+ beq ab11
+ incb lbsr
+ cmpa #$6D
+ beq ab11
+ inc <_NumBytes+1 lbcc: prebyte 10
+ ldb #$10
+ stb ,-x
+ stx <_CmdCod
+ bra ab12
+ab11 stb ,x
+ab12 puls u
+ lbra _brnch_size
+#endasm
+#else
+/* ******************************************************************** *
+ * auto_brnch() - lwasm's "pragma autobranchlength" (D128): bra and     *
+ *          lbra, bcc and lbcc alike take the 8-bit form when the       *
+ *          target is in range and the 16-bit form when not, sized as   *
+ *          ",pcr" offsets are (sizing.c: the trial assembles them      *
+ *          long); "<" or ">" before the operand forces one (insn_rel.c *
+ *          in lwtools). op: the opcode of the 8-bit form, or lbra's or *
+ *          lbsr's.                                                     *
+ * ******************************************************************** */
+
+int
+#ifndef _OS9
+auto_brnch (int op)
+#else
+auto_brnch (op)
+     int op;
+#endif
+{
+    register char *p;
+    int shrt;
+
+    op &= 0xff;                 /* bsr's $8D from a signed char */
+
+    if (op == 0x16)             /* lbra, lbsr */
+    {
+        op = 0x20;
+    }
+    else if (op == 0x17)
+    {
+        op = 0x8d;
+    }
+
+    SkipSpac ();
+    p = SrcChar;
+
+    if (((*p == '<') || (*p == '>')) && (p[1] > ' '))
+    {
+        shrt = (*(SrcChar++) == '<');
+    }
+    else
+    {
+        if (SzTrial)            /* the target, for the record */
+        {
+            getNmbr ();
+            SrcChar = p;
+        }
+
+        /* bra and bsr save a byte at 8 bits, the others two */
+
+        shrt = sz_pcr ((int) NmbrInt, 2,
+                       ((op == 0x20) || (op == 0x8d)) ? 0x41 : 0x42);
+    }
+
+    MLCod.prebyte = 0;
+    CmdCod = &MLCod.opcode;
+    MLCod.opcode = op;
+
+    if (shrt)
+    {
+        return brnch8 ();
+    }
+
+    NumBytes = 3;
+
+    if (op == 0x20)
+    {
+        MLCod.opcode = 0x16;
+    }
+    else if (op == 0x8d)
+    {
+        MLCod.opcode = 0x17;
+    }
+    else
+    {
+        MLCod.prebyte = 0x10;
+        CmdCod = &MLCod.prebyte;
+        ++NumBytes;
+    }
+
+    return brnch_size ();
+}
+#endif
+
 int
 l_brnch (ZILCH)
 
     /* lbra & lbsr */
 {
+    if (PragAutoBr)
+    {
+        return auto_brnch (MLCod.opcode);
+    }
+
     NumBytes = 3;
     return (brnch_size ());
 }
@@ -607,6 +774,12 @@ lb_ (ZILCH)
     if ( (Cod_Ent = FindCmd (&(LabelName[1]), S_branch, SBsr_End)) )
     {
         MLCod.opcode = Cod_Ent->op_cod;
+
+        if (PragAutoBr)
+        {
+            return auto_brnch (MLCod.opcode);
+        }
+
         return (brnch_size ());               /* in part4.c */
     }
     else
@@ -621,6 +794,17 @@ lb_ (ZILCH)
 
 int
 do_brnch (ZILCH)
+{
+    if (PragAutoBr)
+    {
+        return auto_brnch (MLCod.opcode);
+    }
+
+    return brnch8 ();
+}
+
+static int
+brnch8 (ZILCH)
 {
     int _jmpsize;
 
@@ -709,15 +893,7 @@ do_ifs (ZILCH)
              * 0 (getNmbr already used 0 for them). References to
              * relocatable or external symbols are still an error. */
 
-            register struct ref_ent *r = d0791;
-
-            while (PragUndefZero && (r < OptBPtr) &&
-                   ! (sym_msk (r->RAddr) & RELATIVE))
-            {
-                ++r;
-            }
-
-            if (r < OptBPtr)
+            if ( ! (PragUndefZero && undef_refs (d0791)))
             {
                 ilExtRef ();
                 _ok = 0;
@@ -919,7 +1095,7 @@ setmac (ZILCH)
     {
         if (Label == 0)
         {
-            return (e_report ("label missing"));
+            return (nolabel ());
         }
         else
         {

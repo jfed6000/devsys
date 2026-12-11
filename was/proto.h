@@ -56,6 +56,13 @@ int do_rept(void);
 int end_rept(void);
 /* file_io.c */
 void GetOpts(unsigned _argc, char **_argv);
+char *set_pragmas(char *list);
+int undef_refs(struct ref_ent *r);
+int nolabel(void);
+int badopnd(void);
+int badrange(void);
+int zerodiv(void);
+void symfull(void);
 FILE *f_opn(const char *fna, char *fmo);
 FILE *u_opn(char *fna);
 void pagehdr(void);
@@ -106,7 +113,7 @@ int pl_fix(struct ref_ent *from);
 /* sizing.c */
 void sz_pass(void);
 void sz_label(SYMH sym);
-int sz_pcr(int value, int len8);
+int sz_pcr(int value, int len8, int save);
 void sz_other(void);
 void sz_trial(void);
 int sz_finish(void);
@@ -274,6 +281,13 @@ int do_rept();
 int end_rept();
 /* file_io.c */
 void GetOpts();
+char *set_pragmas();
+int undef_refs();
+int nolabel();
+int badopnd();
+int badrange();
+int zerodiv();
+void symfull();
 FILE *f_opn();
 FILE *u_opn();
 void pagehdr();

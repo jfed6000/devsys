@@ -289,6 +289,10 @@ st_line (ZILCH)
     {                                   /* asm in wcc's output, step 34) */
         return -1;
     }
+    else if (st_kw (op, "pragma"))      /* lwasm's, as --pragma= (D128) */
+    {
+        mult = -7;
+    }
     else if (st_kw (op, "struct"))
     {
         mult = -1;
@@ -383,7 +387,7 @@ st_line (ZILCH)
 
         if ( ! lbl[0])
         {
-            return e_report ("label missing");
+            return nolabel ();
         }
 
         if ( ! (Cur = st_find (lbl)))
@@ -418,6 +422,10 @@ st_line (ZILCH)
         {
             return 0;
         }
+    }
+    else if (mult == -7)                /* pragma name[,name] */
+    {
+        SrcChar = set_pragmas (Oprand);
     }
     else if (mult < -3)                 /* export, extern */
     {
@@ -482,7 +490,7 @@ st_inst (op)
 
     if ( ! Label || ! CurntLabel)
     {
-        e_report ("label missing");
+        nolabel ();
         return -1;
     }
 

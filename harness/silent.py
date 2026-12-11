@@ -480,6 +480,44 @@ def check_usedir():
     return ok, f"lwasm {got[0].hex()}, was {got[1].hex()}, native was {got[2].hex()}"
 
 
+def check_autobr():
+    """D128: lwasm's "pragma autobranchlength" in the source (main's
+    xmode.asm for tmode): bra/lbra, bcc/lbcc and bsr/lbsr take the 8-bit
+    form when the target is in range, "<" and ">" force one; and under
+    condundefzero a value built on a never-defined symbol ("X equ
+    (Level-1)*H6309", main's rbf.asm) is 0 in a condition, while code using
+    it still reports the symbol undefined. lwasm, host was and native was
+    (model) on the same module; then the code use must fail."""
+    d = os.path.join(WORK, "autobr")
+    os.makedirs(d, exist_ok=True)
+    src = "\n".join([
+        " mod eom,name,$11,$81,start,size", "Level equ 2", "X equ H6309",
+        "Y equ (Level-1)*X", " org 0", "size equ .", " pragma autobranchlength",
+        "name fcs /t/", "start bra near", " beq far", " lbra near", " lbsr near",
+        " bsr far", " bne <near", " bra >near", " IFNE Y", " lda #1", " ENDC",
+        "near nop", " bcc near", " fill $12,200", "far lbeq start", " bra start",
+        " beq far", " bsr far", " emod", "eom equ *", ""])
+    open(os.path.join(d, "a.asm"), "w").write(src)
+    open(os.path.join(d, "u.asm"), "w").write(src.replace(" lda #1\n ENDC", " ENDC\n lda #Y"))
+    prag = "--pragma=pcaspcr,nosymbolcase,condundefzero,undefextern,dollarnotlocal,noforwardrefmax"
+    run([lwdiff.DEFAULT_LWASM, "--format=os9", prag, "--output=l.bin", "a.asm"], d)
+    run([LAS, "--lwasm", prag, "-o=w.bin", "a.asm"], d)
+    n = os.path.join(d, "n")
+    cr_copy(os.path.join(d, "a.asm"), os.path.join(n, "a.asm"))
+    with open(os.path.join(n, "A"), "w") as f:     # cstart splits arguments at commas
+        f.write("--lwasm\r" + prag + "\r")
+    os9run(n, "", os.path.join(NATIVE, "bin", "was"), ["--args=A", "-o=n.bin", "a.asm"],
+           os.path.join(n, "out"))
+    got = [open(f, "rb").read() if os.path.exists(f) else b"" for f in
+           (os.path.join(d, "l.bin"), os.path.join(d, "w.bin"), os.path.join(n, "n.bin"))]
+    u = run([LAS, "--lwasm", prag, "-o=u.bin", "u.asm"], d)
+    undef = u.returncode != 0 and b"undefined symbol H6309" in u.stdout
+    ok = bool(got[0]) and got[1] == got[0] and got[2] == got[0] and undef
+    return ok, (f"lwasm {len(got[0])} bytes, was {'same' if got[1] == got[0] else 'DIFFERS'}, "
+                f"native was {'same' if got[2] == got[0] else 'DIFFERS'}; code use of Y: "
+                f"{'undefined symbol H6309' if undef else 'NOT reported'}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--keep", action="store_true", help=f"keep {WORK}")
@@ -498,7 +536,8 @@ def main():
                         ("cmocasm", check_cmocasm), ("c99init", check_c99init),
                         ("ucinc", check_ucinc), ("regcmp", check_regcmp),
                         ("synerr", check_synerr), ("volatile", check_volatile),
-                        ("lconv", check_lconv), ("usedir", check_usedir)):
+                        ("lconv", check_lconv), ("usedir", check_usedir),
+                        ("autobr", check_autobr)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

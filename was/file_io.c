@@ -142,13 +142,17 @@ static void ck_xtrnl();
  * ******************************************************** */
 
 /* ******************************************************** *
- * set_pragmas() - lwasm's --pragma=a,b,c. The ones las     *
+ * set_pragmas() - lwasm's --pragma=a,b,c, or a "pragma"    *
+ *          line's operand (lwstruct.c). The ones las       *
  *          implements change its behaviour; the rest are   *
  *          accepted and ignored, so lwasm command lines    *
- *          work unchanged.                                 *
+ *          work unchanged. Returns where the list ended.   *
  * ******************************************************** */
 
-static void
+static char *PragFlag[] = {&PragNoCase, &PragUndefZero, &PragExport,
+                           &PragAutoBr, &PragAutoBr};
+
+char *
 #ifndef _OS9
 set_pragmas (char *list)
 #else
@@ -158,10 +162,11 @@ set_pragmas (list)
 {
     char name[32];
     register int n;
+    register char *p;
 
-    while (*list)
+    while (*list > ' ')         /* to a blank: a "pragma" line too */
     {
-        for (n = 0; *list && (*list != ',') && (n < 31); ++list)
+        for (n = 0; (*list > ' ') && (*list != ',') && (n < 31); ++list)
         {
             name[n++] = _tolower (*list);
         }
@@ -173,19 +178,20 @@ set_pragmas (list)
             ++list;
         }
 
-        if (strcmp (name, "nosymbolcase") == 0)
+        /* the names was implements, a flag each (PragFlag); the last
+         * clears autobranchlength's (part3.c) */
+
+        for (p = "nosymbolcase\0condundefzero\0export\0autobranchlength\0"
+                 "noautobranchlength\0", n = 0; *p; p += strlen (p) + 1, ++n)
         {
-            PragNoCase = 1;
-        }
-        else if (strcmp (name, "condundefzero") == 0)
-        {
-            PragUndefZero = 1;
-        }
-        else if (strcmp (name, "export") == 0)
-        {
-            PragExport = 1;
+            if (strcmp (name, p) == 0)
+            {
+                *PragFlag[n] = (n < 4);
+            }
         }
     }
+
+    return list;
 }
 
 /* -DNAME[=value] definitions from the command line (lwasm's -D) */

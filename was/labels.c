@@ -471,8 +471,38 @@ getmem (memreq)
     }
     else
     {
-        errexit ("symbol table overflow");
+        symfull ();
     }
 
     return 0;   /* This never happens.. but it keeps gcc quiet */
+}
+
+/* ******************************************************************** *
+ * Messages used in several places (D128): DCC keeps a copy of a string *
+ * at each use and a call with it costs 11 bytes, so one copy here and  *
+ * a 3-byte call (no stack checks in this file) saved room in was.      *
+ * ******************************************************************** */
+
+int
+nolabel (ZILCH)
+{
+    return e_report ("label missing");
+}
+
+int
+badopnd (ZILCH)
+{
+    return e_report ("bad operand");
+}
+
+int
+badrange (ZILCH)
+{
+    return e_report ("value out of range");
+}
+
+int
+zerodiv (ZILCH)
+{
+    return e_report ("zero division");
 }

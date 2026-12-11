@@ -61,7 +61,7 @@ proc_int (ZILCH)
 
         if ( ! LwasmMode && ((NmbrInt >= 65536) || (NmbrInt < -65536)))
         {
-            return e_report ("value out of range");
+            return badrange ();
         }
     }
 
@@ -96,7 +96,7 @@ proc_byte (ZILCH)
         if ( ! (LwasmMode && (InDataDir || PlUsed)) &&
              ((NmbrInt >= 256) || (NmbrInt < -256)))
         {
-            return e_report ("value out of range");
+            return badrange ();
         }
     }
 
@@ -136,6 +136,28 @@ getNmbr (ZILCH)
     }
 
     return 0;
+}
+
+/* ******************************************************************** *
+ * undef_refs() - 1 if every reference from r to OptBPtr is to a symbol *
+ *          that is simply undefined: what condundefzero takes as 0     *
+ *          (do_ifs, and do_math in a module, D128)                     *
+ * ******************************************************************** */
+
+int
+#ifndef _OS9
+undef_refs (struct ref_ent *r)
+#else
+undef_refs (r)
+     register struct ref_ent *r;
+#endif
+{
+    while ((r < OptBPtr) && r->RAddr && ! (sym_msk (r->RAddr) & RELATIVE))
+    {
+        ++r;
+    }
+
+    return (r == OptBPtr);
 }
 
 static void
@@ -211,6 +233,19 @@ do_math (precedence)
             else
             {
                 OptBPtr = _top;
+
+                /* condundefzero in a module (D128): a value built on
+                 * symbols that are simply undefined stays undefined, as
+                 * lwasm keeps it symbolic ("X equ (Level-1)*H6309"): its
+                 * references stay, so a condition takes it as 0 (do_ifs)
+                 * and code still reports the symbol undefined (D62). In
+                 * ROF they are externals: still an error. */
+
+                if (PragUndefZero && (PASS1 || UsedModule) &&
+                    undef_refs (_start))
+                {
+                    IsExtrn = 0;
+                }
             }
         }
 
@@ -248,7 +283,7 @@ do_math (precedence)
                 {
                     if (NmbrInt == 0)
                     {
-                        return e_report ("zero division");
+                        return zerodiv ();
                     }
 
                     NmbrInt = frstnum / NmbrInt;
@@ -297,7 +332,7 @@ do_math (precedence)
                 {
                     if (NmbrInt == 0)
                     {
-                        return e_report ("zero division");
+                        return zerodiv ();
                     }
 
                     NmbrInt = frstnum % NmbrInt;
@@ -460,12 +495,12 @@ get_param (ZILCH)
             if ( ! LwasmMode)
             {
                 --SrcChar;
-                return (NmbrInt = e_report ("bad operand"));
+                return (NmbrInt = badopnd ());
             }
 
             if ((SrcChar[0] == '\0') || (SrcChar[1] == '\0'))
             {
-                return (NmbrInt = e_report ("bad operand"));
+                return (NmbrInt = badopnd ());
             }
 
             NmbrInt = ((SrcChar[0] & 0xff) << 8) | (SrcChar[1] & 0xff);
@@ -481,7 +516,7 @@ get_param (ZILCH)
             if ( ! LwasmMode)
             {
                 --SrcChar;
-                return (NmbrInt = e_report ("bad operand"));
+                return (NmbrInt = badopnd ());
             }
 
             refminus = OptBPtr;
@@ -559,7 +594,7 @@ get_param (ZILCH)
             {
                 if (MovLbl (d0587) == 0)
                 {
-                    return (NmbrInt = e_report ("bad operand"));
+                    return (NmbrInt = badopnd ());
                 }
 
                 lblnumeric ();

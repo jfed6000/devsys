@@ -1002,7 +1002,7 @@ pc_rel ()                       /* originally  l1602() */
 
     if (LwasmMode && ! ExplArrow)
     {
-        HadArrow = sz_pcr ((int) IndxVal, NumBytes + 1) ? 1 : -1;
+        HadArrow = sz_pcr ((int) IndxVal, NumBytes + 1, 1) ? 1 : -1;
     }
 
     IndxVal -= (PC_BASE + NumBytes + 1);

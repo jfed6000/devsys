@@ -67,6 +67,10 @@ was_MEM		:= 8
 # asks more than 32 bytes beyond the check's 64-byte margin; directives
 # for lwasm's use-file search (D126): its largest frame is 66 bytes, and
 # its calls into expressions reach numeric's checked functions
+# Linked before the libraries (D128): their printf always brings pflinit's
+# %ld (359 bytes) through _pflong; was prints no long, and pfldummy (their
+# non-float library's) defines _pflong first, so wlink takes no pflinit
+was_PRE		:= $(DEVSYS)/ncl/obj/pfldummy.r
 was_NOCHECK	:= symtab bank defsimg module preload findcmd labels sizing macros registers \
 		   directives
 
@@ -142,8 +146,8 @@ $(OBJ)/$(1)/%.r: $$($(1)_DIR)/%.c $$(wildcard $$($(1)_DIR)/*.h) $(HOSTTOOLS) $(N
 	cd $(OBJ)/$(1) && $(DCO68) $(OPTFLAGS) <$$*.raw.a >$$*.a
 	cd $(OBJ)/$(1) && $(LAS) -l -s -o=$$*.r $$*.a >$$*.lst || { grep -B1 -A1 '\*\*\*' $$*.lst; exit 1; }
 
-$(BIN)/$(1): $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $(CMOCRT) $(NCL) | $(BIN)
-	$(LLINK) -o=$$@ -n=$(1) $(if $($(1)_MEM),-M=$($(1)_MEM)) -m -s $(RTLIB)/wcstart.r $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) -l=$(NCL) -l=$(NCL) -l=$(RTLIB)/wcrt.l -l=$(NCL) >$(OBJ)/$(1).map
+$(BIN)/$(1): $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $$($(1)_PRE) $(CMOCRT) $(NCL) | $(BIN)
+	$(LLINK) -o=$$@ -n=$(1) $(if $($(1)_MEM),-M=$($(1)_MEM)) -m -s $(RTLIB)/wcstart.r $$(patsubst %,$(OBJ)/$(1)/%.r,$$($(1)_OBJS)) $$($(1)_PRE) -l=$(NCL) -l=$(NCL) -l=$(RTLIB)/wcrt.l -l=$(NCL) >$(OBJ)/$(1).map
 	$(if $(and $(TOPSLOT),$(filter $(1),$(MAPPERS))),$(TOPSLOT) $$@:$(OBJ)/$(1).map || { rm -f $$@; exit 1; })
 
 $(OBJ)/$(1):

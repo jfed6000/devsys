@@ -86,7 +86,7 @@ newblock (ZILCH)
 {
     if (NBlk == MAXBLK)
     {
-        errexit ("symbol table overflow");
+        symfull ();
     }
 
 #ifdef COCO
@@ -95,7 +95,7 @@ newblock (ZILCH)
 
         if (b == -1)
         {
-            errexit ("symbol table overflow");
+            symfull ();
         }
 
         BlkNum[NBlk] = b;
@@ -103,7 +103,7 @@ newblock (ZILCH)
 #else
     if ( ! (Blk[NBlk] = (char *) calloc (BLKSIZE, 1)))
     {
-        errexit ("symbol table overflow");
+        symfull ();
     }
 #endif
 
@@ -355,3 +355,11 @@ _delram pshs y,u
  puls y,u,pc
 #endasm
 #endif
+
+/* "symbol table overflow": one copy of the message (D128, labels.c) */
+
+void
+symfull (ZILCH)
+{
+    errexit ("symbol table overflow");
+}

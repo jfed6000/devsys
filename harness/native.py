@@ -256,7 +256,10 @@ def suite_link(dsk):
         os9("makdir", f"{dsk},T/L{t}", check=False)
         names = os.path.join(WORK, f"{t}.names")
         with open(names, "w") as f:
-            f.write("/dd/lib/wcstart.r\n" + "".join(f"{o}.r\n" for o in order))
+            f.write("/dd/lib/wcstart.r\n" + "".join(f"{o}.r\n" for o in order)
+                    + "".join(os.path.basename(p) + "\n" for p in tool_pre(t)))
+        for p in tool_pre(t):               # pfldummy.r (D128)
+            put(p, f"{dsk},T/L{t}/{os.path.basename(p)}")
         put(names, f"{dsk},T/L{t}/names", text=True)
         for o in order:
             put(os.path.join(NATIVE, "obj", t, o + ".r"), f"{dsk},T/L{t}/{o}.r")
@@ -1257,6 +1260,12 @@ def self_flags(tool, o):
     return defs, cc
 
 
+def tool_pre(tool):
+    """Objects native/GNUmakefile links before the libraries (TOOL_PRE,
+    D128: was's pfldummy.r)."""
+    return [p.replace("$(DEVSYS)", DEVSYS) for p in native_var(f"{tool}_PRE")]
+
+
 def host_link(tool, rels, out):
     """The host wlink's module from the given objects, linked as
     native/GNUmakefile links TOOL."""
@@ -1265,7 +1274,7 @@ def host_link(tool, rels, out):
     libs = [f"-l={NCLLIB}", f"-l={NCLLIB}", f"-l={RTLIB}/wcrt.l", f"-l={NCLLIB}"]
     p = subprocess.run([os.path.join(DEVSYS, "wlink/wlink"), f"-o={out}", f"-n={tool}"]
                        + ([f"-M={mem[0]}"] if mem else [])
-                       + [start] + rels + libs,
+                       + [start] + rels + tool_pre(tool) + libs,
                        env=lwdiff.clean_env(), capture_output=True)
     return p.returncode == 0 and os.path.exists(out)
 
@@ -1292,6 +1301,10 @@ def suite_self(dsk):
         for f in os.listdir(src):
             if f.endswith((".c", ".h")):
                 put(os.path.join(src, f), f"{dsk},{d}/{f}", text=True)
+        pre = []
+        for p in tool_pre(tool):            # pfldummy.r (D128), after the objects
+            put(p, f"{dsk},{d}/{os.path.basename(p)}")
+            pre.append(os.path.basename(p))
         mk = [f"* native.py's self suite: {tool} built on the F256", ""]
         mk += [f"{tool}.mod: {' '.join(o + '.r' for o in objs)}",
                "    wlink /dd/LIB/wcstart.r -z=objs -l=/dd/LIB/n9c.l -l=/dd/LIB/n9c.l "
@@ -1307,7 +1320,7 @@ def suite_self(dsk):
         open(mkf, "w").write("\n".join(mk))
         put(mkf, f"{dsk},{d}/makefile", text=True)
         lst = os.path.join(WORK, "self.objs")
-        open(lst, "w").write("".join(o + ".r\n" for o in objs))
+        open(lst, "w").write("".join(o + ".r\n" for o in objs) + "".join(p + "\n" for p in pre))
         put(lst, f"{dsk},{d}/objs", text=True)
         lines += [f"chd /dd/{d}", "date -t >t0", "make >make.out >>make.err", "date -t >t1"]
 

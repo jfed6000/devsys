@@ -15,11 +15,12 @@
  *  - lwasm records a longest length only for ordinary instructions *
  *    (insn_gen.c), not for leax/leay/leas/leau, so an unsettled    *
  *    lea line between rules out the worst-case estimate;           *
- *  - when nothing more settles, the first unsettled line, in       *
- *    source order, is forced to its long form, and lwasm tries     *
- *    again. (lwasm pass3.c, pass4.c and insn_indexed.c)            *
+ *  - when nothing more settles, each unsettled line in source      *
+ *    order settles if it can by then, else takes its long form,    *
+ *    with no settling in between (lwasm pass3.c, pass4.c and       *
+ *    insn_indexed.c; branches too under autobranchlength, D128)    *
  *                                                                  *
- * Sizes only ever shrink, so apart from that forced step the       *
+ * Sizes only ever shrink, so apart from that last step the         *
  * result doesn't depend on the order lines are looked at.          *
  *                                                                  *
  * las does the same in three steps:                                *
@@ -61,6 +62,8 @@ static char *SzDec;             /* the sizes: a bit per site, */
 static int SzCount, SzCap;      /* 1 = short; SzCap bytes */
 
 #define SZ_SHORT(n) (SzDec[(n) >> 3] & (1 << ((n) & 7)))
+#define SZ_SAVE 3               /* sz_pcr's save: 1 for a ",pcr", */
+#define SZ_BR   0x40            /* with SZ_BR a branch (1 or 2) */
 
 #ifdef SZ_TRIAL
 
@@ -82,6 +85,8 @@ struct szitem
     char nomax;                 /* a lea: lwasm has no longest length */
     char done;                  /* settled */
     char shrt;                  /* settled at the 8-bit form */
+    char save;                  /* bytes the 8-bit form saves (SZ_SAVE),
+                                 * and SZ_BR for a branch */
 };
 
 struct szlabel                  /* K&R: member names must be unique */
@@ -95,7 +100,7 @@ struct szlabel                  /* K&R: member names must be unique */
  * mapped (a symbol accessor, another chunk): as in symtab.c, copy
  * fields to locals around any such call. */
 
-#define ISHIFT  7               /* 128 items a chunk (2,944 bytes) */
+#define ISHIFT  7               /* 128 items a chunk (3,072 bytes) */
 #define LSHIFT  9               /* 512 labels a chunk (1,536 bytes) */
 #define ICHUNK  (1 << ISHIFT)
 #define LCHUNK  (1 << LSHIFT)
@@ -158,7 +163,20 @@ is_lea (ZILCH)
 void
 sz_pass (ZILCH)
 {
+    static char cmdline = -1;
+
     PcrSites = 0;
+
+    /* a "pragma" line changes PragAutoBr for the lines after it: each
+     * pass starts from the command line's (the first call is before
+     * any line) */
+
+    if (cmdline < 0)
+    {
+        cmdline = PragAutoBr;
+    }
+
+    PragAutoBr = cmdline;
 }
 
 /* ******************************************************************** *
@@ -217,19 +235,21 @@ sz_label (sym)
 }
 
 /* ******************************************************************** *
- * sz_pcr() - A ",pcr" operand without "<" or ">" (pc_rel). value is    *
- *            the operand as evaluated (target plus constant; a forward *
- *            label counts 0), len8 the instruction's 8-bit length.     *
+ * sz_pcr() - A ",pcr" operand without "<" or ">" (pc_rel), or with   *
+ *            save > 0 a branch lwasm sizes (part3.c auto_brnch). value *
+ *            is the operand as evaluated (target plus constant; a      *
+ *            forward label counts 0), len8 the 8-bit form's length.    *
  *            Returns 1 if it takes the 8-bit form.                     *
  * ******************************************************************** */
 
 int
 #ifndef _OS9
-sz_pcr (int value, int len8)
+sz_pcr (int value, int len8, int save)
 #else
-sz_pcr (value, len8)
+sz_pcr (value, len8, save)
      int value;
      int len8;
+     int save;
 #endif
 {
     int site = PcrSites++;
@@ -267,6 +287,7 @@ sz_pcr (value, len8)
         it->tsym = tsym;
         it->tconst = tconst;
         it->tabs = tabs;
+        it->save = save;
         return 0;
     }
 #endif
@@ -402,6 +423,7 @@ try_pcr (i)
     int s = b->start;
     int len8 = b->len8;
     int tconst = b->tconst;
+    int save = b->save;
     int lo, hi, k, off, shrunk = 0, known = 1, guess = 1;
 
     /* The lines between: after this one and before the target's, or
@@ -438,7 +460,7 @@ try_pcr (i)
         }
         else if (b->shrt)
         {
-            ++shrunk;           /* each 8-bit ",pcr" saves one byte */
+            shrunk += b->save & SZ_SAVE;        /* the bytes it saves */
         }
     }
 
@@ -448,7 +470,7 @@ try_pcr (i)
 
     if (lbl > s)
     {
-        off = (lbl - shrunk - 1) - (s + len8);
+        off = (lbl - shrunk - (save & SZ_SAVE)) - (s + len8);
     }
     else
     {
@@ -465,7 +487,12 @@ try_pcr (i)
         return 1;
     }
 
-    if (guess && (off >= -100) && (off <= 100))
+    /* lwasm's worst case: within -100..100 for an indexed ",pcr"
+     * (insn_indexed.c), -128..127 for a branch (insn_rel.c) */
+
+    k = (save & SZ_BR) ? 128 : 100;
+
+    if (guess && (off >= -k) && (off <= k - (k == 128)))
     {
         b->done = 1;
         b->shrt = 1;
@@ -568,22 +595,24 @@ sz_decide (ZILCH)
         it->done = done;
     }
 
-    for (;;)
+    closure ();                 /* lwasm's resolve1 (pass3.c) */
+
+    /* resolve2 (pass4.c): each line still unsettled, in source order,
+     * settles if it can with what is known by then, else takes its long
+     * form, and lwasm goes straight on to the next one: nothing after it
+     * settles first (D128; until then a closure ran after each forced
+     * line, which differed when lines depend on each other in a cycle) */
+
+    for (i = 0; i < NItems; ++i)
     {
-        closure ();
-
-        for (i = 0; (i < NItems) && item (i)->done; ++i)
-        {
-        }
-
-        if (i == NItems)
-        {
-            break;
-        }
-
         it = item (i);
-        it->done = 1;           /* forced: the long form */
-        it->shrt = 0;
+
+        if ( ! it->done && ! ((it->kind == K_PCR) && try_pcr (i)))
+        {
+            it = item (i);
+            it->done = 1;
+            it->shrt = 0;
+        }
     }
 }
 

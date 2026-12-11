@@ -31,7 +31,7 @@ OBJS	:= $(MEMBERS:%=$(OBJ)/%.r)
 # no rule to build its member
 all:
 	sh fetch.sh $(NCLSRC)
-	$(MAKE) -f GNUmakefile $(LIB)/n9c.l
+	$(MAKE) -f GNUmakefile $(LIB)/n9c.l $(OBJ)/pfldummy.r
 
 .PHONY: all clean
 .DELETE_ON_ERROR:
