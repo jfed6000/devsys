@@ -1110,7 +1110,15 @@ fixf:
                 case CHAR:
                 case UCHAR:
                     if (node->op==LCONST) {
+                        /* the 6809's 16 bits on Linux too (devsys,
+                         * D125): (int) 65536L is 0 there, and Linux
+                         * kept 65536, so it loaded "ldd #0" where the
+                         * 6809 wrote "clra / clrb" */
+#ifdef _OS9
                         node->val.num = *node->val.lp;
+#else
+                        node->val.num = (int) (short) *node->val.lp;
+#endif
 fixint:
                         node->op=CONST;
                         node->size = INTSIZE;

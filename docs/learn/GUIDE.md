@@ -274,3 +274,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-10 — ch 7 "Four small gaps (D121)": an 8-bit exponent wrapping, register tracking and operands, a test with a list of explained differences, masking an assembly date.
 - 2026-12-10 — "Where output goes" rewritten, new "Why it used to be different (D123)": fopen's "x" mode, build vs install, make's execution-directory lookup; glossary "execution directory" updated.
 - 2026-12-10 — "Building NitrOS9 on the F256: a generated recipe (D124)": GNU make features our make lacks, generating from a dry run, make's 1,024-character buffer vs the shell's line, MAXARGS 30 and options files.
+- 2026-12-10 — "The last difference between Linux and the F256 (D125)": a long constant made an int, 32-bit vs 16-bit int in the compiler, clra/clrb vs ldd #0, wco68 sharing function endings.

@@ -266,6 +266,39 @@ def check_volatile():
     return not bad, "; ".join(bad) or f"{len(want)} functions, both builds right"
 
 
+def check_lconv():
+    """D125: Linux wcc68 (one pass and split) writes what native wcc68p1 and
+    wcc68p2 write in the model, for long constants in every use, in
+    Microware's and CMOC's conventions (titles aside: Linux adds file and
+    line)."""
+    d = os.path.join(WORK, "lconv")
+    os.makedirs(d)
+    p = run([os.path.join(DCC, "CPP/wcpp"), os.path.join(HERE, "native", "lconv.c")], d)
+    open(os.path.join(d, "x.i"), "wb").write(p.stdout)
+    open(os.path.join(d, "n.i"), "wb").write(p.stdout.replace(b"\n", b"\r"))
+
+    def body(f):
+        t = open(os.path.join(d, f), "rb").read().replace(b"\r", b"\n")
+        return [l for l in t.split(b"\n") if not l.startswith(b" ttl")]
+    bad = []
+    for mode in ([], ["-m"]):
+        for f in ("x.w", "n.a"):
+            if os.path.exists(os.path.join(d, f)):
+                os.remove(os.path.join(d, f))
+        os9run(d, ".", os.path.join(NATIVE, "bin", "wcc68p1"), mode + ["n.i"], os.path.join(d, "x.w"))
+        q = run([sys.executable, os.path.join(HERE, "os9run.py"), "--root", d, "--cwd", ".",
+                 "--stdin", os.path.join(d, "x.w"), os.path.join(NATIVE, "bin", "wcc68p2"), "-o=n.a"], d)
+        if q.returncode or not os.path.exists(os.path.join(d, "n.a")):
+            return False, f"native wcc68 {' '.join(mode) or 'plain'}: failed"
+        native = body("n.a")
+        for cc in ("CC09/wcc68", "CC09-split/wcc68s"):
+            run([os.path.join(DCC, cc)] + mode + ["x.i", "-o=h.a"], d)
+            if body("h.a") != native:
+                bad.append(f"{cc.split('/')[0]} {' '.join(mode) or 'plain'}")
+    return not bad, ("differs from native: " + ", ".join(bad)) if bad else \
+        "128 functions, Linux (one pass, split) = native, both conventions"
+
+
 def check_datetime():
     return build_and_run("datetime")
 
@@ -435,7 +468,8 @@ def main():
                         ("dollar", check_dollar), ("stdarg", check_stdarg),
                         ("cmocasm", check_cmocasm), ("c99init", check_c99init),
                         ("ucinc", check_ucinc), ("regcmp", check_regcmp),
-                        ("synerr", check_synerr), ("volatile", check_volatile)):
+                        ("synerr", check_synerr), ("volatile", check_volatile),
+                        ("lconv", check_lconv)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")
