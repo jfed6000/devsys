@@ -281,3 +281,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-11 — "Branches that choose their own size, and the order lwasm decides in (D128)": autobranchlength as sizing sites, cycles and lwasm's resolve2 order, undefined symbols in a module vs a linker external, room from pfldummy, assembly and shared message strings.
 - 2026-12-11 — "NitrOS9, built on the F256": f256recipe --mame, 351 of 351 outputs right in 62 min emulated, what was compared how (dates in ROF headers and dtb), what is left.
 - 2026-12-11 — "NitrOS9, built on the F256": the real K2 run (card 16, 59 min), and wbinfo's dtb bytes from an unset clock (year 2120, month 95).
+- 2026-12-11 — "NitrOS9, built on the F256": the F256-built bootfile boots the K2 (bootos9 opens it by path, no os9gen), and why the banner showed an older commit (buildinfo and make -n).
