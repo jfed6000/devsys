@@ -501,7 +501,7 @@ lw_names (kind, lbl)
         }
         else if (MovLbl (p = name) == 0)
         {
-            return e_report ("symbol name expected");
+            return nosymnam ();
         }
 
         if (kind != -6)

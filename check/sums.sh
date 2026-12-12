@@ -8,7 +8,7 @@ if command -v sha256sum >/dev/null 2>&1; then
 else
     sum="shasum -a 256"
 fi
-for f in native/bin/make native/bin/was native/bin/wcc native/bin/wcc68p1 \
+for f in native/bin/make native/bin/modjoin native/bin/was native/bin/wcc native/bin/wcc68p1 \
          native/bin/wcc68p2 native/bin/wco68 native/bin/wcpp native/bin/wlink \
          wcc/rt/lib/wcstart.r wcc/rt/lib/wcrt.l ncl/lib/n9c.l; do
     h=$($sum "$f") || exit 1

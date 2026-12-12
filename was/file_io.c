@@ -135,6 +135,12 @@ static void wrt_global (
 
 static void ck_xtrnl();
 
+static void cantopen (
+#ifndef _OS9
+    const char *fna
+#endif
+);
+
 /* ******************************************************** *
  * GetOpts - Parse command line for options.                *
  *          This uses the same routine that interprets      *
@@ -150,7 +156,7 @@ static void ck_xtrnl();
  * ******************************************************** */
 
 static char *PragFlag[] = {&PragNoCase, &PragUndefZero, &PragExport,
-                           &PragAutoBr, &PragAutoBr};
+                           &PragAutoBr, &PragNoFwd, &PragAutoBr, &PragNoFwd};
 
 char *
 #ifndef _OS9
@@ -178,15 +184,17 @@ set_pragmas (list)
             ++list;
         }
 
-        /* the names was implements, a flag each (PragFlag); the last
-         * clears autobranchlength's (part3.c) */
+        /* the names was implements, a flag each (PragFlag): the first
+         * five set theirs, the last two clear autobranchlength's
+         * (part3.c) and noforwardrefmax's (labels.c, D129) */
 
         for (p = "nosymbolcase\0condundefzero\0export\0autobranchlength\0"
-                 "noautobranchlength\0", n = 0; *p; p += strlen (p) + 1, ++n)
+                 "noforwardrefmax\0noautobranchlength\0forwardrefmax\0",
+             n = 0; *p; p += strlen (p) + 1, ++n)
         {
             if (strcmp (name, p) == 0)
             {
-                *PragFlag[n] = (n < 4);
+                *PragFlag[n] = (n < 5);
             }
         }
     }
@@ -588,12 +596,24 @@ f_opn (fna, fmo)
 
     if ( ! (fptr = fopen (fna, fmo)) )
     {
-        fprintf (stderr, "\"%s\" - ", fna);
-
-        errexit ("can't open file");
+        cantopen (fna);
     }
 
     return fptr;
+}
+
+/* one copy of the message (each use of a string is its own copy) */
+
+static void
+#ifndef _OS9
+cantopen (const char *fna)
+#else
+cantopen (fna)
+     char *fna;
+#endif
+{
+    fprintf (stderr, "\"%s\" - ", fna);
+    errexit ("can't open file");
 }
 
 /* Find and open a use-file (D126, lwasm's order): in the directory of
@@ -705,8 +725,7 @@ u_opn(fna)
         return fptr;
     }
 
-    fprintf(stderr, "\"%s\" - ", fna);
-    errexit("can't open file");
+    cantopen (fna);
     return 0;  /* Doesn't happen but it does keep gcc quiet */
 }
 

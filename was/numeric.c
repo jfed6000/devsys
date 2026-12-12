@@ -573,6 +573,11 @@ get_param (ZILCH)
                 IsExtrn = 1;
             }
 
+            if (LwasmMode)
+            {
+                NmbrInt -= DatOff;  /* the line's start, not this value's (D129) */
+            }
+
             break;
         case '\'':
             if ((NmbrInt = *(SrcChar++)) == '\0')

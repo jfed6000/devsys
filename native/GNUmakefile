@@ -115,6 +115,10 @@ wcc_DEFS	:=
 
 # make: CoCoC's make (Tim Koonce's), forked into devsys (step 15, D45).
 # wcpp defines OS9 itself; -s as its original OS-9 makefile had
+modjoin_DIR	:= $(DEVSYS)/modjoin
+modjoin_OBJS	:= modjoin
+modjoin_DEFS	:=
+
 make_DIR	:= $(DEVSYS)/make
 make_OBJS	:= check input macro main make reader rules files
 make_DEFS	:=
@@ -125,7 +129,7 @@ make_CC		:= -s
 # buffer, and the stack ran into it
 make_MEM	:= 4
 
-TOOLS	:= was wlink wcpp wcc68p1 wcc68p2 wco68 wcc make
+TOOLS	:= was wlink wcpp wcc68p1 wcc68p2 wco68 wcc make modjoin
 # The tools that map RAM blocks into windows (F$MapBlk): topslot.py
 # reports their room and whether slot 7 is free (D69). TOPSLOT= skips
 # it, for a build with no Python (make check, step 33)

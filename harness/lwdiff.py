@@ -137,7 +137,7 @@ def collect(nitros9, recipe, platform, workdir):
     dirs = [recipe_dir]
     del LINK_CMDS[:]
     del GEN_CMDS[:]
-    for line in proc.stdout.splitlines():
+    for line in dry_lines(proc.stdout):
         m = re.match(r"make\[\d+\]: (Entering|Leaving) directory '(.*)'", line)
         if m:
             if m.group(1) == "Entering":
@@ -179,6 +179,19 @@ def collect(nitros9, recipe, platform, workdir):
         counts[base] += 1
         job["id"] = base if counts[base] == 1 else f"{base}~{counts[base]}"
     return jobs
+
+
+def dry_lines(text):
+    """The dry run's lines, a recipe line continued with a backslash
+    joined into one: make -n prints it as written (wildbits/basic09-l2's
+    l2b09help)."""
+    lines = []
+    for line in text.splitlines():
+        if lines and lines[-1].endswith("\\"):
+            lines[-1] = lines[-1][:-1].rstrip() + " " + line.strip()
+        else:
+            lines.append(line)
+    return lines
 
 
 def parse_lwasm(argv, cwd):

@@ -51,6 +51,12 @@ import lwdiff                                           # noqa: E402
 MAIN = os.path.expanduser("~/projects/wild/main/nitros9")
 WAS = os.path.join(DEVSYS, "was/build/unix/was")
 WLINK = os.path.join(DEVSYS, "wlink/wlink")
+MODJOIN = os.path.join(DEVSYS, "modjoin/modjoin")
+LWASM = os.path.expanduser("~/projects/coco-shelf/bin/lwasm.orig")
+
+# build-modular-basic09.py's parts, in order, and its lwasm pragmas
+B09PARTS = ["comand", "compil", "binder", "stmts", "exprsn", "cnvio"]
+B09PRAGMAS = "pcaspcr,nosymbolcase,condundefzero,undefextern,dollarnotlocal,noforwardrefmax".split(",")
 
 BUILD = "f256"          # the recipe directory on the disk (lwasm's ".")
 CMDMAX = 199            # a command line make hands the shell (the stock shell's 200)
@@ -134,6 +140,8 @@ class Recipe:
     def output(self, job):
         """Where an assembly's output goes on the disk."""
         cwd, out = job["cwd"], job["output"]
+        if "diskout" in job:                # a Basic09 part (basic09())
+            return job["diskout"]
         if cwd == self.recipe or cwd == os.path.join(self.work, "sysdir"):
             return self.disk(out, cwd)
         sub = {"fonts": "FONTS", "backgrounds": "BACK"}.get(os.path.basename(cwd), "B09")
@@ -144,7 +152,7 @@ class Recipe:
     def collect(self):
         jobs = lwdiff.collect(self.nitros9, "l2", self.platform, self.work)
         self.jobs = jobs
-        self.dryrun = open(os.path.join(self.work, "dryrun.txt")).read().splitlines()
+        self.dryrun = lwdiff.dry_lines(open(os.path.join(self.work, "dryrun.txt")).read())
         self.generated()
         consts = [j for j in jobs if lwdiff.is_constants_object(j)]
         objs = [j for j in jobs if j["format"] == "obj" and j not in consts]
@@ -154,6 +162,7 @@ class Recipe:
             self.assembly(j, consts if j in objs else [])
         self.links()
         self.merges()
+        self.basic09()
 
     def generated(self):
         """The files the GNU recipe makes with shell commands: buildinfo,
@@ -256,9 +265,104 @@ class Recipe:
                                              "kind": "pad"}))
                 continue
             self.merge(self.disk(out), ins, "cat")
+
+    def basic09(self):
+        """The Basic09 family (D129). NitrOS9's recipe runs Python
+        (build-modular-basic09.py): six parts assembled apart, joined,
+        the first part's header rewritten (size, a table of where the
+        others start at $0F, parity, CRC). Here: six was rules and one
+        modjoin rule each, outputs in f256/B09/Vn. The recipe's cp of a
+        module into .mods becomes a merge of one file into f256/MODS."""
+        dirs, steps, cps, alias = [self.recipe], [], [], {}
         for line in self.dryrun:
-            if re.match(r"(python3 \S*build-modular|cp \S+ \.mods/)", line):
+            m = re.match(r"make\[\d+\]: (Entering|Leaving) directory '(.*)'", line)
+            if m:
+                if m.group(1) == "Entering":
+                    dirs.append(m.group(2))
+                elif len(dirs) > 1:
+                    dirs.pop()
+                continue
+            m = re.match(r"python3 (\S*build-modular-basic09\.py) (basic09|runb) (\S+)((?: -D\S+)*)\s*$", line)
+            if m:
+                steps.append((dirs[-1], m.group(1), m.group(2), m.group(3), m.group(4).split()))
+                continue
+            m = re.match(r"cp (\S+) \.mods/(\S+)$", line)
+            if m:
+                cps.append((os.path.normpath(os.path.join(dirs[-1], m.group(1))), m.group(2)))
+                continue
+            m = re.match(r"cp (\S+) (\S+)$", line)      # basic09: microware/ to basic09/
+            if m:
+                alias[os.path.normpath(os.path.join(dirs[-1], m.group(2)))] = \
+                    os.path.normpath(os.path.join(dirs[-1], m.group(1)))
+            elif re.match(r"python3 \S*build-modular", line):
                 self.skipped.append(line.strip())
+        joined = {}
+        for n, (cwd, script, mode, outname, extra) in enumerate(steps, 1):
+            src = os.path.dirname(os.path.normpath(os.path.join(cwd, script)))
+            defs = ["NOS9VER=", "NOS9MAJ=", "NOS9MIN="] + (["INCLUDED=6"] if mode == "runb" else []) + \
+                [d[2:] for d in extra]
+            ref = os.path.join(self.work, "b09ref", f"V{n}")
+            parts = []
+            for m in B09PARTS:
+                md = list(defs)             # the script's per-part defines
+                if "L2B09RT=1" in defs and m in ("compil", "binder"):
+                    md.append("INCLUDED=6")
+                if "L2B09CC=1" in defs and m == "exprsn":
+                    md.append("INCLUDED=3")
+                job = {"cwd": src, "source": os.path.join(src, m + ".asm"), "argv": [],
+                       "includes": [src, os.path.join(self.nitros9, "defs")], "defines": md,
+                       "pragmas": B09PRAGMAS, "format": "os9", "output": f"V{n}/{m}",
+                       "id": f"b09.V{n}.{m}", "diskout": f"{BUILD}/B09/V{n}/{m}",
+                       "ref": os.path.join(ref, ".modular-build", mode, m)}
+                self.jobs.append(job)
+                self.assembly(job, [])
+                parts.append(job["diskout"])
+            joined[os.path.normpath(os.path.join(cwd, outname))] = (parts, {
+                "script": os.path.normpath(os.path.join(cwd, script)), "mode": mode,
+                "outname": outname, "extra": extra, "refdir": ref,
+                "ref": os.path.join(ref, outname)})
+        for srcfile, name in cps:
+            out = f"{BUILD}/MODS/{name}"
+            while srcfile in alias and srcfile not in joined and srcfile not in self.hostobj:
+                srcfile = alias[srcfile]
+            if srcfile in joined:
+                parts, data = joined.pop(srcfile)
+                self.rules.append((out, parts, "modjoin", dict(data, inputs=parts, table=15)))
+            elif srcfile in self.hostobj:
+                self.merge(out, [self.hostobj[srcfile]], "cat")
+            else:
+                self.skipped.append(f"cp {srcfile} .mods/{name}")
+        for srcfile, (parts, data) in joined.items():     # joined but never copied
+            self.rules.append((f"{BUILD}/B09/{os.path.basename(srcfile)}", parts, "modjoin",
+                               dict(data, inputs=parts, table=15)))
+
+    def b09dirs(self):
+        return sorted({os.path.dirname(o) for o, _, k, d in self.rules
+                       if k == "was" and o.startswith(f"{BUILD}/B09/")})
+
+    def b09_reference(self):
+        """Run NitrOS9's own script for each Basic09 variant, with lwasm
+        (not the PATH wrapper that adds listings): its parts and its
+        joined module are the reference."""
+        bindir = os.path.join(self.work, "b09bin")
+        os.makedirs(bindir, exist_ok=True)
+        lw = os.path.join(bindir, "lwasm")
+        if not os.path.islink(lw):
+            os.symlink(LWASM, lw)
+        env = lwdiff.clean_env()
+        env["NITROS9DIR"] = self.nitros9
+        env["PATH"] = bindir + os.pathsep + env["PATH"]
+        fails = []
+        for out, deps, kind, data in self.rules:
+            if kind != "modjoin":
+                continue
+            shutil.rmtree(data["refdir"], ignore_errors=True)
+            os.makedirs(data["refdir"])
+            p = subprocess.run([sys.executable, data["script"], data["mode"], data["ref"]] + data["extra"],
+                               cwd=data["refdir"], env=env, capture_output=True, text=True)
+            if p.returncode or not os.path.exists(data["ref"]):
+                fails.append((out, (p.stdout + p.stderr)[-300:]))
+        return fails
 
     # ------------------------------------------------------------ write
 
@@ -341,6 +445,8 @@ class Recipe:
             c = f"was {data['src']} --args={data['opt']} -o=$@"
         elif kind == "wlink":
             c = "wlink " + " ".join(data["args"]) + f" -o=$@ -n={data['name']}"
+        elif kind == "modjoin":
+            c = f"modjoin -t={data['table']} $@ " + " ".join(data["inputs"])
         else:
             c = "merge " + " ".join(data["inputs"]) + " >$@"
         if len(c.replace("$@", out)) > CMDMAX:
@@ -386,6 +492,8 @@ class Recipe:
                 f.write(text)
         for sub in ("MODS", "OBJ", "LIB", "SYS", "FONTS", "BACK", "B09"):
             os.makedirs(os.path.join(top, BUILD, sub), exist_ok=True)
+        for d in self.b09dirs():
+            os.makedirs(os.path.join(top, d), exist_ok=True)
         fails = []
         for out, deps, kind, data in self.rules:
             t = os.path.join(top, out)
@@ -393,6 +501,8 @@ class Recipe:
                 argv = [WAS, data["src"], f"--args={data['opt']}", f"-o={out}"]
             elif kind == "wlink":
                 argv = [WLINK] + data["args"] + [f"-o={out}", f"-n={data['name']}"]
+            elif kind == "modjoin":
+                argv = [MODJOIN, f"-t={data['table']}", out] + data["inputs"]
             else:
                 if data["kind"] == "pad":
                     self.pad(top)
@@ -441,7 +551,7 @@ class Recipe:
             mine = os.path.join(top, out)
             if kind == "was":
                 job = next(j for j in self.jobs if j["id"] == data["id"])
-                r = os.path.join(ref, data["id"])
+                r = job.get("ref") or os.path.join(ref, data["id"])
                 rof = job["format"] == "obj"
                 if rof:                 # lwasm's objects are LWOBJ: compared after linking
                     res["object (linked below)"] += 1
@@ -449,6 +559,9 @@ class Recipe:
                 refof[out] = r
             elif kind == "wlink":
                 r = os.path.join(ref, "_link", data["name"])
+                refof[out] = r
+            elif kind == "modjoin":
+                r = data["ref"]             # build-modular-basic09.py's own
                 refof[out] = r
             else:
                 if data["kind"] == "lib":
@@ -541,7 +654,8 @@ def stage(r, rec, files, dsk):
     open(go, "w").write(GO)
     puts[DISKROOT + "/go"] = go
     dirs = {os.path.dirname(x) for x in puts} | \
-        {disk_name(BUILD + "/" + s) for s in ("MODS", "OBJ", "LIB", "SYS", "FONTS", "BACK", "B09")}
+        {disk_name(BUILD + "/" + s) for s in ("MODS", "OBJ", "LIB", "SYS", "FONTS", "BACK", "B09")} | \
+        {disk_name(d) for d in r.b09dirs()}
     alld = set()
     for d in dirs:
         while d and d not in alld:
@@ -586,6 +700,9 @@ def compare(r, top, dsk, where):
         elif kind == "wlink":
             ok = a == h or (h is not None and r.dtb_masked(a, h))
             res["link identical" if a == h else "link identical but for its date and CRC"] += ok
+        elif kind == "modjoin":
+            ok = a == h
+            res["modjoin identical"] += ok
         else:
             ins = [nat.get(i) if i in nat else
                    (open(os.path.join(top, i), "rb").read() if os.path.exists(os.path.join(top, i)) else None)
@@ -666,9 +783,12 @@ root:  make -f f256/makefile
   f256/PAD        the $FF bytes smartpad256 puts before the bootfile's
                   modules (its size worked out on Linux)
 
-Not built here: the basic09 family (basic09, runb, l2b09run, l2b09cc): their
-build joins six assemblies and rewrites the module header in Python. Nor the
-disk itself (format, copy, attr): the outputs are compared with Linux's.
+  f256/B09/V1 ...  the Basic09 family's parts (basic09, runb, l2b09run,
+                  l2b09cc): six assemblies each, joined by modjoin into
+                  f256/MODS, as NitrOS9's build-modular-basic09.py does
+
+Not built here: the disk itself (format, copy, attr): the outputs are
+compared with Linux's.
 """
 
 
@@ -694,6 +814,7 @@ def main():
 
     r = Recipe(args.nitros9, args.platform, work)
     r.collect()
+    reffails = r.b09_reference()
     top, fails = r.host(os.path.join(out, "host"))
     files, stages = r.makefiles(args.budget)
     r.makenames = list(files)
@@ -729,6 +850,7 @@ def main():
     for o, why in nomem:
         print(f"  make -n in the model: {o}: {why}")
     wrong += nomem
+    fails += reffails
     for o, why in fails:
         print(f"  host build: {o}: {why.strip().splitlines()[-1] if why.strip() else 'failed'}")
     for o, why in wrong:
@@ -744,7 +866,8 @@ def main():
         s, p, safe, n = r.padinfo
         print(f"  bootfile: {s} bytes of modules, {p} pages, padded to {safe} ({n} bytes of $FF)")
     print(f"  host: {', '.join(f'{v} {k}' for k, v in sorted(res.items()))}")
-    print(f"  not built natively: {len(r.skipped)} steps of the basic09 family (skipped.txt)")
+    if r.skipped:
+        print(f"  not built natively: {len(r.skipped)} steps (skipped.txt)")
     ok = not (bad or fails or wrong)
     print(f"f256recipe: {'all good' if ok else 'PROBLEMS'}; output in {out}")
     if args.mame:
