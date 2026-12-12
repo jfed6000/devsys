@@ -521,19 +521,20 @@ def disk_name(d):
     return os.path.normpath(os.path.join(DISKROOT, "nitros9", d))
 
 
-def mame(r, rec, top, files, seconds, keep):
-    """Step 30 on the F256 (Jr2 in MAME): the trees and the recipe on a
-    copy of the test disk, make -f f256/makefile from the NitrOS9 root,
-    then every output compared with the host build's."""
+GO = """-x
+* Step 30: build NitrOS9 here with was, wlink, merge and make (D127)
+chd /dd/N9B/nitros9
+date -t >/dd/N9B/T0
+make -f f256/makefile
+date -t >/dd/N9B/T1
+echo NitrOS9 build finished: compare the start and end times above
+"""
+
+
+def stage(r, rec, files, dsk):
+    """The trees, the recipe and /dd/N9B/go on an image (os9 tools)."""
     import time
     import native
-    native.WORK = os.path.join(r.work, "f256mame")
-    shutil.rmtree(native.WORK, ignore_errors=True)
-    os.makedirs(native.WORK)
-    if subprocess.run(["make", "-s", "-f", "GNUmakefile"], cwd=native.NATIVE).returncode:
-        sys.exit("native build failed")
-    dsk = os.path.join(native.WORK, "test.dsk")
-    native.make_image(native.IMAGE, dsk)
     t0 = time.time()
     puts = {}                                       # image path -> host file
     for d, h in r.files.items():
@@ -541,6 +542,9 @@ def mame(r, rec, top, files, seconds, keep):
     for name in list(files) + list(r.opts.values()):    # makefiles, options files
         puts[disk_name(name)] = os.path.join(rec, name)
     puts[disk_name(BUILD + "/README")] = os.path.join(rec, BUILD, "README")
+    go = os.path.join(rec, "go")
+    open(go, "w").write(GO)
+    puts[DISKROOT + "/go"] = go
     dirs = {os.path.dirname(x) for x in puts} | \
         {disk_name(BUILD + "/" + s) for s in ("MODS", "OBJ", "LIB", "SYS", "FONTS", "BACK", "B09")}
     alld = set()
@@ -551,18 +555,19 @@ def mame(r, rec, top, files, seconds, keep):
     for d in sorted(alld, key=lambda x: x.count("/")):
         native.os9("makdir", f"{dsk},{d}", check=False)
     for t, h in sorted(puts.items()):
+        native.os9("del", f"{dsk},{t}", check=False)
         native.put(h, f"{dsk},{t}", text=native.is_text(h))
     print(f"  staged {len(puts)} files in {len(alld)} directories ({time.time() - t0:.0f} s)")
-    lines = ["-x", f"chd /dd/{DISKROOT}/nitros9", "date -t >/dd/T/T0",
-             f"make -f {BUILD}/makefile >/dd/T/MOUT >>/dd/T/MERR",
-             "date -t >/dd/T/T1", f"echo done >/dd/T/{native.MARKER}"]
-    st = os.path.join(native.WORK, "startup")
-    open(st, "w").write("\n".join(lines) + "\n")
-    native.put(st, f"{dsk},startup", text=True)
-    finished = native.run_mame(dsk, seconds)
 
-    # the results
-    got = os.path.join(native.WORK, "out")
+
+def compare(r, top, dsk, where):
+    """Every output on the image against the host build: modules and
+    merges byte for byte, objects but for their assembly date (and
+    wbinfo's dtb), links but for wbinfo's date and CRC, a library equal
+    to its members from the image joined. Returns True if all are right."""
+    import native
+    got = os.path.join(r.work, "f256got")
+    shutil.rmtree(got, ignore_errors=True)
     nat = {}
     for out, deps, kind, data in r.rules:
         f = os.path.join(got, out)
@@ -596,26 +601,57 @@ def mame(r, rec, top, files, seconds, keep):
             res["library merge right" if data["kind"] == "lib" else "merge identical"] += ok
         if not ok:
             bad.append((out, f"differs ({len(a)} bytes, host {len(h) if h else 'none'})"))
-    times = [(native.os9_text(f"{dsk},T/T{k}") or "").strip() for k in range(2)]
-    err = (native.os9_text(f"{dsk},T/MERR") or "").strip()
+    times = [(native.os9_text(f"{dsk},{DISKROOT}/T{k}") or "").strip() for k in range(2)]
     for o, why in bad[:20]:
-        print(f"  f256: {o}: {why}")
-    if err:
-        print("  make's errors: " + err[-400:].replace("\n", " | "))
+        print(f"  {where}: {o}: {why}")
     try:
         import datetime
         ts = [datetime.datetime.strptime(t, "%B %d, %Y  %H:%M:%S") for t in times]
-        print(f"  build time: {(ts[1] - ts[0]).total_seconds() / 60:.1f} min emulated ({times[0]} to {times[1]})")
+        print(f"  build time: {(ts[1] - ts[0]).total_seconds() / 60:.1f} min ({times[0]} to {times[1]})")
     except (ValueError, IndexError):
         print(f"  clock: {times}")
-    print(f"  F256: {', '.join(f'{v} {k}' for k, v in sorted(res.items()))}")
-    ok = finished and not bad
-    print(f"f256recipe mame: {'all good' if ok else 'PROBLEMS'} "
+    print(f"  {where}: {', '.join(f'{v} {k}' for k, v in sorted(res.items()))}")
+    print(f"f256recipe {where}: {'all good' if not bad else 'PROBLEMS'} "
           f"({len(r.rules) - len(bad)} of {len(r.rules)} outputs right)")
+    return not bad
+
+
+def mame(r, rec, top, files, seconds, keep):
+    """Step 30 on the F256 (Jr2 in MAME): the trees and the recipe on a
+    copy of the test disk, /dd/N9B/go run by its startup (as on the card),
+    then every output compared with the host build's."""
+    import native
+    native.WORK = os.path.join(r.work, "f256mame")
+    shutil.rmtree(native.WORK, ignore_errors=True)
+    os.makedirs(native.WORK)
+    if subprocess.run(["make", "-s", "-f", "GNUmakefile"], cwd=native.NATIVE).returncode:
+        sys.exit("native build failed")
+    dsk = os.path.join(native.WORK, "test.dsk")
+    native.make_image(native.IMAGE, dsk)
+    stage(r, rec, files, dsk)
+    lines = ["-x", f"chd /dd/{DISKROOT}", "shell <go >/dd/T/MOUT >>/dd/T/MERR",
+             f"echo done >/dd/T/{native.MARKER}"]
+    st = os.path.join(native.WORK, "startup")
+    open(st, "w").write("\n".join(lines) + "\n")
+    native.put(st, f"{dsk},startup", text=True)
+    finished = native.run_mame(dsk, seconds)
+    err = (native.os9_text(f"{dsk},T/MERR") or "").strip()
+    if err:
+        print("  make's errors: " + err[-400:].replace("\n", " | "))
+    ok = compare(r, top, dsk, "mame") and finished
     if not keep:
         os.remove(dsk)
     return ok
 
+
+def card(r, rec, files, out):
+    """The K2 card (card.py build) with the step 30 tree added: the owner
+    types "chd /dd/N9B" and "shell <go", then reads the card back."""
+    p = subprocess.run([sys.executable, os.path.join(HERE, "card.py"), "build", "--out", out])
+    if p.returncode or not os.path.exists(out):
+        sys.exit("card.py build failed")
+    stage(r, rec, files, out)
+    print(f"f256recipe card: {out}")
 
 README = """NitrOS9 wildbits Level 2 ({platform}) built on the F256 with devsys's
 was, wlink, merge and make (step 30, D124).
@@ -654,6 +690,8 @@ def main():
                     help="then build it on the F256 (Jr2 in MAME) and compare with the host build")
     ap.add_argument("--seconds", type=int, default=14400, help="--mame: emulated seconds allowed")
     ap.add_argument("--keep", action="store_true", help="--mame: keep the test image")
+    ap.add_argument("--card", metavar="OUT", help="build the K2 card (card.py build) with the tree in /dd/N9B")
+    ap.add_argument("--check", metavar="IMAGE", help="compare the outputs on IMAGE (a card read back) with the host build")
     args = ap.parse_args()
     work = os.path.abspath(args.work or os.path.join(HERE, "out", f"main-{args.platform}"))
     os.makedirs(work, exist_ok=True)
@@ -716,6 +754,10 @@ def main():
     print(f"f256recipe: {'all good' if ok else 'PROBLEMS'}; output in {out}")
     if args.mame:
         ok = mame(r, rec, top, files, args.seconds, args.keep) and ok
+    if args.card:
+        card(r, rec, files, os.path.abspath(args.card))
+    if args.check:
+        ok = compare(r, top, os.path.abspath(args.check), "card") and ok
     return 0 if ok else 1
 
 

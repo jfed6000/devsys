@@ -280,3 +280,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-11 — "The generator, and how much a make can hold (D127)": rules from the dry run, dependencies found as lwasm finds them, options files, the relative disk layout, stage makefiles because make holds ~40K, make -n in the model as the proof, PAD and the basic09 header, the two files was can't assemble yet.
 - 2026-12-11 — "Branches that choose their own size, and the order lwasm decides in (D128)": autobranchlength as sizing sites, cycles and lwasm's resolve2 order, undefined symbols in a module vs a linker external, room from pfldummy, assembly and shared message strings.
 - 2026-12-11 — "NitrOS9, built on the F256": f256recipe --mame, 351 of 351 outputs right in 62 min emulated, what was compared how (dates in ROF headers and dtb), what is left.
+- 2026-12-11 — "NitrOS9, built on the F256": the real K2 run (card 16, 59 min), and wbinfo's dtb bytes from an unset clock (year 2120, month 95).
