@@ -156,20 +156,15 @@ class Recipe:
         self.merges()
 
     def generated(self):
-        """The files the GNU recipe makes with shell commands. Each holds
-        what lwasm read in lwdiff's reference run (the GNU recipe puts the
-        date, commit and branch in buildinfo): a copy left in the recipe
-        directory by a real build, else lwdiff's own, else fixed text."""
+        """The files the GNU recipe makes with shell commands: buildinfo,
+        builddate, buildsuffix as its phony buildinfo target writes them
+        (the tree's commit date, short hash and branch), exactly what
+        lwdiff's reference run read (lwdiff.build_texts); never a copy an
+        earlier real build left in the recipe directory (D127)."""
         gen = os.path.join(self.work, "f256gen")
         os.makedirs(os.path.join(gen, "OBJ"), exist_ok=True)
-        texts = {"buildinfo": " fcc !f256recipe build!\n",
-                 "builddate": ' fcc "2026-12-11 "\n',
-                 "buildsuffix": ' fcc ""\n'}
+        texts = lwdiff.build_texts(self.nitros9)
         for name, text in texts.items():
-            for src in (os.path.join(self.recipe, name), os.path.join(self.work, "generated", name)):
-                if os.path.isfile(src):
-                    text = open(src).read()
-                    break
             with open(os.path.join(gen, name), "w") as f:
                 f.write(text)
             self.files[f"{BUILD}/{name}"] = os.path.join(gen, name)

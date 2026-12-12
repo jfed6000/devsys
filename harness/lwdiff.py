@@ -224,17 +224,36 @@ def parse_lwasm(argv, cwd):
 
 # ---------------------------------------------------------------- run
 
-def make_generated(workdir):
+def build_texts(nitros9=None):
+    """buildinfo, builddate and buildsuffix as recipes/rules.mak's phony
+    buildinfo target writes them before init is assembled (date of the
+    tree's last commit, its short hash and branch; NOS9DATE and NOS9SUFFIX
+    unset). Without a tree, fixed text."""
+    date, info = "2026-01-01", "lwdiff harness build"
+    if nitros9:
+        def git(*a):
+            return subprocess.run(["git", "-C", nitros9] + list(a), capture_output=True,
+                                  text=True, env=clean_env()).stdout.strip()
+        date = git("log", "-1", "--format=%as")
+        info = f"{date} ({git('rev-parse', '--short', 'HEAD')} - {git('branch', '--show-current')})"
+    return {"buildinfo": f" fcc !{info}!\n",
+            "builddate": f' fcc "{date} "\n',
+            "buildsuffix": ' fcc ""\n'}
+
+
+def make_generated(workdir, nitros9=None):
     """Create files the real build generates before assembling.
 
     The dry run prints these commands but doesn't run them. They go in our
-    work directory, which both assemblers get as the last include path.
+    work directory, which both assemblers search before the build's own
+    include paths: the real build writes them fresh into the recipe
+    directory, so a copy an earlier build left there must not win (D127).
     """
     gen = os.path.join(workdir, "generated")
     os.makedirs(gen, exist_ok=True)
-    # wildbits.mak writes buildinfo (date, commit, branch) for init.asm
-    with open(os.path.join(gen, "buildinfo"), "w") as f:
-        f.write(" fcc !lwdiff harness build!\n")
+    for name, text in build_texts(nitros9).items():
+        with open(os.path.join(gen, name), "w") as f:
+            f.write(text)
     # include files the recipe generates, written here instead of the
     # recipe's $(OBJDIR), so nothing is written into the NitrOS9 tree
     for g in GEN_CMDS:
@@ -259,7 +278,7 @@ def run_reference(job, lwasm, refdir, gen):
                 or a.startswith("--map") or a == "--symbols":
             continue
         argv.append(a)
-    argv.append(f"-I{gen}")
+    argv.insert(1, f"-I{gen}")
     argv.append(f"--output={out}")
     p = subprocess.run(argv, cwd=job["cwd"], env=clean_env(),
                        capture_output=True, text=True, timeout=TIMEOUT)
@@ -297,7 +316,7 @@ def run_las(job, was, lasdir, gen, defs=()):
     own directory goes first in the include list.
     """
     out = os.path.join(lasdir, job["id"])
-    incs = [os.path.dirname(job["source"])] + job["includes"] + [gen]
+    incs = [os.path.dirname(job["source"]), gen] + job["includes"]
     argv = ([was, job["source"], "--lwasm"] + [f"-D{d}" for d in job["defines"]]
             + [f"--defs={d}" for d in defs]
             + ([f"--pragma={','.join(job['pragmas'])}"] if job["pragmas"] else [])
@@ -655,7 +674,7 @@ def main():
     corpus = corpus_state(args.nitros9)
     check_lock(corpus)
     jobs = collect(args.nitros9, args.recipe, args.platform, workdir)
-    gen = make_generated(workdir)          # after collect: runs its generator steps
+    gen = make_generated(workdir, args.nitros9)   # after collect: runs its generator steps
     with open(os.path.join(workdir, "jobs.json"), "w") as f:
         json.dump(jobs, f, indent=1)
     if args.only:
