@@ -635,7 +635,8 @@ chd /dd/N9B/nitros9
 date -t >/dd/N9B/T0
 make -f f256/makefile
 date -t >/dd/N9B/T1
-echo NitrOS9 build finished: compare the start and end times above
+echo NitrOS9 build finished, start and end times:
+list /dd/N9B/T0 /dd/N9B/T1
 """
 
 
