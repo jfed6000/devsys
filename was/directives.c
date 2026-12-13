@@ -516,10 +516,12 @@ getfc_data (adr, cnt)
 #endif
         if (*SrcChar != ',')
         {
+            DatOff = 0;
             return 1;
         }
 
         senddata ();
+        DatOff += cnt;
         ++SrcChar;
     }
 }
@@ -874,7 +876,7 @@ symdefined (ZILCH)
 
     if ( ! MovLbl (name))
     {
-        e_report ("symbol name expected");
+        nosymnam ();
         return 0;
     }
 

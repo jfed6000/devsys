@@ -236,7 +236,7 @@ do_mod (ZILCH)
 
     if (SawPsect)
     {
-        return e_report ("mod and psect can't be mixed");
+        return mixed ();
     }
 
     /* Operands may be forward references (the size, usually), so

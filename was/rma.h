@@ -152,6 +152,7 @@ GLOBAL char LwasmMode;
 GLOBAL int LocalCtx,        /* local label block number (symtab.c) */
            NextCtx;         /* last block number handed out */
 GLOBAL char InDataDir;      /* evaluating an fcb/fdb value (numeric.c) */
+GLOBAL int DatOff;          /* bytes an fcb/fdb line has written so far: lwasm's * is the line's start (D129) */
 GLOBAL char IdxLitZero;     /* indexed offset written as "0" (registers.c) */
 GLOBAL char PlUsed;         /* the value used --defs constants (preload.c) */
 GLOBAL char ExplArrow;      /* operand had "<" or ">" (registers.c) */
@@ -180,7 +181,8 @@ GLOBAL char PragExport,     /* export: section labels are exported */
 GLOBAL const char *CurSrcName;  /* source file being assembled */
 GLOBAL char PragNoCase,     /* nosymbolcase: symbol names ignore case */
             PragUndefZero,  /* condundefzero: undefined symbol in an if = 0 */
-            PragAutoBr;     /* autobranchlength: branches sized (part3.c) */
+            PragAutoBr,     /* autobranchlength: branches sized (part3.c) */
+            PragNoFwd;      /* noforwardrefmax: a constant used before its definition sized by its value (D129) */
 
 /* OS-9 module format (module.c) */
 GLOBAL int AbsCtr,      /* location counter outside any section/module */

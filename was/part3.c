@@ -981,7 +981,7 @@ _psect (ZILCH)
 {
     if (UsedModule)
     {
-        return e_report ("mod and psect can't be mixed");
+        return mixed ();
     }
 
     SawPsect = 1;

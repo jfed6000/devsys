@@ -94,7 +94,7 @@ NATIVE = os.path.join(DEVSYS, "native")
 IMAGE = os.path.join(DEVSYS, "boot/wildbits/l2/l2_wildbits_devsysjr2.dsk")
 WORK = os.path.join(HERE, "out", "native")
 PAD = 128 * 1024 * 1024         # 2^27 bytes: a block count MAME accepts
-TOOLS = ["was", "wlink", "wcc", "wcpp", "wcc68p1", "wcc68p2", "wco68", "make"]
+TOOLS = ["was", "wlink", "wcc", "wcpp", "wcc68p1", "wcc68p2", "wco68", "make", "modjoin"]
 LINKABLE = TOOLS
 MARKER = "MARKER"
 

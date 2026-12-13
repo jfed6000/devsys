@@ -22,7 +22,7 @@
 # on the F256.
 
 HOSTARCH ?=
-HOSTDIRS := was/build/unix wlink wcc/CPP wcc/CC09 wcc/COpt wcc/driver
+HOSTDIRS := was/build/unix wlink wcc/CPP wcc/CC09 wcc/COpt wcc/driver modjoin
 # The time every ROF header gets in make check and make sums (was reads
 # SOURCE_DATE_EPOCH): 2000-01-01 00:00 UTC
 EPOCH	:= 946684800

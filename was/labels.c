@@ -127,7 +127,7 @@ do_label (ZILCH)
 
     if ((sym_msk (_mysmbl)) & NEGMASK)
     {
-        e_report ("redefined name");
+        redefd ();
         return 1;
     }
     else
@@ -219,9 +219,17 @@ lblnumeric (ZILCH)
     }
     else
     {
+        /* a constant pass 1 met before its definition keeps pass 1's
+         * long form, unless lwasm's noforwardrefmax sizes it by its
+         * value: then pass 1's trial asked for settling (D129) */
+
         if (Pass2)
         {
-            if (sym_msk (entry) & DIRLOC)
+#ifdef NOSIZING
+            if (sym_msk (entry) & DIRLOC)       /* no trial, no settling */
+#else
+            if ((sym_msk (entry) & DIRLOC) && ! (LwasmMode && PragNoFwd))
+#endif
             {
                 SetArow (entry);
             }
@@ -505,4 +513,22 @@ int
 zerodiv (ZILCH)
 {
     return e_report ("zero division");
+}
+
+int
+nosymnam (ZILCH)
+{
+    return e_report ("symbol name expected");
+}
+
+int
+redefd (ZILCH)
+{
+    return e_report ("redefined name");
+}
+
+int
+mixed (ZILCH)
+{
+    return e_report ("mod and psect can't be mixed");
 }

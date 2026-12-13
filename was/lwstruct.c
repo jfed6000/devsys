@@ -123,7 +123,7 @@ st_sym (name, val, like)
     }
     else if (PASS1 && (sym_msk (s) & RELATIVE))
     {
-        return e_report ("redefined name");
+        return redefd ();
     }
 
     /* Keep LOC1BYT: it is the symbol table tree's "real right child"

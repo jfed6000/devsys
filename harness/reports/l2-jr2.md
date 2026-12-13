@@ -1,6 +1,6 @@
 # lwdiff report: l2 / jr2
 
-Run 2026-12-11 12:09. 290 assemblies from a dry run of `recipes/wildbits/l2` (PLATFORM=jr2).
+Run 2026-12-12 00:02. 290 assemblies from a dry run of `recipes/wildbits/l2` (PLATFORM=jr2).
 
 Corpus: `nitros9` 2bc03298, `nitros9-languages` c05f23c3.
 
@@ -131,7 +131,7 @@ Other options: `--no-warn=ifp1` (290), `--6309` (290).
 | `hexed` | `level2/wildbits/cmds/hexed.asm` | MATCH | 4169 bytes |
 | `ibmedcfont` | `level2/sys/ibmedcfont.asm` | MATCH | 1803 bytes |
 | `ident` | `level1/cmds/ident.asm` | MATCH | 1582 bytes |
-| `init` | `level1/modules/init.asm` | MATCH | 123 bytes |
+| `init` | `level1/modules/init.asm` | MATCH | 127 bytes |
 | `iniz` | `level1/cmds/iniz.asm` | MATCH | 71 bytes |
 | `inkey` | `../nitros9-languages/basic09/inkey.asm` | MATCH | 95 bytes |
 | `ioman` | `level1/modules/ioman.asm` | MATCH | 2597 bytes |

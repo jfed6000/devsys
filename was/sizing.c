@@ -58,6 +58,7 @@
 #endif
 
 static int PcrSites;            /* ",pcr" sites seen in this pass */
+static char SzFwd;              /* a constant to size by value (D129) */
 static char *SzDec;             /* the sizes: a bit per site, */
 static int SzCount, SzCap;      /* 1 = short; SzCap bytes */
 
@@ -163,20 +164,22 @@ is_lea (ZILCH)
 void
 sz_pass (ZILCH)
 {
-    static char cmdline = -1;
+    static char cmdline = -1, cmdfwd;
 
     PcrSites = 0;
 
-    /* a "pragma" line changes PragAutoBr for the lines after it: each
-     * pass starts from the command line's (the first call is before
-     * any line) */
+    /* a "pragma" line changes PragAutoBr and PragNoFwd for the lines
+     * after it: each pass starts from the command line's (the first
+     * call is before any line) */
 
     if (cmdline < 0)
     {
         cmdline = PragAutoBr;
+        cmdfwd = PragNoFwd;
     }
 
     PragAutoBr = cmdline;
+    PragNoFwd = cmdfwd;
 }
 
 /* ******************************************************************** *
@@ -319,6 +322,7 @@ sz_other (ZILCH)
     it->start = PC_BASE;
     it->sec = CurSecId;
     it->nomax = is_lea ();
+    it->save = PragNoFwd;       /* sized by value later (sz_decide) */
 
     for (r = d0791; r < OptBPtr; ++r)
     {
@@ -535,7 +539,7 @@ sz_decide (ZILCH)
 {
     register struct szitem *it;
     SYMH tsym, osym[4];
-    int i, j, kind, nosym, sec, tabs, done;
+    int i, j, kind, nosym, sec, tabs, done, fwd;
 
     for (i = 0; i < NItems; ++i)
     {
@@ -547,6 +551,7 @@ sz_decide (ZILCH)
         tabs = it->tabs;
         sec = it->sec;
         nosym = it->nosym;
+        fwd = it->save;
 
         for (j = 0; j < 4; ++j)
         {
@@ -575,7 +580,11 @@ sz_decide (ZILCH)
 
         if (kind == K_OTHER)
         {
-            /* settled from the start if every symbol is a number */
+            /* settled from the start if every symbol is a number. Under
+             * noforwardrefmax a line naming only constants (no code
+             * label) was long in pass 1, as RMA does, and later passes
+             * size it by its value, as lwasm does (labels.c): the
+             * labels after it move, so the values must settle (D129) */
 
             done = (nosym > 0);
 
@@ -585,6 +594,16 @@ sz_decide (ZILCH)
                 {
                     done = 0;
                 }
+
+                if (sym_msk (osym[j]) & CODLOC)
+                {
+                    fwd = 0;
+                }
+            }
+
+            if (done && fwd)
+            {
+                SzFwd = 1;
             }
         }
 
@@ -644,7 +663,7 @@ void
 sz_trial (ZILCH)
 {
     SzTrial = 1;
-    SzCount = NItems = NLabels = SzFull = 0;
+    SzCount = NItems = NLabels = SzFull = SzFwd = 0;
 }
 
 /* Clear sizing's mark in a symbol's type: it would reach the ROF's
@@ -666,7 +685,9 @@ unmark (sym)
 
 /* ******************************************************************** *
  * sz_finish() - The end of the trial pass 1: decide. Returns 1 if a    *
- *               site is short, so the values must settle.              *
+ *               site is short, or a constant used before its           *
+ *               definition will be sized by value (D129): the values   *
+ *               must settle.                                           *
  * ******************************************************************** */
 
 int
@@ -708,13 +729,14 @@ sz_finish (ZILCH)
 
         fprintf (stderr, "was: sizing trial failed; using long offsets\n");
         any = 0;
+        SzFwd |= PragNoFwd;     /* the record is incomplete */
     }
 
     SzCount = any ? k : 0;
     SzTrial = ImgOn = 0;        /* not a change the defs record sees */
     sym_walk (unmark);
     ImgOn = img;
-    return any;
+    return any | SzFwd;
 }
 
 #else /* ! SZ_TRIAL */

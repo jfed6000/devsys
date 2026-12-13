@@ -518,6 +518,47 @@ def check_autobr():
                 f"{'undefined symbol H6309' if undef else 'NOT reported'}")
 
 
+def check_fwdref():
+    """D129: two lwasm rules Basic09's sources (nitros9-languages
+    build-modular-basic09.py) showed was missing. In an fcb/fdb list "*"
+    is the line's start for every value (fcb T.AREF,SKIP2-*-1). Under
+    noforwardrefmax (in every NitrOS9 build's pragmas) an operand naming a
+    constant defined further on is sized by its value (leas -L2FKSZ,S),
+    in indexed and direct/extended forms, with a ",pcr" and a branch
+    after it, and "pragma forwardrefmax" in the source turns the rule off.
+    lwasm, host was and native was (model), with and without the pragma."""
+    d = os.path.join(WORK, "fwdref")
+    os.makedirs(d, exist_ok=True)
+    src = "\n".join([
+        " mod eom,name,$11,$81,start,size", " org 0", "v rmb 2", "size equ .",
+        "name fcs /t/", "tab fcb 1,end-*-1,3,*-tab", " fdb *,*,tab", "start leas -K,s",
+        " lda K5,x", " ldd K8,y", " leax KB,u", " lda DP", " ldd EX", " leay tab,pcr",
+        " beq start", " pragma forwardrefmax", " leas K,s", " pragma noforwardrefmax",
+        " leau K8,s", " lbra start", "end rts", "K equ $41", "K5 equ 3", "K8 equ -$70",
+        "KB equ $1234", "DP equ $40", "EX equ $1240", " emod", "eom equ *", ""])
+    open(os.path.join(d, "a.asm"), "w").write(src)
+    got, what = [], []
+    for k, prag in enumerate(("--pragma=pcaspcr,nosymbolcase,condundefzero,undefextern,"
+                              "dollarnotlocal,noforwardrefmax",
+                              "--pragma=pcaspcr,nosymbolcase,condundefzero")):
+        run([lwdiff.DEFAULT_LWASM, "--format=os9", prag, f"--output=l{k}.bin", "a.asm"], d)
+        run([LAS, "--lwasm", prag, f"-o=w{k}.bin", "a.asm"], d)
+        n = os.path.join(d, f"n{k}")
+        cr_copy(os.path.join(d, "a.asm"), os.path.join(n, "a.asm"))
+        with open(os.path.join(n, "A"), "w") as f:     # cstart splits arguments at commas
+            f.write("--lwasm\r" + prag + "\r")
+        os9run(n, "", os.path.join(NATIVE, "bin", "was"), ["--args=A", "-o=n.bin", "a.asm"],
+               os.path.join(n, "out"))
+        g = [open(f, "rb").read() if os.path.exists(f) else b"" for f in
+             (os.path.join(d, f"l{k}.bin"), os.path.join(d, f"w{k}.bin"), os.path.join(n, "n.bin"))]
+        got.append(g)
+        what.append(f"{'noforwardrefmax' if k == 0 else 'without it'}: lwasm {len(g[0])} bytes, "
+                    f"was {'same' if g[1] == g[0] else 'DIFFERS'}, "
+                    f"native was {'same' if g[2] == g[0] else 'DIFFERS'}")
+    ok = all(g[0] and g[1] == g[0] and g[2] == g[0] for g in got) and got[0][0] != got[1][0]
+    return ok, "; ".join(what)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--keep", action="store_true", help=f"keep {WORK}")
@@ -537,7 +578,7 @@ def main():
                         ("ucinc", check_ucinc), ("regcmp", check_regcmp),
                         ("synerr", check_synerr), ("volatile", check_volatile),
                         ("lconv", check_lconv), ("usedir", check_usedir),
-                        ("autobr", check_autobr)):
+                        ("autobr", check_autobr), ("fwdref", check_fwdref)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")
