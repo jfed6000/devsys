@@ -52,7 +52,8 @@ GLOBAL direct unsigned d0025,
   _If_Dpth,
   FalseIf;
 GLOBAL direct unsigned ListPag,
-  ListLin;                      /* d002d, d002f */
+  ListLin,                      /* d002d, d002f */
+  FilLin;                       /* the current file's line (D132) */
     /* NmbrInt is a general catch-all storage for integral #
      * is used to store operand values, count, etc
      */
@@ -173,6 +174,7 @@ extern char *ImgName,       /* --defsimg=FILE */
 extern FILE **ImgBase;      /* use-file stack level of the recorded use */
 extern char UsePath[];      /* path u_find() opened (file_io.c) */
 extern char *UseFrom;       /* the file doing u_opn()'s use (file_io.c) */
+extern const char *curfile ();   /* its name, for messages (file_io.c) */
 
 /* lwasm pragmas set with --pragma= (file_io.c GetOpts) */
 GLOBAL char PragExport,     /* export: section labels are exported */
@@ -220,10 +222,12 @@ GLOBAL direct char Is_W;        /* Flag that we are indexing off W  */
  * FILE * is appended onto the end of the stack.  The variable
  * "ThisFile" (below) is a pointer to the last file on the stack,
  * actually always points to the next empty slot.  When the use-file
- * is ended, "ThisFile" is decremented back to the previous file pointer
+ * is ended, "ThisFile" is decremented back to the previous file pointer.
+ * USEMAX levels deep at most (u_opn checks; RMA's 12 unchecked, D132)
  */
 
-GLOBAL FILE *FrstFil[12];
+#define USEMAX 8
+GLOBAL FILE *FrstFil[USEMAX];
 GLOBAL const char *SrcNam[32];
 GLOBAL char InpBuf[256];
 

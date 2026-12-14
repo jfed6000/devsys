@@ -66,13 +66,15 @@ was_MEM		:= 8
 # labels, sizing and macros joined for lwasm's export/extern (D76): none
 # asks more than 32 bytes beyond the check's 64-byte margin; directives
 # for lwasm's use-file search (D126): its largest frame is 66 bytes, and
-# its calls into expressions reach numeric's checked functions
+# its calls into expressions reach numeric's checked functions; part3
+# for "file:line:" messages (D132): the instruction handlers AsmblLin
+# calls, none recursive, frames up to 73 bytes (do_band's name buffer)
 # Linked before the libraries (D128): their printf always brings pflinit's
 # %ld (359 bytes) through _pflong; was prints no long, and pfldummy (their
 # non-float library's) defines _pflong first, so wlink takes no pflinit
 was_PRE		:= $(DEVSYS)/ncl/obj/pfldummy.r
 was_NOCHECK	:= symtab bank defsimg module preload findcmd labels sizing macros registers \
-		   directives
+		   directives part3
 
 wlink_DIR	:= $(DEVSYS)/wlink
 wlink_OBJS	:= rlink_main globals rl_02 rl_03 misc rl_05 util lwsel bigbuf

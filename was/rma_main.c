@@ -185,7 +185,7 @@ read_fil (ZILCH)
     sec_pass ();
     img_pass ();
     HadError = d0025 = FALSE;
-    _If_Dpth = FalseIf = d0027 = ListLin = ListPag = 0;
+    _If_Dpth = FalseIf = d0027 = ListLin = FilLin = ListPag = 0;
     list_lin = d00da = 0;
 
     if (Pass2 && listON && (ListFlg > 0))
@@ -919,17 +919,33 @@ e_report (report)
         return 0;
     }
 
+    /* Every tool says where as "file:line: message" on stderr (D132):
+     * one form for an editor to read, wcc68's. The listing, when there
+     * is one, shows the same line above the line in error */
+
     if (Pass2)
     {
-        doList = 1;
+        register FILE *fp = stderr;
 
-        if ((list_lin == 0) || (list_lin > PgDepth - 4))
+        for (;;)
         {
-            pagehdr ();
-        }
+            fprintf (fp, "%s:%u: *** %s ***\n", curfile (), FilLin, report);
 
-        printf ("*** error - %s ***\n", report);
-        ++list_lin;
+            if ((fp != stderr) || ! listON)
+            {
+                break;
+            }
+
+            doList = 1;
+
+            if ((list_lin == 0) || (list_lin > PgDepth - 4))
+            {
+                pagehdr ();
+            }
+
+            ++list_lin;
+            fp = stdout;
+        }
     }
 
     ++HadError;
