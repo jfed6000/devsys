@@ -285,3 +285,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-12 — "Basic09: six modules made into one (D129)": build-modular-basic09.py's header rewrite (size, offset table at $0F, parity, CRC) and modjoin; * in fcb lists; noforwardrefmax and settling passes; the room; continued lines in make -n.
 - 2026-12-13 — "Basic09: six modules made into one": card 17 on the K2 (66 min, 384/384, wbinfo with a set clock), and why go's echo uses a comma.
 - 2026-12-14 — "Shipping the WDK: follow main, or pin a commit?" (D130): mega.mak's pinned clones, why NitrOS9's own files need no pin, l2_next following devsys main.
+- 2026-12-14 — "Shipping the WDK" rewritten (D130: full source in nitros9-languages, self-contained, unpinned beside NitrOS9); new "FPO9 from source: expanding Motorola's macros" (D131: structured macros patching branches with ORG, expand.py, forward ,PCR sizing).

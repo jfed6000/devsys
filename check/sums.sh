@@ -10,7 +10,7 @@ else
 fi
 for f in native/bin/make native/bin/modjoin native/bin/was native/bin/wcc native/bin/wcc68p1 \
          native/bin/wcc68p2 native/bin/wco68 native/bin/wcpp native/bin/wlink \
-         wcc/rt/lib/wcstart.r wcc/rt/lib/wcrt.l ncl/lib/n9c.l; do
+         wcc/rt/lib/wcstart.r wcc/rt/lib/wcrt.l ncl/lib/n9c.l fpo9/FPO9; do
     h=$($sum "$f") || exit 1
     echo "${h%% *}  $f"
 done

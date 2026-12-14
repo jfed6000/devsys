@@ -17,7 +17,9 @@
 # wcc's runtime (wcc/rt/lib: wcstart.r, wcrt.l, D115), and ncl/GNUmakefile
 # nitros9-c-libs' C library
 # (ncl/lib/n9c.l, D106: their source cloned at harness/ncl.lock's commit
-# into corpus/nitros9-c-libs, so the first build needs git and the network).
+# into corpus/nitros9-c-libs, so the first build needs git and the network),
+# and fpo9/GNUmakefile FPO9, the MC6839 floating-point module wcc's doubles
+# call, from its source with the Linux was (D131).
 # make check passes on any host whose tools give the bytes devsys tested
 # on the F256.
 
@@ -39,12 +41,15 @@ host:
 native: host
 	$(MAKE) -C native -f GNUmakefile
 	$(MAKE) -C ncl -f GNUmakefile
+	$(MAKE) -C fpo9 -f GNUmakefile verify
 
 # A clean F256 build with the fixed date and no topslot.py (Python)
 fresh: host
 	rm -rf native/obj native/bin wcc/rt/obj wcc/rt/lib ncl/obj ncl/lib
 	SOURCE_DATE_EPOCH=$(EPOCH) $(MAKE) -C native -f GNUmakefile TOPSLOT=
 	SOURCE_DATE_EPOCH=$(EPOCH) $(MAKE) -C ncl -f GNUmakefile
+	rm -f fpo9/FPO9
+	$(MAKE) -C fpo9 -f GNUmakefile verify
 .PHONY: fresh
 
 check: fresh
@@ -64,7 +69,7 @@ sums: fresh
 
 clean:
 	@for d in $(HOSTDIRS); do $(MAKE) -C $$d -f GNUmakefile clean; done
-	rm -rf native/obj native/bin wcc/rt/obj wcc/rt/lib ncl/obj ncl/lib check/sums.new
+	rm -rf native/obj native/bin wcc/rt/obj wcc/rt/lib ncl/obj ncl/lib fpo9/FPO9 check/sums.new
 
 # Every function each tool defines, declared (harness/mkdecls.py, D72).
 # The flags are the tool's Linux ones that decide what it compiles.

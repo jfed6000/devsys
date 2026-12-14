@@ -48,8 +48,9 @@ PINNED = os.path.join(ROOT, "corpus", "nitros9-c-libs")
 # the jfed6000 fork for a PR, used as it is (no lock), with its own
 # work directory; native.py's ncl, ncllib and nclutils suites follow it
 SRC = os.path.abspath(os.environ["NCL_SRC"]) if os.environ.get("NCL_SRC") else PINNED
-NFP09 = os.path.join(ROOT, "corpus", "nfp09")
-FPO9 = os.path.join(NFP09, "ROM", "Float09.bin")    # D94
+# FPO9, the MC6839 floating point wcc's doubles call (D94): built from
+# its source in fpo9/ with the Linux was (D131; nfp09's ROM image until then)
+FPO9 = os.path.join(ROOT, "fpo9", "FPO9")
 WORK = os.path.join(HERE, "out", "ncl" if SRC == PINNED else "ncl-src")
 WCPP = os.path.join(ROOT, "wcc", "CPP", "wcpp")
 WCC68 = os.path.join(ROOT, "wcc", "CC09", "wcc68")
@@ -72,10 +73,18 @@ def run(argv, cwd, stdin=None, stdout=None):
                 f.close()
 
 
+def build_fpo9():
+    """fpo9/FPO9, assembled from its source if it isn't there or is older."""
+    subprocess.run(["make", "-s", "-C", os.path.join(ROOT, "fpo9"), "-f", "GNUmakefile"],
+                   check=True, stdout=subprocess.DEVNULL)
+    return FPO9
+
+
 def setup():
-    """The clones at the locked commits: nitros9-c-libs, then nfp09."""
+    """nitros9-c-libs' clone at the locked commit, and FPO9 (fpo9/)."""
+    build_fpo9()
     locks = [l.split() for l in open(LOCK) if l.strip() and not l.startswith("#")]
-    for (url, commit), dest in zip(locks, (PINNED, NFP09)):
+    for (url, commit), dest in zip(locks[:1], (PINNED,)):
         if dest == PINNED and SRC != PINNED:
             continue                    # a tree of the caller's, as it is
         if not os.path.isdir(os.path.join(dest, ".git")):

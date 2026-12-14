@@ -156,7 +156,7 @@ def make_image(src, dsk, dirs=("LIB", "TMP", "T")):
     put_tool_libs(dsk)
     import ncl
     os9("del", f"{dsk},CMDS/FPO9", check=False)
-    put(ncl.FPO9, f"{dsk},CMDS/FPO9")
+    put(ncl.build_fpo9(), f"{dsk},CMDS/FPO9")
     os9("attr", "-q", "-pe", "-npw", "-pr", "-e", "-w", "-r", f"{dsk},CMDS/FPO9")
     put(os.path.join(CLIBDEFS, "os9defs.a"), f"{dsk},DEFS/os9defs.a", text=True)
 
@@ -397,7 +397,7 @@ def put_ncl(dsk):
         put(os.path.join(RTLIB, f), f"{dsk},LIB/{f}")
     # FPO9, the MC6839 floating point -F's programs call (D94)
     os9("del", f"{dsk},CMDS/FPO9", check=False)
-    put(ncl.FPO9, f"{dsk},CMDS/FPO9")
+    put(ncl.build_fpo9(), f"{dsk},CMDS/FPO9")
     os9("attr", "-q", "-pe", "-npw", "-pr", "-e", "-w", "-r", f"{dsk},CMDS/FPO9")
     # their headers, and cgfx's beside them (wcc has no -I); their cgfx
     # as n9cgfx.l, which wcc -C -lg links (D99, D113)

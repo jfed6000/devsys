@@ -106,7 +106,7 @@ RTINCLUDE = os.path.join(DEVSYS, "wcc", "rt", "include")   # its stdarg.h (D116)
 NCLINCLUDE = os.path.join(DEVSYS, "corpus", "nitros9-c-libs", "include")
 NCLLIB = os.path.join(DEVSYS, "ncl", "lib", "n9c.l")      # make's (D106)
 # MC6839 floating point, which CMOC-convention doubles call (D94)
-FPO9 = os.path.join(DEVSYS, "corpus", "nfp09", "ROM", "Float09.bin")
+FPO9 = os.path.join(DEVSYS, "fpo9", "FPO9")      # D131: built from source
 LAS = os.path.join(DEVSYS, "was/build/unix/was")
 LLINK = os.path.join(DEVSYS, "wlink/wlink")
 DCC = os.path.join(DEVSYS, "wcc")
@@ -150,6 +150,8 @@ def build_and_run(name):
     run([LAS, "x.a", "-o=x.r"], d)
     run([LLINK, os.path.join(RTLIB, "wcstart.r"), "x.r", f"-l={NCLLIB}", f"-l={NCLLIB}",
          "-l=" + os.path.join(RTLIB, "wcrt.l"), f"-l={NCLLIB}", "-o=CMDS/" + name, "-n=" + name], d)
+    subprocess.run(["make", "-s", "-C", os.path.dirname(FPO9), "-f", "GNUmakefile"],
+                   check=True, stdout=subprocess.DEVNULL)
     shutil.copy(FPO9, os.path.join(d, "CMDS", "FPO9"))
     out = os.path.join(d, "printed")
     r = os9run(d, ".", os.path.join(d, "CMDS", name), [], out)
