@@ -136,7 +136,7 @@ TOOLS	:= was wlink wcpp wcc68p1 wcc68p2 wco68 wcc make modjoin
 # reports their room and whether slot 7 is free (D69). TOPSLOT= skips
 # it, for a build with no Python (make check, step 33)
 MAPPERS	:= was wlink wcc68p1 wcc68p2 wco68
-TOPSLOT	?= python3 $(DEVSYS)/harness/topslot.py
+TOPSLOT	?= $(if $(wildcard $(DEVSYS)/harness/topslot.py),python3 $(DEVSYS)/harness/topslot.py)
 
 all: $(TOOLS)
 

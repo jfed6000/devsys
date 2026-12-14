@@ -16,14 +16,34 @@
 # assembles and links the seven F256 tools (native/bin), wcc/rt/GNUmakefile
 # wcc's runtime (wcc/rt/lib: wcstart.r, wcrt.l, D115), and ncl/GNUmakefile
 # nitros9-c-libs' C library
-# (ncl/lib/n9c.l, D106: their source cloned at harness/ncl.lock's commit
-# into corpus/nitros9-c-libs, so the first build needs git and the network),
+# (ncl/lib/n9c.l, D106: in devsys their source cloned at ncl/ncl.lock's
+# commit into corpus/nitros9-c-libs, so the first build needs git and the
+# network; in nitros9-languages the checkout beside it, below),
 # and fpo9/GNUmakefile FPO9, the MC6839 floating-point module wcc's doubles
 # call, from its source with the Linux was (D131).
 # make check passes on any host whose tools give the bytes devsys tested
 # on the F256.
 
 HOSTARCH ?=
+
+# Where nitros9-c-libs' source is (D130). In nitros9-languages, where this
+# directory is wildbits/wdk, it is the checkout beside nitros9-languages
+# (as NitrOS9 finds nitros9-languages), used as it is: nothing is
+# downloaded, and its library members are checked first (they must be the
+# tested commit's: ncl/order*). In devsys, the clone ncl/fetch.sh keeps at
+# ncl/ncl.lock's commit in corpus/ (the first build needs git and the
+# network). NCLSRC=DIR FETCH= builds another tree as it is.
+ifeq ($(notdir $(abspath ..))/$(notdir $(CURDIR)),wildbits/wdk)
+NCLSRC	?= $(abspath ../../../nitros9-c-libs)
+FETCH	?=
+else
+NCLSRC	?= $(CURDIR)/corpus/nitros9-c-libs
+FETCH	?= yes
+endif
+NCLARGS	= NCLSRC=$(NCLSRC) FETCH=$(FETCH)
+# without a download, first make sure the tree is there and fits
+NCLCHECK = $(if $(FETCH),,@$(MAKE) -s -C install -f GNUmakefile members \
+	    NITROS9_C_LIBS_DIR=$(NCLSRC) WHO=wdk)
 HOSTDIRS := was/build/unix wlink wcc/CPP wcc/CC09 wcc/COpt wcc/driver modjoin
 # The time every ROF header gets in make check and make sums (was reads
 # SOURCE_DATE_EPOCH): 2000-01-01 00:00 UTC
@@ -39,15 +59,17 @@ host:
 	done
 
 native: host
-	$(MAKE) -C native -f GNUmakefile
-	$(MAKE) -C ncl -f GNUmakefile
+	$(NCLCHECK)
+	$(MAKE) -C native -f GNUmakefile $(NCLARGS)
+	$(MAKE) -C ncl -f GNUmakefile $(NCLARGS)
 	$(MAKE) -C fpo9 -f GNUmakefile verify
 
 # A clean F256 build with the fixed date and no topslot.py (Python)
 fresh: host
 	rm -rf native/obj native/bin wcc/rt/obj wcc/rt/lib ncl/obj ncl/lib
-	SOURCE_DATE_EPOCH=$(EPOCH) $(MAKE) -C native -f GNUmakefile TOPSLOT=
-	SOURCE_DATE_EPOCH=$(EPOCH) $(MAKE) -C ncl -f GNUmakefile
+	$(NCLCHECK)
+	SOURCE_DATE_EPOCH=$(EPOCH) $(MAKE) -C native -f GNUmakefile TOPSLOT= $(NCLARGS)
+	SOURCE_DATE_EPOCH=$(EPOCH) $(MAKE) -C ncl -f GNUmakefile $(NCLARGS)
 	rm -f fpo9/FPO9
 	$(MAKE) -C fpo9 -f GNUmakefile verify
 .PHONY: fresh
@@ -80,8 +102,10 @@ clean:
 
 # Every function each tool defines, declared (harness/mkdecls.py, D72).
 # The flags are the tool's Linux ones that decide what it compiles.
+# devsys's tool (not in nitros9-languages' copy).
 MKDECLS	= python3 $(CURDIR)/harness/mkdecls.py
 decls:
+	@test -f harness/mkdecls.py || { echo "make decls: needs devsys's harness/mkdecls.py"; exit 1; }
 	cd wcc/CPP && : >decls.h && $(MKDECLS) decls.h "wcpp, the preprocessor" -- \
 	    -fsigned-char -Dunix -DUNIX -DDCC -DDEBUG -- \
 	    scan.c dues.c eval.c history.c lex.c macros.c main.c misc.c parse.c

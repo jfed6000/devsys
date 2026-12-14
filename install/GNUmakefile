@@ -46,9 +46,12 @@ NCLSRC	:= $(abspath $(NITROS9_C_LIBS_DIR))
 WORK	:= $(DEVSYS)/install/work
 WAS	:= $(DEVSYS)/was/build/unix/was
 TOOLS	:= was wlink wcc wcpp wcc68p1 wcc68p2 wco68 make modjoin
-NCLPIN	:= $(word 2,$(shell grep -v '^\#' $(DEVSYS)/harness/ncl.lock | grep .))
+NCLPIN	:= $(word 2,$(shell grep -v '^\#' $(DEVSYS)/ncl/ncl.lock | grep .))
 NCLURL	:= https://github.com/nitros9project/nitros9-c-libs.git
 N9URL	:= https://github.com/nitros9project/nitros9.git
+
+# the name the member check's messages start with
+WHO	?= install
 
 .PHONY: install inputs members build rof disk helpmsg selftest-ref selftest-script
 .DELETE_ON_ERROR:
@@ -110,17 +113,23 @@ MODS	= $(shell printf 'include Makefile\nprint:\n\t@echo $$(%s)\n' $(2) | \
 	    $(MAKE) -s -C $(NCLSRC)/$(1) -f - print 2>/dev/null)
 same	= $(if $(strip $(filter-out $(1),$(2)) $(filter-out $(2),$(1))),no,yes)
 members:
+	@if [ ! -f "$(NCLSRC)/lib/Makefile" ]; then \
+	    echo "$(WHO): no nitros9-c-libs at $(NCLSRC) (the WDK's C library). Clone it:"; \
+	    echo "    git clone $(NCLURL) $(NCLSRC)"; \
+	    echo "    git -C $(NCLSRC) checkout $(NCLPIN)"; \
+	    echo "$(WHO): stopped: nothing was written"; exit 1; \
+	fi
 	@if [ "$(call same,$(patsubst %.o,%,$(call MODS,lib,BASE_MODS)),$(shell cat $(DEVSYS)/ncl/order))" = no ] || \
 	    [ "$(call same,$(patsubst %.o,%,$(call MODS,lib,FLOAT_MODS)),$(shell cat $(DEVSYS)/ncl/order.f))" = no ]; then \
-	    echo "install: nitros9-c-libs at $(NCLSRC) has other library members than"; \
+	    echo "$(WHO): nitros9-c-libs at $(NCLSRC) has other library members than"; \
 	    echo "    the commit the WDK was tested with ($(NCLPIN))."; \
 	    echo "    Check that commit out there:"; \
 	    echo "    git -C $(NCLSRC) fetch origin && git -C $(NCLSRC) checkout $(NCLPIN)"; \
-	    echo "install: stopped: nothing was written"; exit 1; \
+	    echo "$(WHO): stopped: nothing was written"; exit 1; \
 	fi
 	@head=$$(git -C $(NCLSRC) rev-parse HEAD 2>/dev/null); \
 	if [ -n "$$head" ] && [ "$$head" != "$(NCLPIN)" ]; then \
-	    echo "install: note: nitros9-c-libs is at $$head, not the tested $(NCLPIN)"; \
+	    echo "$(WHO): note: nitros9-c-libs is at $$head, not the tested $(NCLPIN)"; \
 	    echo "    (same members, so it builds; its code may differ from the tested one)"; \
 	fi
 

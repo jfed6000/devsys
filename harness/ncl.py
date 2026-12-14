@@ -16,7 +16,7 @@ startup and the helpers it lacks are wcc's runtime, wcstart.r and wcrt.l
   python3 harness/ncl.py --src DIR ...      # another tree (NCL_SRC=DIR for
                                             # native.py's suites too)
 
-The source is a clone at the commit harness/ncl.lock names, in
+The source is a clone at the commit ncl/ncl.lock names, in
 corpus/nitros9-c-libs (made on first use, never edited). Its lib/ is
 built as its makefile builds libc.a (BASE_MODS), each member as:
   .c   wcpp -I=include | wcc68 -m -s | wco68 -2 | was
@@ -42,7 +42,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import lwdiff  # noqa: E402  (clean_env)
 
-LOCK = os.path.join(HERE, "ncl.lock")
+LOCK = os.path.join(HERE, "..", "ncl", "ncl.lock")
 PINNED = os.path.join(ROOT, "corpus", "nitros9-c-libs")
 # NCL_SRC (or --src): another tree of theirs, e.g. a working branch of
 # the jfed6000 fork for a PR, used as it is (no lock), with its own

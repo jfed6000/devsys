@@ -9,7 +9,7 @@
 #                                # a CoCo 3 library, not in the WDK: D130)
 #   NCLSRC=DIR FETCH=            # another tree of theirs, used as it is
 #
-# Their source is the clone harness/ncl.lock pins (ncl/fetch.sh puts it in
+# Their source is the clone ncl/ncl.lock pins (ncl/fetch.sh puts it in
 # NCLSRC, harness/ncl.py uses the same one), built as harness/ncl.py
 # builds it: each .c through wcpp, wcc68 -m -s, wco68 -2 and was, each
 # .as by was from their lib/ (their sources say "use ../include/os9.d").
@@ -20,7 +20,7 @@
 
 DEVSYS	:= $(abspath ..)
 NCLSRC	?= $(DEVSYS)/corpus/nitros9-c-libs
-# FETCH=yes: first put NCLSRC at harness/ncl.lock's commit (fetch.sh);
+# FETCH=yes: first put NCLSRC at ncl/ncl.lock's commit (fetch.sh);
 # empty: NCLSRC is used as it is (make install's sibling checkout, D130)
 FETCH	?= yes
 
