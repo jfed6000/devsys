@@ -284,3 +284,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-11 — "NitrOS9, built on the F256": the F256-built bootfile boots the K2 (bootos9 opens it by path, no os9gen), and why the banner showed an older commit (buildinfo and make -n).
 - 2026-12-12 — "Basic09: six modules made into one (D129)": build-modular-basic09.py's header rewrite (size, offset table at $0F, parity, CRC) and modjoin; * in fcb lists; noforwardrefmax and settling passes; the room; continued lines in make -n.
 - 2026-12-13 — "Basic09: six modules made into one": card 17 on the K2 (66 min, 384/384, wbinfo with a set clock), and why go's echo uses a comma.
+- 2026-12-14 — "One form for every error message (D132)": file:line: message on stderr from was as from wcc68 and make, a per-file line count and the use stack's names, the unchecked use depth, room from part3's stack checks (ibrk and __stbot).

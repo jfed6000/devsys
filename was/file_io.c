@@ -662,43 +662,51 @@ u_find(fna, from)
     return 0;
 }
 
-/* The directory of each open use-file, for u_find (D126): FilDir[n]
- * for level n of the use stack (n = ThisFile - FrstFil; level 0, the
- * source file, is CurSrcName, whose directory u_find takes): the part
- * of UsePath up to its last '/' ("" for none), kept once for the whole
- * run in DirList (getmem: a run meets few directories, and was's data,
- * stack and heap share one 8K block, D37). UseFrom is the including
- * file's of the use u_opn opened last (defsimg.c records it).
+/* Each open use-file (D126, D132): UseF[n] for level n of the use stack
+ * (n = ThisFile - FrstFil; level 0, the source file, is CurSrcName):
+ * its path as opened (u_find takes the including file's directory from
+ * it) and, while a deeper file is read, its line count (FilLin is the
+ * current file's). A path is kept once for the whole run in NamList
+ * (getmem: a run meets few files, and was's data, stack and heap share
+ * one 8K block, D37). UseFrom is the including file's of the use u_opn
+ * opened last (defsimg.c records it).
  */
 
-static char *FilDir[13];
-static char *DirList;           /* each: the next one's address, the text */
+static struct
+{
+    char *nam;
+    unsigned lin;
+} UseF[USEMAX + 1];
+static char *NamList;           /* each: the next one's address, the text */
 char *UseFrom;
 
 static char *
-#ifndef _OS9
-dirof (int n)
-#else
-dirof (n)
-    int n;
-#endif
+keepnam (ZILCH)
 {
     register char *p;
 
-    for (p = DirList; p; p = *(char **) p)
+    for (p = NamList; p; p = *(char **) p)
     {
-        if ( ! strncmp (p + sizeof (char *), UsePath, n) && ! p[sizeof (char *) + n])
+        if ( ! strcmp (p + sizeof (char *), UsePath))
         {
             return p + sizeof (char *);
         }
     }
 
-    p = (char *) getmem (n + 1 + sizeof (char *));
-    *(char **) p = DirList;
-    DirList = p;
-    p += sizeof (char *);
-    *p = '\0';
-    return strncat (p, UsePath, n);
+    p = (char *) getmem (strlen (UsePath) + 1 + sizeof (char *));
+    *(char **) p = NamList;
+    NamList = p;
+    return strcpy (p + sizeof (char *), UsePath);
+}
+
+/* the file being read, as messages name it: "file:line: message" */
+
+const char *
+curfile (ZILCH)
+{
+    register char *p = UseF[ThisFile - FrstFil].nam;
+
+    return p ? p : CurSrcName;
 }
 
 /* Open a use-file and make it the current file, its includer pushed;
@@ -713,16 +721,22 @@ u_opn(fna)
 #endif
 {
      FILE           *fptr;
-     register char  *p;
-     char           **fp = &FilDir[ThisFile - FrstFil];
 
-    p = *fp ? *fp : (char *) CurSrcName;
-
-    if ((fptr = u_find (fna, UseFrom = p)))
+    if ((ThisFile != &FrstFil[USEMAX]) &&
+        (fptr = u_find (fna, UseFrom = (char *) curfile ())))
     {
-        fp[1] = dirof ((p = rindex (UsePath, '/')) ? p + 1 - UsePath : 0);
+        UseF[ThisFile - FrstFil].lin = FilLin;
+        FilLin = 0;
         *(ThisFile++) = SrcFile;
+        UseF[ThisFile - FrstFil].nam = keepnam ();
         return fptr;
+    }
+
+    fprintf (stderr, "%s:%u: ", curfile (), FilLin);    /* the use line */
+
+    if (ThisFile == &FrstFil[USEMAX])
+    {
+        errexit ("use nesting too deep");
     }
 
     cantopen (fna);
@@ -910,9 +924,7 @@ getsrcline (ZILCH)
                         }
                     }
 
-                    *_dest = '\0';
-                    ++ListLin;
-                    return 1;
+                    goto endline;
                 }
 
                 if (_dest < &InpBuf[sizeof (InpBuf) - 1])
@@ -923,8 +935,10 @@ getsrcline (ZILCH)
 
             if (_dest != InpBuf)    /* last line had no line ending */
             {
+            endline:
                 *_dest = '\0';
                 ++ListLin;
+                ++FilLin;
                 return 1;
             }
         } while (DecSFil ());
@@ -958,6 +972,7 @@ DecSFil (ZILCH)
     }
 
     SrcFile = *(--ThisFile);
+    FilLin = UseF[ThisFile - FrstFil].lin;
 
     if (ThisFile == ImgBase)
     {
