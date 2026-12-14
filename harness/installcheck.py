@@ -81,11 +81,20 @@ def same(a, b):
     return all(mask(x) == mask(y) for x, y in zip(ra, rb))
 
 
-def install(image, dsk, platform):
+# where make install runs: devsys, or (--wdk) the exported copy in
+# nitros9-languages/wildbits/wdk, with the nitros9-c-libs beside it
+WDK = None
+
+
+def install(image, dsk, platform, wdk=None):
+    wdk = wdk or WDK
+    src = wdk or DEVSYS
+    ncl_dir = (os.path.abspath(os.path.join(wdk, "../../../nitros9-c-libs")) if wdk
+               else os.path.join(DEVSYS, "corpus/nitros9-c-libs"))
     shutil.copyfile(image, dsk)
     subprocess.run(["make", "-s", "install", f"DSK={dsk}", f"NITROS9DIR={card.N9}",
-                    f"NITROS9_C_LIBS_DIR={os.path.join(DEVSYS, 'corpus/nitros9-c-libs')}",
-                    f"PLATFORM={platform}"], cwd=DEVSYS, check=True)
+                    f"NITROS9_C_LIBS_DIR={ncl_dir}", f"PLATFORM={platform}"],
+                   cwd=src, check=True)
 
 
 def mame(work):
@@ -124,9 +133,17 @@ def main():
     ap.add_argument("--keep", help="keep the disks in this directory")
     ap.add_argument("--mame", action="store_true",
                     help="run the WDK's selftest in MAME (Jr2) instead")
+    ap.add_argument("--wdk", metavar="DIR",
+                    help="install from the exported copy in DIR (nitros9-languages/"
+                    "wildbits/wdk, harness/wdkexport.sh) and compare its disk with "
+                    "devsys's own install, every file")
     args = ap.parse_args()
     work = args.keep or tempfile.mkdtemp(prefix="installcheck")
     os.makedirs(work, exist_ok=True)
+    global WDK
+    WDK = os.path.abspath(args.wdk) if args.wdk else None
+    if WDK and not args.mame:
+        sys.exit(compare_copy(work, args))
     if args.mame:
         rc = mame(work)
         if not args.keep:
@@ -163,6 +180,33 @@ def main():
     if not args.keep:
         shutil.rmtree(work)
     sys.exit(1 if bad else 0)
+
+
+def compare_copy(work, args):
+    """The exported copy's install against devsys's, file for file."""
+    image = os.path.join(DEVSYS, f"boot/wildbits/l2/l2_wildbits_devsys{args.platform}.dsk")
+    ddsk, wdsk = os.path.join(work, "devsys.dsk"), os.path.join(work, "wdk.dsk")
+    install(image, ddsk, args.platform, wdk=None)
+    globals()["WDK"], keep = None, WDK
+    install(image, wdsk, args.platform, wdk=keep)
+    base, d, w = walk(image), walk(ddsk), walk(wdsk)
+    bad = 0
+    for name in sorted(set(d) | set(w)):
+        if name not in w:
+            print(f"MISSING    {name} (devsys installs it, the copy doesn't)")
+        elif name not in d:
+            print(f"EXTRA      {name} (the copy installs it, devsys doesn't)")
+        elif same(d[name], w[name]):
+            continue
+        else:
+            print(f"DIFFERENT  {name}")
+        bad += 1
+    ours = sum(1 for n in w if n not in base or base[n] != w[n])
+    print(f"installcheck --wdk: {ours} files written from the copy; "
+          + ("all as devsys installs them" if not bad else f"{bad} problems"))
+    if not args.keep:
+        shutil.rmtree(work)
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

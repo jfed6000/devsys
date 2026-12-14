@@ -11,10 +11,11 @@ dest=$1
 if [ -d "$dest" ] && [ -n "$(ls -A "$dest")" ]; then
     echo "$0: $dest is not empty" >&2; exit 1
 fi
+mkdir -p "$dest"
+dest=$(cd "$dest" && pwd)       # absolute: the archive is made from devsys's top
 top=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 cd "$top"
 paths="GNUmakefile was wlink wcc make modjoin ncl native fpo9 check install"
-mkdir -p "$dest"
 git archive HEAD $paths | tar -x -C "$dest"
 git show HEAD:wdk/README.md >"$dest/README.md"
 git show HEAD:wdk/gitignore >"$dest/.gitignore"
