@@ -39,4 +39,6 @@ check/sums.new
 
 # nitros9-c-libs built by make (rebuild with make -C ncl -f GNUmakefile)
 ncl/obj/
+ncl/objf/
+ncl/objg/
 ncl/lib/

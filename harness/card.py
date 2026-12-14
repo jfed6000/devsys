@@ -10,15 +10,15 @@
                         by the host was)
         /dd/DEFS        os9defs.a (assembly)
         /dd/DEFS/NITROS9  NitrOS9 main's defs/ and its recipe's defsfile
-        /dd/DEFS/n9c, /dd/DEFS/wcc, /dd/LIB/n9c.l, n9cf.l, n9cgfx.l,
+        /dd/DEFS/n9c, /dd/DEFS/wcc, /dd/LIB/n9c.l, n9cf.l,
         wcstart.r, wcrt.l
                         wcc (CMOC's convention, its default since D116):
                         nitros9-c-libs' headers and libraries (harness/
                         ncl.py; D113's names), wcc's runtime and its own
                         stdarg.h (D115, D116)
-        /dd/DEV/WDK/N9C  nitros9-c-libs' lib/, cgfx/ and include/, and mklib,
+        /dd/DEV/WDK/N9C  nitros9-c-libs' lib/ and include/, and mklib,
                         which builds its libraries on the F256 and installs
-                        them as /dd/LIB/n9c.l, n9cf.l, n9cgfx.l (D92, D101):
+                        them as /dd/LIB/n9c.l, n9cf.l (D92, D101; not cgfx, D130):
                         chd there, shell <mklib
         /dd/SYS         make.default; wcc68.msg (wcc68's messages);
                         n9mod.opt and n9obj.opt (was options for NitrOS9
@@ -74,6 +74,9 @@ N9 = os.environ.get("N9", os.path.join(native.HOME, "projects/wild/main/nitros9"
 INSTALL = os.path.join(DEVSYS, "install")
 WORK = os.path.join(HERE, "out", "card")
 SRCDIR = "level1/cmds"
+# nitros9-c-libs' libraries on the card and rebuilt by its mklib (D101);
+# not cgfx (D130)
+CARDLIBS = ("ncl", "nclf")
 CMDS = ["echo", "date", "attr", "copy", "dir", "list", "free", "dump"]
 D = "DEV/WDK"     # the WDK's own directory (D118; /dd/DEV/WDK until then)
 NDEFS = "DEFS/NITROS9"
@@ -247,24 +250,24 @@ def build(image, out, platform, extra=()):
         put(path, f"{out},LIB/{name}.l")
     # wcc -C (D91): nitros9-c-libs' headers and library, our CMOC runtime;
     # its sources and mklib, which builds the library on the F256 (D92)
-    # D101: all three of wcc -C's libraries: n9c.l, n9cf.l (-F), n9cgfx.l (-lg)
+    # D101: wcc's libraries: n9c.l, n9cf.l (-F); not cgfx's n9cgfx.l, a
+    # CoCo 3 windowing library Wildbits can't run (D130)
     for d in ("DEV", D):    # /dd/DEV: one directory per development kit (D118)
         os9("makdir", f"{out},{d}", check=False)
-    _, _, lines = native.stage_ncllib(out, f"{D}/N9C", tuple(native.NCLLIBS))
+    _, _, lines = native.stage_ncllib(out, f"{D}/N9C", CARDLIBS)
     install = []
-    for objdir, _, fname in native.NCLLIBS.values():
+    for objdir, _, fname in (native.NCLLIBS[lib] for lib in CARDLIBS):
         install += [f"chd /dd/{D}/N9C/{objdir}", f"del /dd/LIB/{fname}",
                     f"copy {fname} /dd/LIB/{fname}", f"echo installed /dd/LIB/{fname}"]
     mk = os.path.join(WORK, "mklib")
     with open(mk, "w") as f:
         f.write("\n".join(["-p",
                            "* mklib - build nitros9-c-libs' libraries on the F256 (WDK",
-                           "* D92, D101) and install them in /dd/LIB as wcc's: n9c.l,",
-                           "* n9cf.l (wcc -F, floats) and n9cgfx.l (wcc -lg, cgfx).",
+                           "* D92, D101) and install them in /dd/LIB as wcc's: n9c.l",
+                           "* and n9cf.l (wcc -F, floats).",
                            "*   chd /dd/DEV/WDK/N9C",
                            "*   shell <mklib",
-                           "* About 10 minutes. Each member's messages: lib/NAME.out, .err",
-                           "* (cgfx/ for cgfx's).",
+                           "* Each member's messages: lib/NAME.out, .err",
                            "date -t",
                            "echo building nitros9-c-libs' libraries"] + progress(lines) +
                           install + [f"chd /dd/{D}/N9C", "date -t"]) + "\n")
@@ -521,15 +524,15 @@ def check(dsk, platform, n=None):
     #    aside, in order)
     import ncl
     ncl.setup()
-    hosts = {"ncl": "ncl.l", "nclf": "nclf.l", "cgfx": "cgfx.l"}
+    hosts = {"ncl": "ncl.l", "nclf": "nclf.l"}
     built = os.path.join(res, "n9c.l")
     if not get(f"{dsk},{D}/N9C/obj/n9c.l", built):
         print("  mklib: not run (no /dd/DEV/WDK/N9C/obj/n9c.l)")
     else:
         ncl.build_lib("ncl")
         ncl.build_lib("nclf")
-        ncl.build_cgfx()
-        for lib, (objdir, _, fname) in native.NCLLIBS.items():
+        for lib in CARDLIBS:
+            objdir, _, fname = native.NCLLIBS[lib]
             want = native.members(os.path.join(ncl.WORK, hosts[lib]))
             cols = []
             for where, path in (("built", f"{D}/N9C/{objdir}/{fname}"), ("installed", f"LIB/{fname}")):

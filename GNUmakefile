@@ -29,7 +29,7 @@ HOSTDIRS := was/build/unix wlink wcc/CPP wcc/CC09 wcc/COpt wcc/driver modjoin
 # SOURCE_DATE_EPOCH): 2000-01-01 00:00 UTC
 EPOCH	:= 946684800
 
-.PHONY: all host native check sums clean decls
+.PHONY: all host native check sums clean decls install
 
 all: native
 
@@ -67,9 +67,16 @@ sums: fresh
 	sh check/sums.sh >check/sums
 	@echo "check/sums written"
 
+# The WDK onto a NitrOS9 disk (D130): install/GNUmakefile
+#   make install DSK=disk.dsk NITROS9DIR=../nitros9 [PLATFORM=k2|jr2]
+# (nitros9-c-libs beside nitros9, or NITROS9_C_LIBS_DIR=)
+install:
+	@$(MAKE) -s -C install -f GNUmakefile install HOSTARCH=$(HOSTARCH) \
+	    $(foreach v,DSK NITROS9DIR N9 NITROS9_C_LIBS_DIR LANGUAGES,$(if $($(v)),$(v)=$(abspath $($(v)))))
+
 clean:
 	@for d in $(HOSTDIRS); do $(MAKE) -C $$d -f GNUmakefile clean; done
-	rm -rf native/obj native/bin wcc/rt/obj wcc/rt/lib ncl/obj ncl/lib fpo9/FPO9 check/sums.new
+	rm -rf native/obj native/bin wcc/rt/obj wcc/rt/lib ncl/obj ncl/objf ncl/objg ncl/lib fpo9/FPO9 install/work check/sums.new
 
 # Every function each tool defines, declared (harness/mkdecls.py, D72).
 # The flags are the tool's Linux ones that decide what it compiles.

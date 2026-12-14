@@ -11,7 +11,6 @@ Opts  : -f=<path>  output program (a bare name: the current directory)
         default    CMOC's convention: nitros9-c-libs
                    (/dd/defs/n9c, /dd/lib/n9c.l)
         -F         floats (n9cf.l, FPO9)
-        -lg        their cgfx (n9cgfx.l)
         -W         Microware's convention: /dd/defs,
                    cstart.r and clib.l (not supplied)
         --args=<file>  more arguments from a file

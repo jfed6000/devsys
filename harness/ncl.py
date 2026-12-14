@@ -254,28 +254,38 @@ def build_lib(name="ncl"):
     return built, failed, cycles
 
 
-# ncl/GNUmakefile builds ncl.l for make and make check (D106) from the
-# pinned clone, in the order this file gives: make has no Python to work
-# it out. --write-order writes it from the order build_lib found
-ORDER = os.path.join(ROOT, "ncl", "order")
+# ncl/GNUmakefile builds the three libraries for make and make check
+# (D106; n9cf.l and n9cgfx.l for make install, D130) from the pinned
+# clone, in the order these files give: make has no Python to work it
+# out. --write-order writes them from the order build_lib and build_cgfx
+# found
+ORDERS = {"ncl": os.path.join(ROOT, "ncl", "order"),
+          "nclf": os.path.join(ROOT, "ncl", "order.f"),
+          "cgfx": os.path.join(ROOT, "ncl", "order.g")}
 
 
 def check_order(write):
-    """The pinned ncl.l's order against ncl/order: True if the same (or
-    just written)."""
-    found = open(os.path.join(WORK, "ncl.order")).read()
-    if write:
-        with open(ORDER, "w") as f:
-            f.write(found)
-        print(f"ncl: wrote {os.path.relpath(ORDER, ROOT)} ({found.count(chr(10))} members)")
-        return True
-    have = open(ORDER).read() if os.path.exists(ORDER) else ""
-    if have == found:
-        print(f"ncl: {os.path.relpath(ORDER, ROOT)} is the order found here")
-        return True
-    print(f"ncl: {os.path.relpath(ORDER, ROOT)} DIFFERS from the order found here "
-          "(after moving the pin: ncl.py --write-order)")
-    return False
+    """The pinned libraries' orders against ncl/order, order.f, order.g:
+    True if the same (or just written)."""
+    if not os.path.exists(os.path.join(WORK, "cgfx.order")):
+        build_cgfx()
+    ok = True
+    for lib, path in ORDERS.items():
+        found = open(os.path.join(WORK, lib + ".order")).read()
+        rel = os.path.relpath(path, ROOT)
+        if write:
+            with open(path, "w") as f:
+                f.write(found)
+            print(f"ncl: wrote {rel} ({found.count(chr(10))} members)")
+            continue
+        have = open(path).read() if os.path.exists(path) else ""
+        if have == found:
+            print(f"ncl: {rel} is the order found here")
+        else:
+            print(f"ncl: {rel} DIFFERS from the order found here "
+                  "(after moving the pin: ncl.py --write-order)")
+            ok = False
+    return ok
 
 
 def tests():
@@ -474,6 +484,8 @@ def build_cgfx():
     with open(os.path.join(WORK, "cgfx.l"), "wb") as f:
         for m in order:
             f.write(open(os.path.join(obj, m + ".r"), "rb").read())
+    with open(os.path.join(WORK, "cgfx.order"), "w") as f:
+        f.write("".join(m + "\n" for m in order))
     return order, failed
 
 
@@ -677,8 +689,8 @@ def main():
     ap.add_argument("--src", help="their tree to build instead of the pinned clone "
                                   "(as NCL_SRC; a working branch for a PR)")
     ap.add_argument("--write-order", action="store_true",
-                    help="write ncl/order, the member order make builds ncl.l in (D106), "
-                         "from the pinned clone")
+                    help="write ncl/order, order.f and order.g, the member orders make builds "
+                         "n9c.l, n9cf.l and n9cgfx.l in (D106, D130), from the pinned clone")
     ap.add_argument("--utils", action="store_true",
                     help="their utils/ and cgfx/ instead: build, run a script of the "
                          "utilities in the model (--mame: on the F256)")

@@ -383,10 +383,13 @@ NCL_PROGS = ["hello", "ctypetest", "printtest", "stringtest", "lmultest",
              "readwritetest"]
 
 
-def put_ncl(dsk):
+def put_ncl(dsk, cgfx=True):
     """wcc -C's files (D91): nitros9-c-libs' headers in /dd/DEFS/n9c, its
     library as /dd/LIB/n9c.l (D113) (built on Linux by harness/ncl.py), our
-    wcstart.r and wcrt.l (D115). Returns the ncl module."""
+    wcstart.r and wcrt.l (D115). CGFX: their cgfx too, a CoCo 3 windowing
+    library (headers and n9cgfx.l): the test images have it as a compiler
+    test, the WDK doesn't (D130: Wildbits has no CoCo 3 windows). Returns
+    the ncl module."""
     import ncl
     ncl.setup()
     os.makedirs(os.path.join(ncl.WORK, "CMDS"), exist_ok=True)
@@ -401,7 +404,8 @@ def put_ncl(dsk):
     os9("attr", "-q", "-pe", "-npw", "-pr", "-e", "-w", "-r", f"{dsk},CMDS/FPO9")
     # their headers, and cgfx's beside them (wcc has no -I); their cgfx
     # as n9cgfx.l, which wcc -C -lg links (D99, D113)
-    for inc in (os.path.join(ncl.SRC, "include"), os.path.join(ncl.SRC, "cgfx", "include")):
+    for inc in (os.path.join(ncl.SRC, "include"),) + \
+            ((os.path.join(ncl.SRC, "cgfx", "include"),) if cgfx else ()):
         for root, dirs, files in os.walk(inc):
             rel = os.path.relpath(root, inc)
             target = "DEFS/n9c" if rel == "." else "DEFS/n9c/" + rel
@@ -409,8 +413,9 @@ def put_ncl(dsk):
             for f in files:
                 put(os.path.join(root, f), f"{dsk},{target}/{f}", text=True)
     put_rt_include(dsk)
-    ncl.build_cgfx()
-    put(os.path.join(ncl.WORK, "cgfx.l"), f"{dsk},LIB/n9cgfx.l")
+    if cgfx:
+        ncl.build_cgfx()
+        put(os.path.join(ncl.WORK, "cgfx.l"), f"{dsk},LIB/n9cgfx.l")
     return ncl
 
 
@@ -471,9 +476,10 @@ def stage_ncllib(dsk, root, libs=("ncl",)):
     (wlink reads a library once) into ROOT/OBJ/FILE. Every redirection
     overwrites (">-"): the shell won't redirect into a file that exists,
     and the procedure may run again. Returns (ncl module, {lib: member
-    order}, command lines)."""
-    ncl = put_ncl(dsk)
-    for d in (root, f"{root}/lib", f"{root}/include", f"{root}/cgfx") + \
+    order}, command lines). cgfx/ and its headers only if LIBS has it."""
+    ncl = put_ncl(dsk, cgfx="cgfx" in libs)
+    for d in (root, f"{root}/lib", f"{root}/include") + \
+            ((f"{root}/cgfx",) if "cgfx" in libs else ()) + \
             tuple(f"{root}/{NCLLIBS[l][0]}" for l in libs):
         os9("makdir", f"{dsk},{d}", check=False)
     inc = os.path.join(ncl.SRC, "include")

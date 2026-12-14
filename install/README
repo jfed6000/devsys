@@ -11,18 +11,18 @@ Where things are:
   /dd/DEFS            os9defs.a, for assembly
   /dd/DEFS/NITROS9    NitrOS9 main's assembler defs: defsfile, os9.d,
                       wildbits.d ...
-  /dd/DEFS/n9c        the C headers: nitros9-c-libs' (and cgfx's)
+  /dd/DEFS/n9c        the C headers: nitros9-c-libs'
   /dd/DEFS/wcc        wcc's own header, stdarg.h
   /dd/LIB             the C libraries wcc links: nitros9-c-libs' n9c.l,
                       n9cf.l for floats (wcc -F, FPO9 in /dd/CMDS),
-                      n9cgfx.l for cgfx (wcc -lg), with wcc's runtime,
+                      with wcc's runtime,
                       wcstart.r and wcrt.l (CMOC's convention); and
                       NitrOS9 main's alib.l, net.l, wildbitsl2.l
                       (wcc -W compiles in Microware's convention and
                       links cstart.r and clib.l, which the WDK doesn't
                       supply: CoCoC's or Microware's, if installed)
-  /dd/DEV/WDK/N9C     nitros9-c-libs' library sources; to rebuild all
-                      three libraries on this machine (about 10 minutes):
+  /dd/DEV/WDK/N9C     nitros9-c-libs' library sources; to rebuild both
+                      libraries on this machine:
                         chd /dd/DEV/WDK/N9C
                         shell <mklib
   /dd/SYS/wcc68.msg   the C compiler's error messages
@@ -72,5 +72,8 @@ Good to know:
 - NitrOS9's grep (and one built from grep.as) ends with an error
   number such as ERROR #115 even when it worked: a bug in main's
   alib (FGETS_NOCR loses the end-of-file code), not in the build.
-- /dd/DEV/WDK/selftest checks the whole disk (results in
-  /dd/DEV/WDK/R). It runs once per card write.
+- /dd/DEV/WDK/TEST/selftest checks the WDK on this machine: it builds
+  a few programs with the tools and compares each with the one the
+  Linux tools made when the WDK was installed, printing PASS or FAIL
+  for each and a total (about two minutes; results in
+  /dd/DEV/WDK/TEST/R; run it as often as you like).

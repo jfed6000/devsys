@@ -32,7 +32,7 @@ HOSTTOOLS := $(DCPP) $(DCC68) $(DCO68) $(LAS) $(LLINK)
 # with nitros9-c-libs' headers and linked with their C library (ncl/,
 # D106) and wcc's runtime (wcc/rt, D115: wcstart.r, wcrt.l), in wcc's
 # library order. The wcc library, Microware's convention, is gone (D116)
-NCLSRC	:= $(DEVSYS)/corpus/nitros9-c-libs
+NCLSRC	?= $(DEVSYS)/corpus/nitros9-c-libs
 NCL	:= $(DEVSYS)/ncl/lib/n9c.l
 RTLIB	:= $(DEVSYS)/wcc/rt/lib
 CMOCRT	:= $(RTLIB)/wcstart.r $(RTLIB)/wcrt.l
@@ -174,7 +174,7 @@ $(RTLIB)/.stamp: $(HOSTTOOLS) $(shell find $(DEVSYS)/wcc/rt/*.[ac] $(DEVSYS)/wcc
 # nitros9-c-libs' library (D106): its own makefile, which first checks
 # the clone is at the pinned commit
 $(NCL): $(HOSTTOOLS) $(DEVSYS)/ncl/order $(DEVSYS)/ncl/GNUmakefile
-	$(MAKE) -C $(DEVSYS)/ncl -f GNUmakefile
+	$(MAKE) -C $(DEVSYS)/ncl -f GNUmakefile NCLSRC=$(NCLSRC)
 
 # The object list of one tool, in link order, and its extra memory
 # (harness/native.py)
