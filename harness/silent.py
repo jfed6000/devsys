@@ -336,15 +336,33 @@ def check_cstr():
 
 
 def check_undef():
+    """was names every undefined symbol (D62), and says where as every
+    devsys tool does: "file:line: *** message ***" on stderr, the file as
+    opened, a use file's own line (D132); host and native was alike."""
     d = os.path.join(WORK, "undef")
-    os.makedirs(d)
+    os.makedirs(os.path.join(d, "inc"))
     open(os.path.join(d, "u.asm"), "w").write(
         " mod eom,name,$11,$81,start,size\n org 0\nsize equ .\nname fcs /u/\n"
-        "start ldb #NOSUCH\n fdb NOB\n lda NOC,x\n rts\n emod\neom equ *\n")
+        "start ldb #NOSUCH\n fdb NOB\n use inc/v.d\n rts\n emod\neom equ *\n")
+    open(os.path.join(d, "inc", "v.d"), "w").write(" nop\n lda NOC,x\n")
+    want = ["u.asm:5: *** undefined symbol NOSUCH ***",
+            "u.asm:6: *** undefined symbol NOB ***",
+            "inc/v.d:2: *** undefined symbol NOC ***"]
     p = run([LAS, "--lwasm", "-o=u.mod", "u.asm"], d)
-    out = p.stdout.decode(errors="replace")
-    named = [n for n in ("NOSUCH", "NOB", "NOC") if f"undefined symbol {n}" in out]
-    return p.returncode != 0 and len(named) == 3, f"status {p.returncode}, {len(named)} of 3 named"
+    host = p.stderr.decode(errors="replace").splitlines()
+    n = os.path.join(d, "n")
+    cr_copy(os.path.join(d, "u.asm"), os.path.join(n, "u.asm"))
+    cr_copy(os.path.join(d, "inc", "v.d"), os.path.join(n, "inc", "v.d"))
+    q = os9run(n, "", os.path.join(NATIVE, "bin", "was"), ["--lwasm", "-o=u.mod", "u.asm"],
+               os.path.join(n, "out"))
+    native = open(os.path.join(n, "out.err"), "rb").read().decode(errors="replace")
+    native = native.replace("\r", "\n").splitlines()
+    quiet = b"***" not in p.stdout
+    ok = (p.returncode != 0 and q.returncode != 0 and host == want and native == want
+          and quiet)
+    return ok, (f"status {p.returncode}/{q.returncode}, host {'as wanted' if host == want else host}, "
+                f"native {'as wanted' if native == want else native}, "
+                f"stdout {'quiet' if quiet else 'has errors'}")
 
 
 def check_export():
@@ -511,7 +529,7 @@ def check_autobr():
     got = [open(f, "rb").read() if os.path.exists(f) else b"" for f in
            (os.path.join(d, "l.bin"), os.path.join(d, "w.bin"), os.path.join(n, "n.bin"))]
     u = run([LAS, "--lwasm", prag, "-o=u.bin", "u.asm"], d)
-    undef = u.returncode != 0 and b"undefined symbol H6309" in u.stdout
+    undef = u.returncode != 0 and b"u.asm:18: *** undefined symbol H6309 ***" in u.stderr
     ok = bool(got[0]) and got[1] == got[0] and got[2] == got[0] and undef
     return ok, (f"lwasm {len(got[0])} bytes, was {'same' if got[1] == got[0] else 'DIFFERS'}, "
                 f"native was {'same' if got[2] == got[0] else 'DIFFERS'}; code use of Y: "

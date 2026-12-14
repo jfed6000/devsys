@@ -348,31 +348,36 @@ def run_las(job, was, lasdir, gen, defs=()):
                            capture_output=True, timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         return {"rc": None, "stdout": "", "stderr": "timeout", "out": out, "argv": argv}
-    return {"rc": p.returncode, "out": out, "argv": argv,
+    return {"rc": p.returncode, "out": out, "argv": argv, "rundir": rundir,
             "stdout": p.stdout.decode("latin-1"), "stderr": p.stderr.decode("latin-1")}
 
 
-ERR_RE = re.compile(r"^\*\*\* error - (.*?) \*\*\*")
-LIST_RE = re.compile(r"^\d{5} (?:[0-9a-fA-F]{4})?[ =]?\S*\s+(\S*)\s+(\S+)?")
+ERR_RE = re.compile(r"^(.*?):(\d+): \*\*\* (.*?) \*\*\*$")
 
 
-def parse_las_errors(stdout):
-    """Return a list of (message, mnemonic, source line) from was output."""
+def parse_las_errors(stderr, rundir="."):
+    """Return a list of (message, mnemonic, source line) from was's
+    "file:line: *** message ***" lines on stderr (D132)."""
     errors = []
-    lines = stdout.splitlines()
-    for i, line in enumerate(lines):
+    for line in stderr.splitlines():
         m = ERR_RE.match(line)
         if not m:
             continue
-        msg = m.group(1)
-        src = lines[i + 1] if i + 1 < len(lines) else ""
-        mnem = ""
-        # Listing line: line number, address, bytes, label, mnemonic, operand.
-        fields = src[22:].split() if len(src) > 22 else []
-        if src[22:23] not in (" ", "") and fields:
+        path, n, msg = m.group(1), int(m.group(2)), m.group(3)
+        src = ""
+        try:
+            with open(os.path.join(rundir, path), encoding="latin-1") as f:
+                for i, text in enumerate(f, 1):
+                    if i == n:
+                        src = text.rstrip("\r\n")
+                        break
+        except OSError:
+            pass
+        # Source line: label (from the first column), mnemonic, operand.
+        fields = src.split(";")[0].split()
+        if src[:1] not in (" ", "\t", "") and fields:
             fields = fields[1:]  # drop the label
-        if fields:
-            mnem = fields[0].lower()
+        mnem = fields[0].lower() if fields else ""
         errors.append((msg, mnem, src.strip()))
     return errors
 
@@ -385,7 +390,7 @@ def classify(job, ref_ok, ref_out, ref_msg, lasr):
         r["detail"] = ref_msg.splitlines()[0] if ref_msg else "lwasm failed"
         return r
     rc = lasr["rc"]
-    errors = parse_las_errors(lasr["stdout"])
+    errors = parse_las_errors(lasr["stderr"] or "", lasr.get("rundir", "."))
     r["errors"] = errors
     # A failed sizing trial still assembles, with long ,pcr offsets: it
     # shows only as a size difference, so say it (D46)

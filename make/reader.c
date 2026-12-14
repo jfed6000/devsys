@@ -13,15 +13,17 @@ char *                 currmake;
 
 /*
  *     Syntax error handler.  Print message, with line number, and exits.
+ *     "file:line: message", as every devsys tool says where (D132).
  */
 void
 error(msg, a1, a2, a3)
 char *                 msg;
 {
-       fprintf(stderr, "%s: ", myname);
-       fprintf(stderr, msg, a1, a2, a3);
        if (lineno)
-               fprintf(stderr, " near line %d in '%s'.", lineno,currmake);
+               fprintf(stderr, "%s:%d: ", currmake, lineno);
+       else
+               fprintf(stderr, "%s: ", myname);
+       fprintf(stderr, msg, a1, a2, a3);
        fputc('\n', stderr);
        exit(1);
 }
