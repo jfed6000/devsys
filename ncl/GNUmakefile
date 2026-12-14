@@ -57,6 +57,10 @@ all3:
 .PHONY: all wdk all3 clean
 .DELETE_ON_ERROR:
 
+# Sources, never made: without this, make's built-in "%: %.f" (Fortran)
+# would try to make order from order.f
+order order.f order.g: ;
+
 $(LIB)/n9c.l: $(OBJS) order | $(LIB)
 	cat $(OBJS) >$@
 

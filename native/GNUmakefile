@@ -178,6 +178,10 @@ $(RTLIB)/.stamp: $(HOSTTOOLS) $(shell find $(DEVSYS)/wcc/rt/*.[ac] $(DEVSYS)/wcc
 $(NCL): $(HOSTTOOLS) $(DEVSYS)/ncl/order $(DEVSYS)/ncl/GNUmakefile
 	$(MAKE) -C $(DEVSYS)/ncl -f GNUmakefile NCLSRC=$(NCLSRC)
 
+# The order files are sources, never made: without a rule of their own,
+# make's built-in "%: %.f" (Fortran) would make ncl/order from order.f
+$(DEVSYS)/ncl/order $(DEVSYS)/ncl/order.f $(DEVSYS)/ncl/order.g: ;
+
 # The object list of one tool, in link order, and its extra memory
 # (harness/native.py)
 print-%:
