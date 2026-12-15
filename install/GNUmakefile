@@ -46,7 +46,9 @@ NCLSRC	:= $(abspath $(NITROS9_C_LIBS_DIR))
 WORK	:= $(DEVSYS)/install/work
 WAS	:= $(DEVSYS)/was/build/unix/was
 TOOLS	:= was wlink wcc wcpp wcc68p1 wcc68p2 wco68 make modjoin
-NCLPIN	:= $(word 2,$(shell grep -v '^\#' $(DEVSYS)/ncl/ncl.lock | grep .))
+# The lock's one line with a URL (no '#' here: make and grep disagree on
+# escaping it, and newer grep warns about a stray backslash)
+NCLPIN	:= $(shell awk 'NF == 2 && $$1 ~ /:/ { print $$2; exit }' $(DEVSYS)/ncl/ncl.lock)
 NCLURL	:= https://github.com/nitros9project/nitros9-c-libs.git
 N9URL	:= https://github.com/nitros9project/nitros9.git
 
