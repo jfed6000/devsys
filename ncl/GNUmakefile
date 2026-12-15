@@ -44,17 +44,22 @@ FLOATDEF := -D_CMOC_MC6839_
 # no rule to build its member
 all:
 	$(if $(FETCH),sh fetch.sh $(NCLSRC))
-	$(MAKE) -f GNUmakefile $(LIB)/n9c.l $(OBJ)/pfldummy.r
+	$(MAKE) -f GNUmakefile hosttools $(LIB)/n9c.l $(OBJ)/pfldummy.r
 
 wdk:
 	$(if $(FETCH),sh fetch.sh $(NCLSRC))
-	$(MAKE) -f GNUmakefile $(LIB)/n9c.l $(OBJ)/pfldummy.r $(LIB)/n9cf.l
+	$(MAKE) -f GNUmakefile hosttools $(LIB)/n9c.l $(OBJ)/pfldummy.r $(LIB)/n9cf.l
 
 all3:
 	$(if $(FETCH),sh fetch.sh $(NCLSRC))
-	$(MAKE) -f GNUmakefile $(LIB)/n9c.l $(OBJ)/pfldummy.r $(LIB)/n9cf.l $(LIB)/n9cgfx.l
+	$(MAKE) -f GNUmakefile hosttools $(LIB)/n9c.l $(OBJ)/pfldummy.r $(LIB)/n9cf.l $(LIB)/n9cgfx.l
 
-.PHONY: all wdk all3 clean
+# The Linux tools are named in an ordinary rule first so the pattern rules
+# may use them: on cygwin the files are was.exe and the like (stat finds
+# "was", make's directory listing doesn't), as in wcc/rt/GNUmakefile
+hosttools: $(HOSTTOOLS)
+
+.PHONY: all wdk all3 hosttools clean
 .DELETE_ON_ERROR:
 
 # Sources, never made: without this, make's built-in "%: %.f" (Fortran)
