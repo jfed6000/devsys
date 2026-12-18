@@ -82,6 +82,10 @@ proof for the native chain (native.py cc builds and runs longret.c).
               (D122; it skipped them, moving later bytes up), and still
               nothing for a module file's top-level rmb: both against
               lwasm's own output.
+ 28. opoff    two wrong-code bugs from DCC (D133): "&", "|", "^" on an
+              array element or struct member used the name's own address,
+              and "p[2] += p[3] >> 8" read p[3] through an X already moved
+              to &p[2]. harness/native/opoff.c, built and run like longret.
 
   python3 harness/silent.py [--keep]
 """
@@ -199,6 +203,10 @@ def check_ucinc():
 
 def check_regcmp():
     return build_and_run("regcmp")
+
+
+def check_opoff():
+    return build_and_run("opoff")
 
 
 def check_cmocasm():
@@ -598,7 +606,8 @@ def main():
                         ("ucinc", check_ucinc), ("regcmp", check_regcmp),
                         ("synerr", check_synerr), ("volatile", check_volatile),
                         ("lconv", check_lconv), ("usedir", check_usedir),
-                        ("autobr", check_autobr), ("fwdref", check_fwdref)):
+                        ("autobr", check_autobr), ("fwdref", check_fwdref),
+                        ("opoff", check_opoff)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")

@@ -309,7 +309,8 @@ SETTLE_PRAGMAS = "pcaspcr,nosymbolcase,condundefzero,undefextern,dollarnotlocal,
 # unsgn that an unsigned comparison with 0 tests no stale carry (D59);
 # proto C89 prototypes (D77); c89 C89's other features (D78); dollar '$' in
 # names (D85); stdarg <stdarg.h> (D88); cmocasm CMOC's asm (D89); c99init
-# C99's automatic aggregates with run-time values (D93); ucinc ++uc == 0 (D94); regcmp (D97)
+# C99's automatic aggregates with run-time values (D93); ucinc ++uc == 0 (D94); regcmp (D97);
+# opoff operands at an offset and X after leax (D133)
 CC_PROGS = [("hello", HELLO, "hello from wcc on the F256: 45"),
             ("longret", os.path.join(HERE, "native", "longret.c"), "longret: all right"),
             ("regwidth", os.path.join(HERE, "native", "regwidth.c"), "regwidth: all right"),
@@ -323,7 +324,8 @@ CC_PROGS = [("hello", HELLO, "hello from wcc on the F256: 45"),
             ("cmocasm", os.path.join(HERE, "native", "cmocasm.c"), "cmocasm: all right"),
             ("c99init", os.path.join(HERE, "native", "c99init.c"), "c99init: all right"),
             ("ucinc", os.path.join(HERE, "native", "ucinc.c"), "ucinc: all right"),
-            ("regcmp", os.path.join(HERE, "native", "regcmp.c"), "regcmp: all right")]
+            ("regcmp", os.path.join(HERE, "native", "regcmp.c"), "regcmp: all right"),
+            ("opoff", os.path.join(HERE, "native", "opoff.c"), "opoff: all right")]
 # programs whose bytes depend on when they are compiled (__DATE__): only
 # what they print is checked
 CC_DATED = ("datetime",)

@@ -292,3 +292,4 @@ Then add a line to the changelog at the bottom of this file.
 - 2026-12-14 — "The WDK in nitros9-languages: one copy, two homes (step 29 d)": one import commit, the same files working in both places (the lock, nitros9-c-libs beside, no Python), git archive, a relative path after cd, the proofs.
 - 2026-12-14 — "The l2_next recipe: one hook, no shared changes (step 29 e)": wildbits.mak's recipe.mak and RECIPE_INSTALL hook, a three-file recipe, the builder's layout test, NITROS9DIR for basic09.
 - 2026-12-15 — "The l2_next recipe" extended: why the WDK PR went first, the rebase onto newer `main`, the retest from merged trees, MAME's disk-size padding
+- 2026-12-18 — "Three wrong-code bugs older than devsys (D133)": register tracking (what X holds), the forgotten `leax` and helper-call updates, `trouble()`'s lost offset, and how a code-generator fix is proved (a test, symcheck, make check, old vs new on nitros9-c-libs: cgfx and uemacs were miscompiled)
