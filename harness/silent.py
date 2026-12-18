@@ -86,6 +86,11 @@ proof for the native chain (native.py cc builds and runs longret.c).
               array element or struct member used the name's own address,
               and "p[2] += p[3] >> 8" read p[3] through an X already moved
               to &p[2]. harness/native/opoff.c, built and run like longret.
+ 29. conerr   wcc68 refuses a write to a const object (D134): each line
+              of harness/native/conerr.c marked "error" gets one, no
+              other line (a local's own initialiser, an inner name hiding
+              a const one, pointers to const, reads), with and without
+              -m and -k.
 
   python3 harness/silent.py [--keep]
 """
@@ -207,6 +212,24 @@ def check_regcmp():
 
 def check_opoff():
     return build_and_run("opoff")
+
+
+def check_conerr():
+    d = os.path.join(WORK, "conerr")
+    os.makedirs(d)
+    src = os.path.join(HERE, "native", "conerr.c")
+    want = [n for n, line in enumerate(open(src), 1) if "/* error" in line]
+    p = run([os.path.join(DCC, "CPP/wcpp"), src], d)
+    open(os.path.join(d, "x.i"), "wb").write(p.stdout)
+    got = []
+    for k in ([], ["-m"], ["-k"]):
+        r = run([os.path.join(DCC, "CC09/wcc68")] + k + ["x.i", "-o=x.a"], d)
+        got.append(sorted(set(int(m) for m in re.findall(
+            rb":(\d+): \*\*\* assignment to a const", r.stdout + r.stderr))))
+        if r.returncode != 1:
+            return False, f"wcc68 {k}: status {r.returncode}"
+    ok = got == [want] * 3
+    return ok, f"errors on {len(got[0])} lines (want {len(want)}), the same with -m and -k: {got[1] == got[0] == got[2]}"
 
 
 def check_cmocasm():
@@ -607,7 +630,7 @@ def main():
                         ("synerr", check_synerr), ("volatile", check_volatile),
                         ("lconv", check_lconv), ("usedir", check_usedir),
                         ("autobr", check_autobr), ("fwdref", check_fwdref),
-                        ("opoff", check_opoff)):
+                        ("opoff", check_opoff), ("conerr", check_conerr)):
         ok, detail = check()
         results.append(ok)
         print(f"{'pass' if ok else 'FAIL'}  {name}: {detail}")
